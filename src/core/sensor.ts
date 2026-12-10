@@ -29,8 +29,10 @@ import {
   vecScale,
   vecSub,
 } from './math';
+import { LIDAR_MATERIAL_TABLE, resolveLidarMaterialClass } from './assetManager';
 import { EgoTrajectoryController, evaluateObjectStateAtTime } from './scenes';
 import { MeshBvhRegistry, raycastMeshBvhFirst, type CachedMeshBvhEntry } from './meshBvh';
+import { generateScanSchedule, sensorSupportsDoppler } from './scanEngine';
 import { SpatialRayBVH, computeObjectWorldAabb, evaluateTerrainHeight, evaluateTerrainNormal, type BvhItem } from './world';
 import type {
   ColliderPrimitive,
@@ -535,14 +537,15 @@ export function simulateFmcwScan(params: {
   }
 
   const scanPeriod = 1 / Math.max(1, lidarConfig.scanRateHz);
-  const rings = Math.max(4, Math.min(64, Math.round(lidarConfig.rings)));
-  const azCount = Math.max(24, Math.min(360, Math.round(lidarConfig.azimuthSamples)));
-  const hFovRad = lidarConfig.horizontalFovDeg * DEG2RAD;
-  const vMinRad = lidarConfig.verticalFovMinDeg * DEG2RAD;
-  const vMaxRad = lidarConfig.verticalFovMaxDeg * DEG2RAD;
+  const rings = Math.max(1, Math.min(128, Math.round(lidarConfig.rings)));
+  const supportsDoppler = sensorSupportsDoppler(lidarConfig);
   const dopplerSign = lidarConfig.dopplerSignConvention === 'approaching_positive' ? -1 : 1;
   const cosGrazingCutoff = Math.cos(Math.max(45, Math.min(89.5, lidarConfig.incidenceAngleDropoutDeg ?? 84)) * DEG2RAD);
   const angleNoiseRad = (lidarConfig.angleNoiseDeg ?? 0) * DEG2RAD;
+  const beamDivRad = (lidarConfig.beamDivergenceMrad ?? 0) * 1e-3;
+  const rangeQuantM = lidarConfig.rangeQuantizationM ?? 0;
+  const velQuantMps = lidarConfig.velocityQuantizationMps ?? 0;
+  const multiReturn = lidarConfig.multiReturnMode ?? 'strongest';
 
   const staticObjs = sceneObjects.filter((o) => !o.isDynamic);
   const dynamicObjs = sceneObjects.filter((o) => o.isDynamic);
@@ -613,148 +616,210 @@ export function simulateFmcwScan(params: {
 
   const qStartInv = quatConjugate(egoTruthAtStart.pose.quaternion);
   const pStart = egoTruthAtStart.pose.position;
+  const schedule = generateScanSchedule(lidarConfig, frameIndex);
+  const rayVizStride = Math.max(1, Math.floor(schedule.length / 48));
 
-  for (let a = 0; a < azCount; a++) {
-    const azFrac = azCount > 1 ? a / azCount : 0;
-    let azimuth: number;
-    if (lidarConfig.scanPattern === 'solid_state_fov') {
-      const fov = Math.min(hFovRad, 140 * DEG2RAD);
-      azimuth = -fov * 0.5 + (azCount > 1 ? (a / (azCount - 1)) * fov : 0);
-    } else if (lidarConfig.scanPattern === 'oscillating_non_repetitive') {
-      const phaseShift = (frameIndex * 0.6180339887) % 1;
-      azimuth = -hFovRad * 0.5 + ((azFrac + phaseShift) % 1) * hFovRad;
-    } else {
-      azimuth = -hFovRad * 0.5 + azFrac * hFovRad;
-    }
+  for (let i = 0; i < schedule.length; i++) {
+    if (lidarConfig.dropoutRate > 0 && rng.next() < lidarConfig.dropoutRate) continue;
 
-    const timeOffset = lidarConfig.enablePerPointTimestamp ? azFrac * scanPeriod : 0;
-    const sliceIdx = numSlices === 1 ? 0 : Math.min(numSlices - 1, Math.floor(azFrac * numSlices));
+    const ray = schedule[i];
+    const timeOffset = ray.timeOffsetSec;
+    const tFrac = scanPeriod > 1e-6 ? Math.max(0, Math.min(1, timeOffset / scanPeriod)) : 0;
+    const sliceIdx = numSlices === 1 ? 0 : Math.min(numSlices - 1, Math.floor(tFrac * numSlices));
     const egoAtRay = sliceSensorStates[sliceIdx];
     const accel = sliceAccels[sliceIdx];
 
-    for (let r = 0; r < rings; r++) {
-      if (lidarConfig.dropoutRate > 0 && rng.next() < lidarConfig.dropoutRate) continue;
+    // Apply beam angular jitter + physical beam divergence footprint dispersion
+    const effectiveAngleStd = Math.hypot(angleNoiseRad, beamDivRad * 0.25);
+    const azRay = effectiveAngleStd > 0 ? ray.azimuthRad + rng.gaussian(0, effectiveAngleStd) : ray.azimuthRad;
+    const elRay = effectiveAngleStd > 0 ? ray.elevationRad + rng.gaussian(0, effectiveAngleStd) : ray.elevationRad;
 
-      let elev = rings > 1 ? vMinRad + (r / (rings - 1)) * (vMaxRad - vMinRad) : 0;
-      if (lidarConfig.scanPattern === 'oscillating_non_repetitive') {
-        elev += 0.015 * Math.sin(3 * azimuth + frameIndex * 0.9);
-      }
+    const cosEl = Math.cos(elRay);
+    const sinEl = Math.sin(elRay);
+    const uSensor: Vec3 = { x: cosEl * Math.cos(azRay), y: cosEl * Math.sin(azRay), z: sinEl };
+    const dirWorld = vecNormalize(quatRotateVec(egoAtRay.pose.quaternion, uSensor));
 
-      // Apply beam angular jitter if configured
-      const azRay = angleNoiseRad > 0 ? azimuth + rng.gaussian(0, angleNoiseRad) : azimuth;
-      const elRay = angleNoiseRad > 0 ? elev + rng.gaussian(0, angleNoiseRad) : elev;
+    const hit = intersectRayWorldAccel(
+      egoAtRay.pose.position,
+      dirWorld,
+      lidarConfig.minRange,
+      lidarConfig.maxRange,
+      accel
+    );
+    if (!hit) continue;
 
-      const cosEl = Math.cos(elRay);
-      const sinEl = Math.sin(elRay);
-      const uSensor: Vec3 = { x: cosEl * Math.cos(azRay), y: cosEl * Math.sin(azRay), z: sinEl };
-      const dirWorld = vecNormalize(quatRotateVec(egoAtRay.pose.quaternion, uSensor));
+    // Separate LiDAR-wavelength reflectivity physics (1550nm FMCW vs 905nm ToF, decoupled from visual sRGB albedo!)
+    const matClass = resolveLidarMaterialClass(hit.objectId, hit.reflectivity);
+    const matPhys = LIDAR_MATERIAL_TABLE[matClass];
+    const wavelengthRefl = supportsDoppler ? matPhys.reflectivity1550nm : matPhys.reflectivity905nm;
+    const physicalReflectivity = 0.55 * wavelengthRefl + 0.45 * hit.reflectivity;
 
-      const hit = intersectRayWorldAccel(
+    // Grazing incidence angle physics & material-dependent dropout (glass / wet asphalt drop faster)
+    const cosIncidence = Math.abs(vecDot(dirWorld, hit.normalWorld));
+    const effGrazingCutoff = Math.min(0.85, cosGrazingCutoff * matPhys.grazingLossFactor);
+    if (cosIncidence < effGrazingCutoff && rng.next() < 0.72) continue;
+
+    // Exact physical radial Doppler velocity (STRICTLY ZERO when sensor modality is ToF!)
+    const relVelWorld = vecSub(hit.objectVelocityAtHitWorld, egoAtRay.velocityWorld);
+    const trueDoppler = supportsDoppler ? dopplerSign * vecDot(dirWorld, relVelWorld) : 0;
+
+    // Lambertian + retro-reflective return with inverse-square range falloff & FOV edge rolloff
+    const rangeAtten = 1 / (1 + 0.00035 * hit.range * hit.range);
+    const cleanIntensity = Math.max(
+      0.04,
+      Math.min(1.0, physicalReflectivity * matPhys.retroGain * Math.max(0.12, cosIncidence) * rangeAtten * ray.fovAttenuation)
+    );
+    const noisyIntensity = Math.max(0.04, Math.min(1.0, cleanIntensity + rng.gaussian(0, 0.02)));
+
+    // Distance-dependent range noise + beam footprint broadening + incidence degradation
+    const footprintRangeStd = beamDivRad > 0 ? 0.15 * hit.range * beamDivRad * (1 - cosIncidence) : 0;
+    const rangeStd = lidarConfig.rangeNoiseStd + (lidarConfig.rangeNoisePerMeter ?? 0) * hit.range + footprintRangeStd;
+    const dopplerStd = supportsDoppler ? lidarConfig.dopplerNoiseStd * (1 + 0.25 * (1 - cosIncidence)) : 0;
+
+    let measRange = hit.range + rng.gaussian(0, rangeStd);
+    let measDoppler = supportsDoppler
+      ? trueDoppler + (lidarConfig.dopplerBiasMps ?? 0) + rng.gaussian(0, dopplerStd)
+      : 0;
+    if (supportsDoppler) {
+      measDoppler = applyVelocityAmbiguity(measDoppler, lidarConfig.maxUnambiguousVelMps ?? 0);
+    }
+
+    // Apply ADC/DSP range & velocity quantization if configured
+    if (rangeQuantM > 0) {
+      measRange = Math.round(measRange / rangeQuantM) * rangeQuantM;
+    }
+    if (supportsDoppler && velQuantMps > 0) {
+      measDoppler = Math.round(measDoppler / velQuantMps) * velQuantMps;
+    }
+
+    let isOutlier = false;
+    if (lidarConfig.outlierRate > 0 && rng.next() < lidarConfig.outlierRate) {
+      isOutlier = true;
+      measRange = rng.range(lidarConfig.minRange + 0.5, Math.min(lidarConfig.maxRange, hit.range + 18));
+      measDoppler = supportsDoppler ? trueDoppler + rng.range(-12, 12) : 0;
+    }
+
+    if (measRange < lidarConfig.minRange || measRange > lidarConfig.maxRange) continue;
+
+    const absTime = frameTimestamp + timeOffset;
+    const timestampNs = BigInt(Math.round(absTime * 1e9)).toString();
+
+    // Raw point in instantaneous sensor frame at ray time
+    const rawX = uSensor.x * measRange;
+    const rawY = uSensor.y * measRange;
+    const rawZ = uSensor.z * measRange;
+
+    // Ground-truth motion-compensated coordinate in frame-start sensor frame (for clean reference)
+    const pHitInStart = quatRotateVec(qStartInv, vecSub(hit.pointWorld, pStart));
+    const sensorIdTag: LidarPoint['sensorId'] = supportsDoppler ? 'fmcw_main' : 'tof_aux';
+
+    scan.push({
+      x: rawX,
+      y: rawY,
+      z: rawZ,
+      range: measRange,
+      intensity: noisyIntensity,
+      doppler: measDoppler,
+      timestamp: absTime,
+      timestampNs,
+      timeOffset,
+      ring: ray.channel,
+      rangeStd,
+      dopplerStd,
+      sensorId: sensorIdTag,
+    });
+
+    scanClean.push({
+      x: uSensor.x * hit.range,
+      y: uSensor.y * hit.range,
+      z: uSensor.z * hit.range,
+      xComp: pHitInStart.x,
+      yComp: pHitInStart.y,
+      zComp: pHitInStart.z,
+      range: hit.range,
+      intensity: cleanIntensity,
+      doppler: trueDoppler,
+      timestamp: absTime,
+      timestampNs,
+      timeOffset,
+      ring: ray.channel,
+      rangeStd: 0,
+      dopplerStd: 0,
+      sensorId: sensorIdTag,
+    });
+
+    truth.push({
+      objectId: hit.objectId,
+      isDynamic: hit.isDynamic,
+      trueRange: hit.range,
+      trueDoppler,
+      isOutlier,
+      sourceRegion: hit.sourceRegion,
+    });
+
+    // Dual-return secondary echo on semi-penetrable vegetation or glass edges
+    if (multiReturn === 'dual' && (matClass === 'vegetation' || matClass === 'glass') && hit.range + 1.5 < lidarConfig.maxRange) {
+      const hit2 = intersectRayWorldAccel(
         egoAtRay.pose.position,
         dirWorld,
-        lidarConfig.minRange,
+        hit.range + 0.85,
         lidarConfig.maxRange,
         accel
       );
-      if (!hit) continue;
-
-      // Grazing incidence angle physics & dropout
-      const cosIncidence = Math.abs(vecDot(dirWorld, hit.normalWorld));
-      if (cosIncidence < cosGrazingCutoff && rng.next() < 0.72) continue;
-
-      // Exact physical radial Doppler velocity:
-      // v_d = dopplerSign * (d_world . (v_obj_at_hit - v_sensor_optical_center))
-      const relVelWorld = vecSub(hit.objectVelocityAtHitWorld, egoAtRay.velocityWorld);
-      const trueDoppler = dopplerSign * vecDot(dirWorld, relVelWorld);
-
-      // Lambertian reflectance with inverse-square range falloff
-      const rangeAtten = 1 / (1 + 0.00035 * hit.range * hit.range);
-      const cleanIntensity = Math.max(0.05, Math.min(1.0, hit.reflectivity * Math.max(0.12, cosIncidence) * rangeAtten));
-      const noisyIntensity = Math.max(0.05, Math.min(1.0, cleanIntensity + rng.gaussian(0, 0.02)));
-
-      // Distance-dependent range noise + incidence degradation
-      const rangeStd = lidarConfig.rangeNoiseStd + (lidarConfig.rangeNoisePerMeter ?? 0) * hit.range;
-      const dopplerStd = lidarConfig.dopplerNoiseStd * (1 + 0.25 * (1 - cosIncidence));
-
-      let measRange = hit.range + rng.gaussian(0, rangeStd);
-      let measDoppler = trueDoppler + (lidarConfig.dopplerBiasMps ?? 0) + rng.gaussian(0, dopplerStd);
-      measDoppler = applyVelocityAmbiguity(measDoppler, lidarConfig.maxUnambiguousVelMps ?? 0);
-
-      let isOutlier = false;
-      if (lidarConfig.outlierRate > 0 && rng.next() < lidarConfig.outlierRate) {
-        isOutlier = true;
-        measRange = rng.range(lidarConfig.minRange + 0.5, Math.min(lidarConfig.maxRange, hit.range + 18));
-        measDoppler = trueDoppler + rng.range(-12, 12);
+      if (hit2) {
+        const r2 = hit2.range + rng.gaussian(0, rangeStd * 1.25);
+        const relV2 = vecSub(hit2.objectVelocityAtHitWorld, egoAtRay.velocityWorld);
+        const d2 = supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) + rng.gaussian(0, dopplerStd) : 0;
+        scan.push({
+          x: uSensor.x * r2,
+          y: uSensor.y * r2,
+          z: uSensor.z * r2,
+          range: r2,
+          intensity: Math.max(0.04, noisyIntensity * 0.45),
+          doppler: d2,
+          timestamp: absTime,
+          timestampNs,
+          timeOffset,
+          ring: ray.channel,
+          rangeStd: rangeStd * 1.25,
+          dopplerStd,
+          sensorId: sensorIdTag,
+        });
+        scanClean.push({
+          x: uSensor.x * hit2.range,
+          y: uSensor.y * hit2.range,
+          z: uSensor.z * hit2.range,
+          range: hit2.range,
+          intensity: Math.max(0.04, cleanIntensity * 0.45),
+          doppler: supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) : 0,
+          timestamp: absTime,
+          timestampNs,
+          timeOffset,
+          ring: ray.channel,
+          rangeStd: 0,
+          dopplerStd: 0,
+          sensorId: sensorIdTag,
+        });
+        truth.push({
+          objectId: hit2.objectId,
+          isDynamic: hit2.isDynamic,
+          trueRange: hit2.range,
+          trueDoppler: supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) : 0,
+          isOutlier: false,
+          sourceRegion: hit2.sourceRegion,
+        });
       }
+    }
 
-      if (measRange < lidarConfig.minRange || measRange > lidarConfig.maxRange) continue;
-
-      const absTime = frameTimestamp + timeOffset;
-      const timestampNs = BigInt(Math.round(absTime * 1e9)).toString();
-
-      // Raw point in instantaneous sensor frame at ray time
-      const rawX = uSensor.x * measRange;
-      const rawY = uSensor.y * measRange;
-      const rawZ = uSensor.z * measRange;
-
-      // Ground-truth motion-compensated coordinate in frame-start sensor frame (for clean reference)
-      const pHitInStart = quatRotateVec(qStartInv, vecSub(hit.pointWorld, pStart));
-
-      scan.push({
-        x: rawX,
-        y: rawY,
-        z: rawZ,
-        range: measRange,
-        intensity: noisyIntensity,
-        doppler: measDoppler,
-        timestamp: absTime,
-        timestampNs,
-        timeOffset,
-        ring: r,
-        rangeStd,
-        dopplerStd,
-        sensorId: 'fmcw_main',
-      });
-
-      scanClean.push({
-        x: uSensor.x * hit.range,
-        y: uSensor.y * hit.range,
-        z: uSensor.z * hit.range,
-        xComp: pHitInStart.x,
-        yComp: pHitInStart.y,
-        zComp: pHitInStart.z,
-        range: hit.range,
-        intensity: cleanIntensity,
-        doppler: trueDoppler,
-        timestamp: absTime,
-        timestampNs,
-        timeOffset,
-        ring: r,
-        rangeStd: 0,
-        dopplerStd: 0,
-        sensorId: 'fmcw_main',
-      });
-
-      truth.push({
-        objectId: hit.objectId,
-        isDynamic: hit.isDynamic,
-        trueRange: hit.range,
-        trueDoppler,
-        isOutlier,
-        sourceRegion: hit.sourceRegion,
-      });
-
-      // Keep sparse ray endpoints (every 12th azimuth & middle ring) for 3D scan-ray overlay
-      if (a % 12 === 0 && r === Math.floor(rings * 0.5)) {
-        rayVizCoords.push(
-          egoAtRay.pose.position.x,
-          egoAtRay.pose.position.y,
-          egoAtRay.pose.position.z,
-          hit.pointWorld.x,
-          hit.pointWorld.y,
-          hit.pointWorld.z
-        );
-      }
+    if (i % rayVizStride === 0) {
+      rayVizCoords.push(
+        egoAtRay.pose.position.x,
+        egoAtRay.pose.position.y,
+        egoAtRay.pose.position.z,
+        hit.pointWorld.x,
+        hit.pointWorld.y,
+        hit.pointWorld.z
+      );
     }
   }
 

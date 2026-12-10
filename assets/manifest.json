@@ -1,0 +1,165 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "FMCW-Sim",
+  "coordinateFrame": "ROS REP-103 (+X forward/east, +Y left/north, +Z up, meters)",
+  "cacheDirectory": "public/assets/cache",
+  "offlineFallback": "Procedural PBR generator in src/core/pbrAssets.ts (zero 404 guarantee)",
+  "assets": [
+    {
+      "id": "hdri_kloppenheim_06_puresky",
+      "name": "Clear Sky Daytime HDRI (1K)",
+      "category": "hdri",
+      "file": "hdri/kloppenheim_06_puresky_1k.hdr",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "Equirectangular",
+      "dimensionsM": null,
+      "sha256": null,
+      "materialSpec": {
+        "exposureHint": 1.0,
+        "timeOfDay": "day"
+      }
+    },
+    {
+      "id": "hdri_dikhololo_night",
+      "name": "Urban Night Sky HDRI (1K)",
+      "category": "hdri",
+      "file": "hdri/dikhololo_night_1k.hdr",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/dikhololo_night_1k.hdr",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "Equirectangular",
+      "dimensionsM": null,
+      "sha256": null,
+      "materialSpec": {
+        "exposureHint": 1.15,
+        "timeOfDay": "night"
+      }
+    },
+    {
+      "id": "pbr_asphalt_02",
+      "name": "Weathered Urban Asphalt PBR",
+      "category": "texture_pbr",
+      "file": "textures/asphalt_02_diff_1k.jpg",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [4.0, 4.0, 0.0],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.9,
+        "metalness": 0.04,
+        "lidarReflectivity1550nm": 0.22,
+        "lidarMaterialClass": "asphalt"
+      }
+    },
+    {
+      "id": "pbr_concrete_wall_008",
+      "name": "Architectural Cast Concrete PBR",
+      "category": "texture_pbr",
+      "file": "textures/concrete_wall_008_diff_1k.jpg",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [3.0, 3.0, 0.0],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.85,
+        "metalness": 0.05,
+        "lidarReflectivity1550nm": 0.58,
+        "lidarMaterialClass": "concrete"
+      }
+    },
+    {
+      "id": "pbr_red_brick_03",
+      "name": "Residential Masonry Brick PBR",
+      "category": "texture_pbr",
+      "file": "textures/red_brick_03_diff_1k.jpg",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [2.5, 2.5, 0.0],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.88,
+        "metalness": 0.02,
+        "lidarReflectivity1550nm": 0.52,
+        "lidarMaterialClass": "brick"
+      }
+    },
+    {
+      "id": "model_street_lamp_01",
+      "name": "Urban Street Lamp Post (GLB)",
+      "category": "model_glb",
+      "file": "models/street_lamp_01_1k.glb",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.glb",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "glTF Y-up -> rotated +90° X to ROS Z-up",
+      "dimensionsM": [0.8, 0.8, 6.4],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.42,
+        "metalness": 0.72,
+        "lidarReflectivity1550nm": 0.78,
+        "lidarMaterialClass": "painted_metal"
+      }
+    },
+    {
+      "id": "model_concrete_road_barrier",
+      "name": "Jersey Concrete Road Barrier (GLB)",
+      "category": "model_glb",
+      "file": "models/concrete_road_barrier_1k.glb",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier/concrete_road_barrier_1k.glb",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "glTF Y-up -> rotated +90° X to ROS Z-up",
+      "dimensionsM": [2.4, 0.65, 1.05],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.86,
+        "metalness": 0.05,
+        "lidarReflectivity1550nm": 0.62,
+        "lidarMaterialClass": "concrete"
+      }
+    },
+    {
+      "id": "pbr_ambientcg_paving_stones",
+      "name": "Sidewalk Concrete Paving (ambientCG CC0)",
+      "category": "texture_pbr",
+      "file": "textures/ambientcg_concrete034_color.jpg",
+      "source": "ambientCG",
+      "url": "https://ambientcg.com/get?file=Concrete034_1K-JPG.zip",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [2.0, 2.0, 0.0],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.9,
+        "metalness": 0.02,
+        "lidarReflectivity1550nm": 0.56,
+        "lidarMaterialClass": "concrete"
+      }
+    }
+  ]
+}

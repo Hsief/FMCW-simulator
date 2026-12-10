@@ -13,6 +13,7 @@ import {
   Cloud,
   CloudFog,
   CloudRain,
+  MapPin,
   Moon,
   Plane,
   RotateCcw,
@@ -31,6 +32,7 @@ import type {
   Pose6D,
   SceneObject,
   SlamOutput,
+  SpawnPointPreset,
   TimeOfDayPreset,
   WeatherPreset,
   WorldEnvironmentConfig,
@@ -60,6 +62,8 @@ interface DrivingHudOverlayProps {
   recordedDriveFramesCount: number;
   onToggleRecordDrive: () => void;
   hideMinimap?: boolean;
+  spawnPoints?: SpawnPointPreset[];
+  onTeleportToSpawn?: (sp: SpawnPointPreset) => void;
 }
 
 export const DrivingHudOverlay: React.FC<DrivingHudOverlayProps> = ({
@@ -85,6 +89,8 @@ export const DrivingHudOverlay: React.FC<DrivingHudOverlayProps> = ({
   recordedDriveFramesCount,
   onToggleRecordDrive,
   hideMinimap = false,
+  spawnPoints = [],
+  onTeleportToSpawn,
 }) => {
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -290,8 +296,33 @@ export const DrivingHudOverlay: React.FC<DrivingHudOverlayProps> = ({
           })}
         </div>
 
-        {/* Drive-to-Dataset Recording Control & Carrier Switch */}
+        {/* Drive-to-Dataset Recording Control, Spawn Points & Carrier Switch */}
         <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border border-slate-800 bg-[#0B111C]/95 px-1.5 py-0.5 text-[10px] shadow">
+          {spawnPoints.length > 0 && onTeleportToSpawn && (
+            <div className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-200">
+              <MapPin className="h-3 w-3 text-amber-400 shrink-0" />
+              <select
+                aria-label="Spawn Point"
+                defaultValue=""
+                onChange={(e) => {
+                  const sp = spawnPoints.find((s) => s.id === e.target.value);
+                  if (sp) onTeleportToSpawn(sp);
+                  e.target.value = '';
+                }}
+                className="bg-transparent text-[10px] text-slate-200 focus:outline-none max-w-[125px]"
+              >
+                <option value="" className="bg-slate-950 text-slate-400">
+                  {locale === 'zh' ? '传送起点...' : 'Spawn Point...'}
+                </option>
+                {spawnPoints.map((sp) => (
+                  <option key={sp.id} value={sp.id} className="bg-slate-950 text-slate-200">
+                    {locale === 'zh' ? sp.nameZh : sp.nameEn}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => onToggleCarrierType(carrierType === 'uav' ? 'vehicle' : 'uav')}

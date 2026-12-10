@@ -1,13 +1,14 @@
 /**
- * Local Research Bridge Client (REST + Binary ArrayBuffer Stream).
+ * Local Research Bridge Client (REST + Binary ArrayBuffer Stream + Bearer Auth).
  *
  * Connects to a user-deployed local Python/C++/ROS2 bridge daemon (default http://127.0.0.1:8765)
  * running on Ubuntu, WSL2, or Docker.
  *
- * CRITICAL HONESTY GUARANTEE:
+ * SECURITY & HONESTY GUARANTEES:
  * - Never fakes a connected state or simulates local GPU/WSL access from the browser preview.
+ * - Requires an ephemeral Bearer token passed in memory (never stored in localStorage).
  * - Uses binary Little-Endian ArrayBuffer encoding for point clouds (preserving int64 nanosecond
- *   timestamps via BigInt64Array!) instead of bloated JSON arrays.
+ *   timestamps via BigInt64Array) instead of bloated JSON arrays.
  */
 
 import type { AlgorithmPluginEntry, ImuSample, LidarPoint, Pose6D, SensorCalibration } from './types';
@@ -21,6 +22,7 @@ export interface BridgeHealthResponse {
   gpuVramMb: number | null;
   registeredAlgorithms: string[];
   dataRootDir: string;
+  authRequired?: boolean;
 }
 
 export interface BridgeConnectionState {
@@ -68,13 +70,27 @@ export function encodeLidarFrameBinary(frameIndex: number, scan: LidarPoint[]): 
 }
 
 export class LocalBridgeClient {
-  constructor(public baseUrl = 'http://127.0.0.1:8765') {}
+  constructor(
+    public baseUrl = 'http://127.0.0.1:8765',
+    public bearerToken = ''
+  ) {}
+
+  private authHeaders(extra?: Record<string, string>): Record<string, string> {
+    const h: Record<string, string> = { ...(extra ?? {}) };
+    if (this.bearerToken.trim().length > 0) {
+      h['Authorization'] = `Bearer ${this.bearerToken.trim()}`;
+    }
+    return h;
+  }
 
   async checkHealth(timeoutMs = 2000): Promise<{ ok: true; health: BridgeHealthResponse } | { ok: false; error: string }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(`${this.baseUrl}/health`, { signal: controller.signal });
+      const res = await fetch(`${this.baseUrl}/health`, {
+        signal: controller.signal,
+        headers: this.authHeaders(),
+      });
       clearTimeout(timer);
       if (!res.ok) return { ok: false, error: `HTTP ${res.status} from ${this.baseUrl}` };
       const health = (await res.json()) as BridgeHealthResponse;
@@ -84,7 +100,7 @@ export class LocalBridgeClient {
       const msg = err instanceof Error ? err.message : String(err);
       return {
         ok: false,
-        error: `本地桥接服务未运行或不可达 (${this.baseUrl})：${msg}。请在 Ubuntu/WSL/Docker 中运行 python3 bridge/bridge_server.py。`,
+        error: `Local bridge unreachable (${this.baseUrl}): ${msg}. Run "python3 bridge/bridge_server.py" locally.`,
       };
     }
   }
@@ -93,10 +109,13 @@ export class LocalBridgeClient {
     try {
       const res = await fetch(`${this.baseUrl}/algorithms/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(plugin),
       });
-      if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        return { ok: false, message: `HTTP ${res.status}${errText ? `: ${errText}` : ''}` };
+      }
       const data = await res.json();
       return { ok: true, message: data.message ?? 'Registered on local bridge' };
     } catch (err) {
@@ -107,16 +126,33 @@ export class LocalBridgeClient {
   async startExternalSession(
     pluginId: string,
     calibration: SensorCalibration
-  ): Promise<{ ok: boolean; sessionId?: string; error?: string }> {
+  ): Promise<{ ok: boolean; sessionId?: string; mode?: string; error?: string }> {
     try {
       const res = await fetch(`${this.baseUrl}/session/start`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ pluginId, calibration }),
       });
-      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        return { ok: false, error: `HTTP ${res.status}${errText ? `: ${errText}` : ''}` };
+      }
       const data = await res.json();
-      return { ok: true, sessionId: data.sessionId };
+      return { ok: true, sessionId: data.sessionId, mode: data.mode };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  async stopExternalSession(sessionId: string): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/session/${encodeURIComponent(sessionId)}/stop`, {
+        method: 'POST',
+        headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+      return { ok: true };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -132,14 +168,17 @@ export class LocalBridgeClient {
       const bin = encodeLidarFrameBinary(frameIndex, scan);
       const res = await fetch(`${this.baseUrl}/session/${encodeURIComponent(sessionId)}/frame_bin`, {
         method: 'POST',
-        headers: {
+        headers: this.authHeaders({
           'Content-Type': 'application/octet-stream',
           'X-Frame-Index': String(frameIndex),
           'X-Imu-Count': String(imuSamples.length),
-        },
+        }),
         body: bin,
       });
-      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        return { ok: false, error: `HTTP ${res.status}${errText ? `: ${errText}` : ''}` };
+      }
       const data = await res.json();
       return { ok: true, pose: data.pose, runtimeMs: data.runtimeMs };
     } catch (err) {

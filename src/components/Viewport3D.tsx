@@ -12,6 +12,7 @@ import {
   Ruler,
   X,
 } from 'lucide-react';
+import { QUALITY_TIER_SPECS } from '../core/assetManager';
 import {
   buildHighFidelityEgoMesh,
   buildHighFidelityObjectMesh,
@@ -35,6 +36,7 @@ import type {
   SlamOutput,
   Vec3,
   ViewportLayers,
+  VisualQualityTier,
   WorldDimensionsConfig,
   WorldEnvironmentConfig,
 } from '../core/types';
@@ -249,6 +251,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const glRendererStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     const isSoftwareGl = /SwiftShader|llvmpipe|Software/i.test(glRendererStr);
+    renderer.domElement.dataset.softwareGl = isSoftwareGl ? '1' : '0';
 
     anisotropyRef.current = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
@@ -1219,6 +1222,40 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             <option value="translucent">X-Ray</option>
             <option value="wireframe">Wire</option>
             <option value="hidden">Off</option>
+          </select>
+
+          <select
+            aria-label="Visual Quality Tier"
+            value={layers.qualityTier ?? 'high'}
+            onChange={(e) => {
+              const tier = e.target.value as VisualQualityTier;
+              onUpdateLayers({ qualityTier: tier });
+              const renderer = rendererRef.current;
+              const sun = sunLightRef.current;
+              const spec = QUALITY_TIER_SPECS[tier];
+              if (renderer) {
+                const isSw = renderer.domElement.dataset.softwareGl === '1';
+                renderer.setPixelRatio(isSw ? 1 : Math.min(window.devicePixelRatio || 1, spec.maxPixelRatio));
+                renderer.shadowMap.enabled = !isSw && spec.shadowsEnabled;
+                if (sun && !isSw) {
+                  sun.castShadow = spec.shadowsEnabled;
+                  if (sun.shadow.mapSize.x !== spec.shadowMapSize) {
+                    sun.shadow.mapSize.set(spec.shadowMapSize, spec.shadowMapSize);
+                    sun.shadow.map?.dispose();
+                    sun.shadow.map = null;
+                  }
+                }
+                anisotropyRef.current = Math.min(spec.anisotropyCap, renderer.capabilities.getMaxAnisotropy() || 1);
+                requestRenderRef.current();
+              }
+            }}
+            className="bg-slate-900 text-amber-300 rounded border border-slate-700 px-1 py-0.5 text-[10px]"
+            title={locale === 'zh' ? '画质分级（不影响 LiDAR 物理射线计算）' : 'Visual Quality Tier (Zero impact on LiDAR physics)'}
+          >
+            <option value="low">{locale === 'zh' ? '低画质' : 'Low'}</option>
+            <option value="medium">{locale === 'zh' ? '中画质' : 'Med'}</option>
+            <option value="high">{locale === 'zh' ? '高画质' : 'High'}</option>
+            <option value="ultra">{locale === 'zh' ? '极致' : 'Ultra'}</option>
           </select>
 
           <select

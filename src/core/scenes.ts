@@ -46,7 +46,7 @@ import type {
   Vec3,
   WorldDimensionsConfig,
 } from './types';
-import { buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
+import { buildEnterableGarageTriMesh, buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import { WORLD_PRESET_META, createDetailedBuilding, evaluateTerrainHeight, evaluateTerrainNormal } from './world';
 
 let uidCounter = 1;
@@ -366,6 +366,27 @@ export function createAssetLibraryObject(preset: AssetPresetId, pos: Vec3): Scen
       velocity: { x: 0, y: 0, z: 0 },
       angularVelocity: { x: 0, y: 0, z: 0 },
       colliders: [{ kind: 'obb', offset: { x: 0, y: 0, z: 3.1 }, size: { x: 24, y: 8, z: 3.1 }, reflectivity: 0.7 }],
+    };
+  }
+  if (preset === 'enterable_garage') {
+    const triMeshData = buildEnterableGarageTriMesh(28, 18, 5.6);
+    return {
+      id: nextObjectId('garage'),
+      name: '可进入开放式停车楼',
+      kind: 'wall',
+      layer: 'architecture',
+      isDynamic: false,
+      assetPreset: 'enterable_garage',
+      triMeshData,
+      position: { ...pos },
+      rotationEuler: { x: 0, y: 0, z: 0 },
+      dimensions: { x: 28, y: 18, z: 6.4 },
+      color: '#64748B',
+      reflectivity: 0.74,
+      motionPattern: 'static',
+      velocity: { x: 0, y: 0, z: 0 },
+      angularVelocity: { x: 0, y: 0, z: 0 },
+      colliders: [{ kind: 'obb', offset: { x: 0, y: 0, z: 3.2 }, size: { x: 14, y: 9, z: 3.2 }, reflectivity: 0.74 }],
     };
   }
   const tree = createTreeObject(nextObjectId('oak'), '城市阔叶行道树', pos, 0.25, 6.5, 2.2);

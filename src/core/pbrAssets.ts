@@ -281,6 +281,92 @@ export function buildHollowTunnelTriMesh(
   return mergeBufferGeometriesToTriMesh(geos, 0.7, 'hollow_tunnel');
 }
 
+/**
+ * Enterable Open-Bay Parking Garage / Architectural Atrium Triangle Mesh (ROS Z-up):
+ * - Open drive-through portals along +/-X so vehicles & UAVs can enter/exit freely!
+ * - Structural roof deck at z = heightZ (default 5.6 m) with side fascia parapets
+ * - 6 structural concrete columns arranged in 2×3 bays (leaving wide central drive aisle!)
+ * - Side perimeter low walls with open upper bays for rich indoor-outdoor LiDAR transitions
+ * Guarantees Render Mesh === Rapier3D Trimesh Collider === three-mesh-bvh LiDAR Mesh.
+ */
+export function buildEnterableGarageTriMesh(
+  lengthX = 28,
+  widthY = 18,
+  heightZ = 5.6
+): TriMeshData {
+  const geos: THREE.BufferGeometry[] = [];
+  const halfX = lengthX * 0.5;
+  const halfY = widthY * 0.5;
+  const roofThick = 0.65;
+
+  // 1. Roof slab
+  geos.push(
+    boxPartToGeo({
+      cx: 0,
+      cy: 0,
+      cz: heightZ + roofThick * 0.5,
+      sx: lengthX,
+      sy: widthY,
+      sz: roofThick,
+    })
+  );
+
+  // 2. Roof perimeter parapet rim
+  const rimH = 0.85;
+  const rimT = 0.45;
+  geos.push(
+    boxPartToGeo({ cx: 0, cy: halfY - rimT * 0.5, cz: heightZ + roofThick + rimH * 0.5, sx: lengthX, sy: rimT, sz: rimH }),
+    boxPartToGeo({ cx: 0, cy: -halfY + rimT * 0.5, cz: heightZ + roofThick + rimH * 0.5, sx: lengthX, sy: rimT, sz: rimH }),
+    boxPartToGeo({ cx: halfX - rimT * 0.5, cy: 0, cz: heightZ + roofThick + rimH * 0.5, sx: rimT, sy: widthY, sz: rimH }),
+    boxPartToGeo({ cx: -halfX + rimT * 0.5, cy: 0, cz: heightZ + roofThick + rimH * 0.5, sx: rimT, sy: widthY, sz: rimH })
+  );
+
+  // 3. Structural columns along north/south bays (central Y corridor [-6.2, +6.2] is 100% open & drivable!)
+  const colXs = [-halfX + 2.2, 0, halfX - 2.2];
+  const colYs = [-halfY + 1.4, halfY - 1.4];
+  for (const cx of colXs) {
+    for (const cy of colYs) {
+      geos.push(
+        boxPartToGeo({
+          cx,
+          cy,
+          cz: heightZ * 0.5,
+          sx: 0.95,
+          sy: 0.95,
+          sz: heightZ,
+        })
+      );
+    }
+    // Overhead cross-beam connecting column pairs
+    geos.push(
+      boxPartToGeo({
+        cx,
+        cy: 0,
+        cz: heightZ - 0.32,
+        sx: 0.72,
+        sy: widthY - 1.2,
+        sz: 0.64,
+      })
+    );
+  }
+
+  // 4. Low side architectural barrier walls along +/-Y edges
+  for (const side of [-1, 1]) {
+    geos.push(
+      boxPartToGeo({
+        cx: 0,
+        cy: side * (halfY - 0.35),
+        cz: 0.62,
+        sx: lengthX - 1.6,
+        sy: 0.45,
+        sz: 1.24,
+      })
+    );
+  }
+
+  return mergeBufferGeometriesToTriMesh(geos, 0.74, 'enterable_garage');
+}
+
 /** High-detail Vehicle Triangle Mesh (for exact surface LiDAR scanning — never a single box!) */
 export function buildVehicleTriMesh(
   preset: 'sedan' | 'suv' | 'truck' | 'ego_av',
@@ -1079,8 +1165,13 @@ export function buildHighFidelityObjectMesh(
     return group;
   }
 
-  // Passable Overpass Bridge or Hollow Tunnel rendered directly from synchronized TriMeshData!
-  if (obj.triMeshData && (obj.assetPreset === 'overpass_bridge' || obj.assetPreset === 'hollow_tunnel')) {
+  // Passable Overpass Bridge, Hollow Tunnel, or Enterable Parking Garage rendered directly from synchronized TriMeshData!
+  if (
+    obj.triMeshData &&
+    (obj.assetPreset === 'overpass_bridge' ||
+      obj.assetPreset === 'hollow_tunnel' ||
+      obj.assetPreset === 'enterable_garage')
+  ) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(obj.triMeshData.vertices, 3));
     geo.setIndex(new THREE.BufferAttribute(obj.triMeshData.indices, 1));
@@ -1113,17 +1204,18 @@ export function buildHighFidelityObjectMesh(
     mesh.receiveShadow = true;
     group.add(mesh);
 
-    // Add interior warm LED strips inside hollow tunnel
-    if (obj.assetPreset === 'hollow_tunnel' && !wireframe) {
+    // Add interior warm LED strips inside hollow tunnel or enterable parking garage
+    if ((obj.assetPreset === 'hollow_tunnel' || obj.assetPreset === 'enterable_garage') && !wireframe) {
       const ledMat = new THREE.MeshStandardMaterial({
         color: '#FEF3C7',
         emissive: '#FDE68A',
         emissiveIntensity: 1.6,
       });
       const len = obj.dimensions.x || 48;
-      for (let lx = -len * 0.42; lx <= len * 0.42; lx += 10) {
+      const ceilZ = obj.assetPreset === 'enterable_garage' ? (obj.dimensions.z || 5.6) - 0.52 : (obj.dimensions.z || 5.4) - 0.08;
+      for (let lx = -len * 0.36; lx <= len * 0.36; lx += 8.5) {
         const strip = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 0.08), ledMat);
-        strip.position.set(lx, 0, (obj.dimensions.z || 5.4) - 0.08);
+        strip.position.set(lx, 0, ceilZ);
         group.add(strip);
       }
     }
@@ -1649,6 +1741,16 @@ export const ASSET_LIBRARY_CATALOG: AssetLibraryCatalogItem[] = [
     category: 'infrastructure',
     defaultDims: { x: 48, y: 14, z: 6.2 },
     color: '#525D6B',
+    isDynamic: false,
+    licenseNote: 'Synchronized Trimesh (Render=Physics=LiDAR)',
+  },
+  {
+    id: 'enterable_garage',
+    nameZh: '可进入开放式停车楼 (室内外贯通)',
+    nameEn: 'Enterable Open-Bay Parking Pavilion',
+    category: 'infrastructure',
+    defaultDims: { x: 28, y: 18, z: 6.2 },
+    color: '#64748B',
     isDynamic: false,
     licenseNote: 'Synchronized Trimesh (Render=Physics=LiDAR)',
   },

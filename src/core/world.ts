@@ -11,13 +11,14 @@
  */
 
 import { SeededRandom, quatRotateVec } from './math';
-import { buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
+import { buildEnterableGarageTriMesh, buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import type {
   AssetPresetId,
   ColliderPrimitive,
   DetailedGeometryPart,
   SceneObject,
   ScenePresetId,
+  SpawnPointPreset,
   TriMeshData,
   Vec3,
   WorldDimensionsConfig,
@@ -703,6 +704,32 @@ export class WorldChunkManager {
           ],
         });
       }
+
+      // Synchronized Enterable Open-Bay Parking Pavilion at chunk (0, 1) so vehicles & UAVs can enter/exit indoors!
+      if (cx === 0 && cy === 1) {
+        const garageMesh = buildEnterableGarageTriMesh(28, 18, 5.6);
+        objs.push({
+          id: `${key}_enterable_garage`,
+          name: '开放式可进入停车楼 (室内外过渡区)',
+          kind: 'wall',
+          layer: 'architecture',
+          isDynamic: false,
+          chunkKey: key,
+          assetPreset: 'enterable_garage',
+          triMeshData: garageMesh,
+          position: { x: ox + 60, y: oy, z: 0 },
+          rotationEuler: { x: 0, y: 0, z: 0 },
+          dimensions: { x: 28, y: 18, z: 6.4 },
+          color: '#64748B',
+          reflectivity: 0.74,
+          motionPattern: 'static',
+          velocity: { x: 0, y: 0, z: 0 },
+          angularVelocity: { x: 0, y: 0, z: 0 },
+          colliders: [
+            { kind: 'obb', offset: { x: 0, y: 0, z: 3.2 }, size: { x: 14, y: 9, z: 3.2 }, reflectivity: 0.74 },
+          ],
+        });
+      }
       return objs;
     }
 
@@ -1164,4 +1191,88 @@ export function computeObjectWorldAabb(
     return { minX: pos.x - 1, minY: pos.y - 1, minZ: pos.z - 1, maxX: pos.x + 1, maxY: pos.y + 1, maxZ: pos.z + 1 };
   }
   return { minX, minY, minZ, maxX, maxY, maxZ };
+}
+
+/** Curated spawn points across presets for instant open-world driving & UAV flight */
+export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPreset[]>> = {
+  large_city: [
+    { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
+    { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },
+    { id: 'enterable_garage', labelEn: 'Parking Pavilion Entrance', labelZh: '可进入停车楼入口', position: { x: 34, y: 120, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
+    { id: 'hollow_tunnel', labelEn: 'Urban Tunnel Portal', labelZh: '中空隧道入口', position: { x: 24, y: 240, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
+    { id: 'city_uav_pad', labelEn: 'Aerial UAV Launch (22m)', labelZh: '城市高空无人机起飞点', position: { x: 12, y: -12, z: 22.0 }, yawRad: 0.4, recommendedCarrier: 'uav' },
+  ],
+  mountain_terrain: [
+    { id: 'mtn_base', labelEn: 'Mountain Pass Start', labelZh: '盘山公路起点', position: { x: 0, y: 0, z: 1.0 }, yawRad: 0.18, recommendedCarrier: 'vehicle' },
+    { id: 'mtn_ridge_uav', labelEn: 'Ridge UAV Overlook', labelZh: '山脊无人机视角', position: { x: 140, y: 35, z: 26.0 }, yawRad: -0.2, recommendedCarrier: 'uav' },
+  ],
+  tunnel: [
+    { id: 'tun_portal', labelEn: 'Tunnel Entry Portal', labelZh: '长隧道入口', position: { x: 0, y: -2.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
+  ],
+  uav_airspace: [
+    { id: 'uav_low', labelEn: 'Urban Canyon Hover (14m)', labelZh: '楼间低空悬停 (14m)', position: { x: 0, y: -20, z: 14.0 }, yawRad: 0, recommendedCarrier: 'uav' },
+    { id: 'uav_high', labelEn: 'High Altitude Survey (32m)', labelZh: '高空测绘巡航 (32m)', position: { x: 40, y: 30, z: 32.0 }, yawRad: 0.5, recommendedCarrier: 'uav' },
+  ],
+};
+
+/**
+ * Parse OpenStreetMap GeoJSON (FeatureCollection of Polygon building footprints)
+ * into local metric ENU SceneObjects (origin at first vertex lon/lat) usable by
+ * Three.js rendering, Rapier3D physics, and three-mesh-bvh LiDAR raycasting.
+ */
+export function importOsmGeoJsonToObjects(geoJsonText: string, maxBuildings = 150): { objects: SceneObject[]; warning?: string } {
+  const parsed = JSON.parse(geoJsonText);
+  const features = Array.isArray(parsed?.features) ? parsed.features : [];
+  if (features.length === 0) {
+    return { objects: [], warning: 'GeoJSON contains no features.' };
+  }
+
+  let refLon: number | null = null;
+  let refLat: number | null = null;
+  const objects: SceneObject[] = [];
+  const metersPerDegLat = 111320;
+
+  for (let i = 0; i < features.length && objects.length < maxBuildings; i++) {
+    const f = features[i];
+    const geom = f?.geometry;
+    if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
+    const ring: number[][] = geom.type === 'Polygon' ? geom.coordinates?.[0] : geom.coordinates?.[0]?.[0];
+    if (!Array.isArray(ring) || ring.length < 3) continue;
+
+    if (refLon === null || refLat === null) {
+      refLon = Number(ring[0][0]);
+      refLat = Number(ring[0][1]);
+    }
+    const metersPerDegLon = metersPerDegLat * Math.cos((refLat * Math.PI) / 180);
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const pt of ring) {
+      const mx = (Number(pt[0]) - refLon) * metersPerDegLon;
+      const my = (Number(pt[1]) - refLat) * metersPerDegLat;
+      if (mx < minX) minX = mx;
+      if (mx > maxX) maxX = mx;
+      if (my < minY) minY = my;
+      if (my > maxY) maxY = my;
+    }
+    const dx = Math.max(3, Math.min(120, maxX - minX));
+    const dy = Math.max(3, Math.min(120, maxY - minY));
+    const props = f.properties ?? {};
+    const levels = Number(props['building:levels'] ?? props.levels ?? 0);
+    const heightM = Number(props.height) || (levels > 0 ? levels * 3.4 : 14);
+    const cx = 0.5 * (minX + maxX);
+    const cy = 0.5 * (minY + maxY);
+    const name = String(props.name ?? `OSM Building #${objects.length + 1}`);
+    objects.push(
+      createDetailedBuilding(
+        `osm_bld_${objects.length + 1}`,
+        name,
+        { x: cx, y: cy, z: 0 },
+        { x: dx, y: dy, z: Math.max(4, Math.min(120, heightM)) },
+        0,
+        heightM > 24 ? '#33485E' : '#8B5A47'
+      )
+    );
+  }
+
+  return { objects };
 }

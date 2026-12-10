@@ -101,10 +101,32 @@ export type AssetPresetId =
   | 'ego_av'
   | 'overpass_bridge'
   | 'hollow_tunnel'
+  | 'enterable_garage'
   | 'streetlight'
   | 'traffic_light'
   | 'oak_tree'
   | 'pine_tree';
+
+export type VisualQualityTier = 'low' | 'medium' | 'high' | 'ultra';
+
+export type LidarMaterialClass =
+  | 'asphalt'
+  | 'concrete'
+  | 'brick'
+  | 'glass'
+  | 'painted_metal'
+  | 'vegetation'
+  | 'retro_sign'
+  | 'human_clothing';
+
+export interface SpawnPointPreset {
+  id: string;
+  labelEn: string;
+  labelZh: string;
+  position: Vec3;
+  yawRad: number;
+  recommendedCarrier?: CarrierType;
+}
 
 export interface TriMeshData {
   vertices: Float32Array;
@@ -206,17 +228,115 @@ export interface EgoMotionConfig {
 }
 
 export type ScanPattern = 'mechanical_360' | 'solid_state_fov' | 'oscillating_non_repetitive';
+
+/** 11 physically distinct LiDAR scanning mechanisms */
+export type ScanMechanismId =
+  | 'mechanical_spinning'
+  | 'raster'
+  | 'bidirectional_raster'
+  | 'mems_lissajous'
+  | 'risley_prism'
+  | 'oscillating_mirror'
+  | 'rotating_polygon'
+  | 'conical_palmer'
+  | 'flash_array'
+  | 'adaptive_roi'
+  | 'custom_schedule';
+
+/** 14 built-in LiDAR presets (commercial-inspired presets explicitly labeled Approximate Model) */
+export type LidarPresetId =
+  | 'mech_360_16'
+  | 'mech_360_32'
+  | 'mech_360_64'
+  | 'mech_360_128'
+  | 'ouster_style'
+  | 'hesai_style'
+  | 'livox_avia_style'
+  | 'livox_mid360_style'
+  | 'aeva_fmcw_style'
+  | 'solid_state_fmcw'
+  | 'long_range_fmcw'
+  | 'uav_mapping'
+  | 'indoor_robot'
+  | 'custom';
+
+export type LidarModality = 'fmcw' | 'tof';
+export type FiringOrder = 'sequential' | 'simultaneous' | 'interleaved' | 'dual_block';
+export type MultiReturnMode = 'strongest' | 'last' | 'dual';
 export type DopplerSignConvention = 'approaching_negative' | 'approaching_positive';
+
+export interface CustomScanSample {
+  azimuthDeg: number;
+  elevationDeg: number;
+  timeOffsetFrac: number; // [0, 1] fraction of scan period
+  channel?: number;
+}
+
+export interface ScanRaySpec {
+  azimuthRad: number;
+  elevationRad: number;
+  timeOffsetSec: number;
+  channel: number;
+  /** Beam divergence weighting / FOV edge attenuation [0..1] */
+  fovAttenuation: number;
+}
+
+export interface ScanBudgetReport {
+  frameRateHz: number;
+  pointsPerFrame: number;
+  pointsPerSecond: number;
+  realtimeBudgetMaxPtsPerSec: number;
+  exceedsRealtimeBudget: boolean;
+  warningMessage: string | null;
+}
+
+export interface FmcwSignalConfig {
+  enabled: boolean;
+  wavelengthNm: number;       // e.g. 1550 nm
+  chirpBandwidthGHz: number;  // e.g. 1.5 GHz
+  chirpDurationUs: number;    // e.g. 20 us
+  adcSampleRateMHz: number;   // e.g. 50 MHz
+  fftSize: number;            // power of 2, e.g. 256 or 512
+  snrDb: number;              // baseband echo SNR [dB]
+}
 
 export interface FmcwLidarConfig {
   enabled: boolean;
   enableSecondaryTofLidar: boolean; // Optional ToF LiDAR without Doppler
+  /** Active preset identifier (optional for backward compatibility) */
+  presetId?: LidarPresetId;
+  /** Physical sensing modality: 'fmcw' measures Doppler, 'tof' outputs NO Doppler */
+  modality?: LidarModality;
+  /** Physical scanning mechanism (11 supported mechanisms) */
+  scanMechanism?: ScanMechanismId;
   scanRateHz: number;
   rings: number;
   azimuthSamples: number;
   horizontalFovDeg: number;
   verticalFovMinDeg: number;
   verticalFovMaxDeg: number;
+  /** Optional non-uniform elevation angle table [deg] overriding uniform spacing */
+  nonUniformElevationsDeg?: number[];
+  /** Firing order & inter-channel microsecond offset */
+  firingOrder?: FiringOrder;
+  interChannelOffsetUs?: number;
+  /** Laser beam divergence [mrad] and multi-return strategy */
+  beamDivergenceMrad?: number;
+  multiReturnMode?: MultiReturnMode;
+  /** Range & velocity quantization step [m], [m/s] (0 = continuous float) */
+  rangeQuantizationM?: number;
+  velocityQuantizationMps?: number;
+  /** FOV edge roll-off factor [0..1] */
+  fovEdgeRolloff?: number;
+  /** Non-repetitive / phase offset parameters */
+  phaseOffsetRad?: number;
+  /** Adaptive ROI center [deg] and boost factor (for adaptive_roi mechanism) */
+  roiCenterAzDeg?: number;
+  roiCenterElDeg?: number;
+  roiHalfWidthDeg?: number;
+  roiBoostFactor?: number;
+  /** Custom angle-time samples (for custom_schedule mechanism) */
+  customSchedule?: CustomScanSample[];
   minRange: number;
   maxRange: number;
   scanPattern: ScanPattern;
@@ -232,13 +352,8 @@ export interface FmcwLidarConfig {
   dropoutRate: number;
   enablePerPointTimestamp: boolean;
   enableMotionDistortion: boolean;
-  /** Reserved signal-level FMCW extension spec (observation-level active today) */
-  signalModelSpec?: {
-    enabled: false;
-    wavelengthNm: number;
-    chirpBandwidthGHz: number;
-    chirpDurationUs: number;
-  };
+  /** Signal-level single/selected-echo FMCW baseband model */
+  signalModelSpec?: FmcwSignalConfig;
 }
 
 export interface ImuConfig {
@@ -590,6 +705,7 @@ export interface ViewportLayers {
   pointSize: number;
   colorMode: PointColorMode;
   cameraMode: CameraMode;
+  qualityTier?: VisualQualityTier;
 }
 
 /** Real Dataset Management & Mode A/B/C/D structures */

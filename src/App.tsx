@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
+  BookOpen,
   Car,
   Cpu,
   Database,
@@ -12,6 +13,7 @@ import {
   PanelRight,
   Pause,
   Play,
+  Radar,
   RotateCcw,
   StepForward,
 } from 'lucide-react';
@@ -20,10 +22,12 @@ import { AuxPointCloudViewport } from './components/AuxPointCloudViewport';
 import { BatchExperimentView } from './components/BatchExperimentView';
 import { BottomTelemetryDock } from './components/BottomTelemetryDock';
 import { DatasetCenterView } from './components/DatasetCenterView';
+import { DocsView } from './components/DocsView';
 import { DrivingHudOverlay } from './components/DrivingHudOverlay';
 import { ExportAndAdapterView } from './components/ExportAndAdapterView';
 import { LeftConfigPanel } from './components/LeftConfigPanel';
 import { RightSlamPanel } from './components/RightSlamPanel';
+import { SensorDesignerView } from './components/SensorDesignerView';
 import { Viewport3D } from './components/Viewport3D';
 import {
   checkAlgorithmDatasetCompatibility,
@@ -72,16 +76,17 @@ import type {
   SlamAlgorithm,
   SlamAlgorithmId,
   SlamAlgorithmParams,
+  SpawnPointPreset,
   UavCollisionMode,
   ViewportLayers,
   WorldBackendId,
   WorldDimensionsConfig,
   WorldEnvironmentConfig,
 } from './core/types';
-import { evaluateTerrainHeight, WORLD_PRESET_META, WorldChunkManager } from './core/world';
+import { evaluateTerrainHeight, SPAWN_POINTS_BY_PRESET, WORLD_PRESET_META, WorldChunkManager } from './core/world';
 import { t, type Locale } from './i18n';
 
-type TopViewId = 'workbench' | 'datasets' | 'algorithms' | 'experiments' | 'export';
+type TopViewId = 'workbench' | 'sensors' | 'datasets' | 'algorithms' | 'experiments' | 'export' | 'docs';
 
 const INITIAL_PRESET: ScenePresetId = 'large_city';
 
@@ -100,7 +105,7 @@ function makeZeroTruth(frameIndex: number, timestamp: number, pose: Pose6D): Gro
 }
 
 export default function App() {
-  const [locale, setLocale] = useState<Locale>('zh');
+  const [locale, setLocale] = useState<Locale>('en');
   const [activeView, setActiveView] = useState<TopViewId>('workbench');
   const [experimentMode, setExperimentMode] = useState<ExperimentMode>('synthetic_sim');
 
@@ -133,6 +138,8 @@ export default function App() {
     lastError: null,
     lastCheckedAt: null,
   });
+  // Ephemeral in-memory bridge bearer token ONLY (never persisted in localStorage)
+  const [bridgeToken, setBridgeToken] = useState<string>('');
 
   // Workbench UI Layout & Viewport Layers
   const [showLeftDock, setShowLeftDock] = useState(true);
@@ -164,6 +171,7 @@ export default function App() {
     showPhysicsColliders: false,
     showContactPoints: true,
     multiViewportMode: 'single',
+    qualityTier: 'high',
     pointSize: 0.36,
     colorMode: 'doppler',
     cameraMode: 'god',
@@ -473,11 +481,49 @@ export default function App() {
       phys.clearCollisionCounters();
       setPhysicsTelemetry(phys.getTelemetry());
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
-      appendLog('info', '载体刚体位姿已重置至原点 (0, 0)');
+      appendLog('info', 'Carrier rigid-body pose reset to origin (0, 0)');
     } else {
       resetSimulation();
     }
   }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, resetSimulation, appendLog]);
+
+  const handleTeleportToSpawn = useCallback(
+    async (sp: SpawnPointPreset) => {
+      try {
+        const nextCarrier = sp.recommendedCarrier ?? egoConfig.carrierType;
+        if (nextCarrier !== egoConfig.carrierType) {
+          setEgoConfig((prev) => ({ ...prev, carrierType: nextCarrier }));
+        }
+        setExperimentMode('synthetic_sim');
+        const phys = await syncPhysicsWorldFromCurrentScene({
+          carrier: nextCarrier,
+          spawnPose: {
+            position: { ...sp.position },
+            quaternion: {
+              x: 0,
+              y: 0,
+              z: Math.sin(sp.yawRad * 0.5),
+              w: Math.cos(sp.yawRad * 0.5),
+            },
+          },
+        });
+        phys.spawnEgo(sp.position, sp.yawRad);
+        phys.clearCollisionCounters();
+        setPhysicsTelemetry(phys.getTelemetry());
+        setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+        setDrivingMode(true);
+        setIsRunning(true);
+        setLayers((prev) => ({
+          ...prev,
+          cameraMode: nextCarrier === 'uav' ? 'third_person' : prev.cameraMode === 'god' ? 'third_person' : prev.cameraMode,
+        }));
+        appendLog('info', `Teleported to spawn point: ${sp.nameEn} (${sp.position.x.toFixed(1)}, ${sp.position.y.toFixed(1)}, ${sp.position.z.toFixed(1)}m)`);
+      } catch (err) {
+        appendLog('error', `Spawn teleport failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog]
+  );
 
   // Drive-to-Dataset Recording (locks raw scans, IMU, physics GT + FNV-1a hash into Dataset Center!)
   const handleToggleRecordDrive = useCallback(async () => {
@@ -682,15 +728,45 @@ export default function App() {
 
       const wantAccel = k.has('w') || k.has('arrowup');
       const wantDecelOrRev = k.has('s') || k.has('arrowdown');
+      let throttleVal = wantAccel ? 1 : 0;
+      let brakeVal = wantDecelOrRev && fwdVel > 0.6 ? 1 : 0;
+      let reverseVal = wantDecelOrRev && fwdVel <= 0.6 ? 1 : 0;
+      let steerVal = (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0);
+      let handbrakeVal = k.has(' ');
+      let ascendVal = k.has('e') ? 1 : 0;
+      let descendVal = k.has('q') ? 1 : 0;
+
+      // Poll HTML5 Gamepad API seamlessly merged with keyboard controls
+      if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+        const pads = navigator.getGamepads();
+        const pad = pads?.[0];
+        if (pad) {
+          const deadzone = (v: number) => (Math.abs(v) < 0.12 ? 0 : v);
+          const lx = deadzone(pad.axes[0] ?? 0);
+          const ry = deadzone(pad.axes[3] ?? 0);
+          const rt = pad.buttons[7]?.value ?? 0;
+          const lt = pad.buttons[6]?.value ?? 0;
+          if (Math.abs(lx) > 0) steerVal = Math.max(-1, Math.min(1, steerVal - lx));
+          if (rt > 0.08) throttleVal = Math.max(throttleVal, rt);
+          if (lt > 0.08) {
+            if (fwdVel > 0.6) brakeVal = Math.max(brakeVal, lt);
+            else reverseVal = Math.max(reverseVal, lt);
+          }
+          if (pad.buttons[0]?.pressed || pad.buttons[1]?.pressed) handbrakeVal = true;
+          if (ry < -0.15) ascendVal = Math.max(ascendVal, -ry);
+          if (ry > 0.15) descendVal = Math.max(descendVal, ry);
+        }
+      }
+
       const driveInput: DrivingInputState = {
         ...createZeroDrivingInput(),
-        throttle: wantAccel ? 1 : 0,
-        brake: wantDecelOrRev && fwdVel > 0.6 ? 1 : 0,
-        reverse: wantDecelOrRev && fwdVel <= 0.6 ? 1 : 0,
-        steer: (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0),
-        handbrake: k.has(' '),
-        ascend: k.has('e') ? 1 : 0,
-        descend: k.has('q') ? 1 : 0,
+        throttle: throttleVal,
+        brake: brakeVal,
+        reverse: reverseVal,
+        steer: steerVal,
+        handbrake: handbrakeVal,
+        ascend: ascendVal,
+        descend: descendVal,
       };
 
       const tSec = fIdx * dt;
@@ -796,13 +872,7 @@ export default function App() {
     }
 
     // Mode C / Mode D / Mode E: Continuous 6-DOF kinematics + BVH/Terrain/Surfel physical raycasting
-    if (egoConfig.mode === 'manual_drive') {
-      const k = keysPressedRef.current;
-      const throttle = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
-      const steer = (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0);
-      const heave = (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0);
-      controllerRef.current.stepManual(dt, { throttle, steer, heave }, egoConfig.targetSpeed, egoConfig.carrierType);
-    }
+    // (All manual driving is strictly routed through Rapier3D rigid-body physics above — no kinematic collision bypass.)
 
     const tSec = fIdx * dt;
     const truth = controllerRef.current.evaluateState(tSec, fIdx, egoConfig);
@@ -996,7 +1066,7 @@ export default function App() {
 
   const handleCheckBridge = async () => {
     setBridgeState((prev) => ({ ...prev, checking: true }));
-    const client = new LocalBridgeClient(bridgeState.url);
+    const client = new LocalBridgeClient(bridgeState.url, bridgeToken);
     const res = await client.checkHealth(2000);
     if (res.ok) {
       setBridgeState((prev) => ({
@@ -1007,7 +1077,7 @@ export default function App() {
         lastError: null,
         lastCheckedAt: new Date().toISOString(),
       }));
-      appendLog('info', `本地桥接服务已连接 (${bridgeState.url}) · ${res.health.platform}`);
+      appendLog('info', `Local bridge connected (${bridgeState.url}) · ${res.health.platform}`);
     } else {
       setBridgeState((prev) => ({
         ...prev,
@@ -1022,9 +1092,11 @@ export default function App() {
   };
 
   const handlePushPluginToBridge = async (plugin: AlgorithmPluginEntry): Promise<string> => {
-    const client = new LocalBridgeClient(bridgeState.url);
+    const client = new LocalBridgeClient(bridgeState.url, bridgeToken);
     const res = await client.registerAlgorithm(plugin);
-    return res.ok ? `已注册至本地桥接：${res.message}` : `桥接不可达：${res.message}（请先在本地运行 python3 bridge/bridge_server.py）`;
+    return res.ok
+      ? `Registered on local bridge: ${res.message}`
+      : `Bridge unreachable or unauthorized: ${res.message} (start python3 bridge/bridge_server.py and enter the startup Bearer token)`;
   };
 
   // Derive active frame, summary, trajectories, and compatibility warnings
@@ -1083,10 +1155,12 @@ export default function App() {
 
   const navItems: { id: TopViewId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'workbench', label: t(locale, 'navWorkbench'), icon: Layers3 },
+    { id: 'sensors', label: t(locale, 'navSensorDesigner'), icon: Radar },
     { id: 'datasets', label: t(locale, 'navDataset'), icon: Database },
     { id: 'algorithms', label: t(locale, 'navAlgorithms'), icon: Cpu },
     { id: 'experiments', label: t(locale, 'navExperiments'), icon: FlaskConical },
     { id: 'export', label: t(locale, 'navBridgeExport'), icon: HardDriveDownload },
+    { id: 'docs', label: t(locale, 'navDocs'), icon: BookOpen },
   ];
 
   const fallbackTruth = activeFrame?.truth ?? makeZeroTruth(0, 0, { position: { x: 0, y: 0, z: 1.8 }, quaternion: quatIdentity() });
@@ -1261,7 +1335,14 @@ export default function App() {
                   egoConfig={egoConfig}
                   onChangeEgoConfig={(cfg) => {
                     setEgoConfig(cfg);
-                    resetSimulation({ ego: cfg });
+                    if (cfg.mode === 'manual_drive') {
+                      if (!drivingModeRef.current) {
+                        void handleToggleDrivingMode();
+                      }
+                    } else {
+                      if (drivingModeRef.current) setDrivingMode(false);
+                      resetSimulation({ ego: cfg });
+                    }
                   }}
                   lidarConfig={lidarConfig}
                   onChangeLidarConfig={setLidarConfig}
@@ -1359,6 +1440,10 @@ export default function App() {
                       void handleToggleRecordDrive();
                     }}
                     hideMinimap={layers.multiViewportMode === 'triple_split'}
+                    spawnPoints={SPAWN_POINTS_BY_PRESET[scenePreset] ?? []}
+                    onTeleportToSpawn={(sp) => {
+                      void handleTeleportToSpawn(sp);
+                    }}
                   />
                 </div>
 
@@ -1418,6 +1503,20 @@ export default function App() {
               />
             )}
           </div>
+        )}
+
+        {activeView === 'sensors' && (
+          <SensorDesignerView
+            locale={locale}
+            lidarConfig={lidarConfig}
+            onChangeLidarConfig={(nextCfg) => {
+              setLidarConfig(nextCfg);
+            }}
+            onApplyAndGoToWorkbench={() => {
+              setActiveView('workbench');
+              resetSimulation();
+            }}
+          />
         )}
 
         {activeView === 'datasets' && (
@@ -1481,9 +1580,22 @@ export default function App() {
             activeFrame={activeFrame}
             summary={summary}
             bridgeState={bridgeState}
+            bridgeToken={bridgeToken}
+            onChangeBridgeToken={setBridgeToken}
             onChangeBridgeUrl={(url) => setBridgeState((prev) => ({ ...prev, url }))}
             onCheckBridge={handleCheckBridge}
             onSaveProject={handleSaveProject}
+          />
+        )}
+
+        {activeView === 'docs' && (
+          <DocsView
+            locale={locale}
+            onStartDrivingQuick={() => {
+              setActiveView('workbench');
+              if (!drivingModeRef.current) void handleToggleDrivingMode();
+            }}
+            onOpenSensorDesigner={() => setActiveView('sensors')}
           />
         )}
       </main>

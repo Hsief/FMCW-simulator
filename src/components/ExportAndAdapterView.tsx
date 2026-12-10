@@ -45,6 +45,8 @@ interface ExportAndAdapterViewProps {
   activeFrame: RecordedFrame | null;
   summary: SequenceMetricsSummary;
   bridgeState: BridgeConnectionState;
+  bridgeToken: string;
+  onChangeBridgeToken: (token: string) => void;
   onChangeBridgeUrl: (url: string) => void;
   onCheckBridge: () => Promise<void>;
   onSaveProject: () => void;
@@ -63,6 +65,8 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
   activeFrame,
   summary,
   bridgeState,
+  bridgeToken,
+  onChangeBridgeToken,
   onChangeBridgeUrl,
   onCheckBridge,
   onSaveProject,
@@ -277,35 +281,53 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
                 </span>
               </div>
 
-              <div className="flex gap-2">
-                <input
-                  value={bridgeState.url}
-                  onChange={(e) => onChangeBridgeUrl(e.target.value)}
-                  className="flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200"
-                  placeholder="http://127.0.0.1:8765"
-                />
-                <button
-                  type="button"
-                  disabled={bridgeState.checking}
-                  onClick={onCheckBridge}
-                  className="flex items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500 disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${bridgeState.checking ? 'animate-spin' : ''}`} />
-                  检测连接
-                </button>
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    value={bridgeState.url}
+                    onChange={(e) => onChangeBridgeUrl(e.target.value)}
+                    className="flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200"
+                    placeholder="http://127.0.0.1:8765"
+                  />
+                  <button
+                    type="button"
+                    disabled={bridgeState.checking}
+                    onClick={onCheckBridge}
+                    className="flex items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${bridgeState.checking ? 'animate-spin' : ''}`} />
+                    {locale === 'zh' ? '检测连接' : 'Check'}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={bridgeToken}
+                    onChange={(e) => onChangeBridgeToken(e.target.value)}
+                    className="flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200"
+                    placeholder={
+                      locale === 'zh'
+                        ? '输入本地桥接控制台打印的 FMCW_BRIDGE_TOKEN（仅保存在内存）'
+                        : 'Paste startup FMCW_BRIDGE_TOKEN (kept in memory only, never persisted)'
+                    }
+                  />
+                </div>
               </div>
 
               {bridgeState.connected && bridgeState.health ? (
                 <div className="rounded border border-emerald-800/70 bg-emerald-950/30 p-3 font-mono text-[11px] text-emerald-200 space-y-1">
-                  <div>平台: {bridgeState.health.platform} · Python {bridgeState.health.pythonVersion}</div>
+                  <div>Platform: {bridgeState.health.platform} · Python {bridgeState.health.pythonVersion}</div>
                   <div>ROS2: {bridgeState.health.ros2Available ? 'Detected' : 'Not Detected'} · GPU: {bridgeState.health.gpuName ?? 'CPU Only'}</div>
-                  <div>已注册算法: {bridgeState.health.registeredAlgorithms.join(', ') || '(无)'}</div>
+                  <div>Auth: {bridgeState.health.authRequired ? 'Bearer Token Enforced' : 'Open'} · Registered: {bridgeState.health.registeredAlgorithms.join(', ') || '(none)'}</div>
                 </div>
               ) : (
                 <div className="rounded border border-slate-800 bg-slate-950 p-3 text-xs text-slate-400 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-amber-300 font-medium">
                     <PlugZap className="h-3.5 w-3.5" />
-                    当前未连接到本地桥接服务（浏览器端不伪造本地 GPU/ROS2 访问）
+                    {locale === 'zh'
+                      ? '当前未连接到本地桥接服务（浏览器端不伪造本地 GPU/ROS2 访问）'
+                      : 'Local bridge disconnected (browser never fakes local GPU/ROS2 execution)'}
                   </div>
                   {bridgeState.lastError && <p className="font-mono text-[10px] text-slate-500">{bridgeState.lastError}</p>}
                 </div>
@@ -314,23 +336,24 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
               <div className="rounded border border-slate-800 bg-[#070B12] p-3 font-mono text-[11px] text-slate-300 space-y-2">
                 <div className="flex items-center gap-1.5 text-cyan-400">
                   <Terminal className="h-3.5 w-3.5" />
-                  <span>项目已内置可直接运行的 /bridge/ 服务与多语言示例：</span>
+                  <span>
+                    {locale === 'zh'
+                      ? '安全加固本地桥接服务（仅绑定 127.0.0.1 + Bearer Token + 严格 Origin 校验 + shell=False 子进程）：'
+                      : 'Hardened Local Bridge (127.0.0.1 loopback + Bearer Token + Origin allowlist + shell=False subprocesses):'}
+                  </span>
                 </div>
                 <pre className="overflow-x-auto text-[10px] leading-relaxed text-slate-300">
-{`# 1. 在 Ubuntu / WSL2 启动本地桥接服务 (零外部依赖, 标准库 HTTP + 二进制解析)
+{`# 1. Start the hardened local bridge (prints ephemeral FMCW_BRIDGE_TOKEN)
 python3 bridge/bridge_server.py --port 8765
 
-# 2. 运行 Python FMCW Doppler 外部算法节点示例
-python3 bridge/example_python_algo.py
+# 2. Verify security & real subprocess execution end-to-end
+python3 bridge/test_bridge.py
 
-# 3. 编译 C++ Eigen/FMCW 外部算法适配器
-g++ -O3 -std=c++17 bridge/example_cpp_adapter.cpp -o fmcw_cpp_algo
+# 3. Standalone external subprocess reference adapter (stdin/stdout JSON)
+python3 bridge/sample_external_slam.py
 
-# 4. 流式解析 ROS2 bag (.db3/.mcap) 至平台二进制接口
-python3 bridge/ros2_bag_adapter.py --bag /path/to/rosbag2
-
-# 5. 或使用 Docker 一键容器化运行
-docker build -t fmcw-slam-bridge ./bridge && docker run -p 8765:8765 fmcw-slam-bridge`}
+# 4. Stream a ROS2 bag (.db3/.mcap) to the local bridge
+python3 bridge/ros2_bag_adapter.py --bag /path/to/rosbag2`}
                 </pre>
               </div>
             </div>
