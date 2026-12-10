@@ -1,0 +1,613 @@
+/**
+ * Core domain types for FMCW LiDAR Digital Twin & SLAM Research Studio.
+ * Enforces strict separation between Ground Truth physical world state and
+ * noisy Sensor Observations so SLAM algorithms NEVER leak ground truth.
+ */
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Quat {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+}
+
+/** 6-DOF rigid body pose in ROS REP-103 metric world frame (+X fwd/east, +Y left/north, +Z up). */
+export interface Pose6D {
+  position: Vec3;
+  quaternion: Quat;
+}
+
+export interface Twist6D {
+  linear: Vec3;
+  angular: Vec3;
+}
+
+/** 9 kilometer-scale research environments */
+export type ScenePresetId =
+  | 'large_city'
+  | 'mountain_terrain'
+  | 'highway'
+  | 'tunnel'
+  | 'industrial_port'
+  | 'forest'
+  | 'airport_open'
+  | 'underground_indoor'
+  | 'uav_airspace';
+
+/** 5 scientific experiment modes */
+export type ExperimentMode =
+  | 'real_replay'        // Mode A
+  | 'real_perturbation'  // Mode B
+  | 'reconstruct_rescan' // Mode C
+  | 'mixed_reality'      // Mode D
+  | 'synthetic_sim';     // Mode E
+
+export type ObjectKind =
+  | 'building'
+  | 'wall'
+  | 'pillar'
+  | 'ground'
+  | 'arch_segment'
+  | 'tree'
+  | 'vehicle'
+  | 'pedestrian'
+  | 'drone'
+  | 'barrier'
+  | 'container'
+  | 'rock'
+  | 'tower'
+  | 'sign_gantry'
+  | 'custom_mesh';
+
+export type MotionPattern =
+  | 'static'
+  | 'constant_velocity'
+  | 'ping_pong'
+  | 'circular_orbit'
+  | 'waypoints'
+  | 'bezier_path';
+
+export interface ColliderPrimitive {
+  kind: 'obb' | 'cylinder' | 'sphere' | 'plane';
+  offset: Vec3;
+  size: Vec3; // OBB: half-extents; Cylinder: x=r, z=halfH; Sphere: x=r
+  reflectivity: number;
+}
+
+/** Detailed architectural sub-part so buildings/structures produce true geometric LiDAR returns (mullions, columns, steps, parapets, guardrails) */
+export interface DetailedGeometryPart {
+  kind: 'box' | 'cylinder';
+  offset: Vec3;
+  size: Vec3; // full dims for box (lx, ly, lz); cylinder: x=radius, z=height
+  color?: string;
+  roughness?: number;
+  metalness?: number;
+}
+
+export interface SceneObject {
+  id: string;
+  name: string;
+  kind: ObjectKind;
+  layer?: string;
+  isDynamic: boolean;
+  /** Chunk tag if procedurally streamed; undefined for user-edited/persistent objects */
+  chunkKey?: string;
+  position: Vec3;
+  rotationEuler: Vec3; // roll (X), pitch (Y), yaw (Z) [rad]
+  dimensions: Vec3;    // length X, width Y, height Z [m]
+  scale?: Vec3;
+  color: string;
+  reflectivity: number;
+  motionPattern: MotionPattern;
+  velocity: Vec3;
+  acceleration?: Vec3;
+  angularVelocity: Vec3;
+  patrolRange?: number;
+  waypoints?: Vec3[];
+  /** Custom imported GLTF/OBJ mesh identifier (rendered via imported mesh cache) */
+  importedAssetId?: string;
+  /** Exact analytical ray-intersection colliders in object local frame */
+  colliders: ColliderPrimitive[];
+  /** Optional extra visual/geometric detail parts */
+  detailParts?: DetailedGeometryPart[];
+}
+
+export interface ObjectStateAtTime {
+  id: string;
+  isDynamic: boolean;
+  pose: Pose6D;
+  linearVelocityWorld: Vec3;
+  angularVelocityWorld: Vec3;
+  colliders: ColliderPrimitive[];
+}
+
+export interface WorldDimensionsConfig {
+  widthM: number;   // X extent in meters (e.g. 5000, 10000, 15000)
+  lengthM: number;  // Y extent in meters
+  chunkSizeM: number; // Spatial streaming chunk size (default 120m)
+  terrainAmplitudeM: number;
+  densityScale: number; // [0.4, 2.0]
+}
+
+export type CarrierType = 'vehicle' | 'mobile_robot' | 'handheld' | 'uav' | 'custom';
+
+export type TrajectoryMode =
+  | 'auto_path'
+  | 'closed_loop'
+  | 'manual_drive'
+  | 'custom_waypoints'
+  | 'pure_rotation'
+  | 'stop_and_go'
+  | 'round_trip'
+  | 'imported_trajectory';
+
+export interface SensorMountConfig {
+  /** Sensor optical center offset in carrier body frame [m] (lever arm) */
+  leverArm: Vec3;
+  /** Sensor mounting attitude relative to carrier body frame [deg] */
+  mountEulerDeg: Vec3;
+  /** Uncalibrated mounting perturbation error [deg] */
+  mountErrorDeg: Vec3;
+  /** High-frequency dynamic vibration amplitude [m] and frequency [Hz] */
+  vibrationAmpM: number;
+  vibrationFreqHz: number;
+}
+
+export interface EgoMotionConfig {
+  carrierType: CarrierType;
+  mode: TrajectoryMode;
+  targetSpeed: number;
+  enable6DofPitchRoll: boolean;
+  customWaypoints: Vec3[];
+  loopClosed: boolean;
+  mount: SensorMountConfig;
+  /** Optional imported TUM trajectory poses for replay/following */
+  importedTrajectory?: { timestamp: number; pose: Pose6D }[];
+}
+
+export type ScanPattern = 'mechanical_360' | 'solid_state_fov' | 'oscillating_non_repetitive';
+export type DopplerSignConvention = 'approaching_negative' | 'approaching_positive';
+
+export interface FmcwLidarConfig {
+  enabled: boolean;
+  enableSecondaryTofLidar: boolean; // Optional ToF LiDAR without Doppler
+  scanRateHz: number;
+  rings: number;
+  azimuthSamples: number;
+  horizontalFovDeg: number;
+  verticalFovMinDeg: number;
+  verticalFovMaxDeg: number;
+  minRange: number;
+  maxRange: number;
+  scanPattern: ScanPattern;
+  rangeNoiseStd: number;            // base range std [m]
+  rangeNoisePerMeter: number;       // distance-dependent range noise [m/m]
+  angleNoiseDeg: number;            // beam angular jitter [deg]
+  dopplerNoiseStd: number;          // radial velocity white noise [m/s]
+  dopplerBiasMps: number;           // systematic Doppler velocity bias [m/s]
+  maxUnambiguousVelMps: number;     // 0 = disabled; >0 folds velocity modulo [-vmax, vmax]
+  dopplerSignConvention: DopplerSignConvention;
+  incidenceAngleDropoutDeg: number; // grazing angle threshold [deg]
+  outlierRate: number;
+  dropoutRate: number;
+  enablePerPointTimestamp: boolean;
+  enableMotionDistortion: boolean;
+  /** Reserved signal-level FMCW extension spec (observation-level active today) */
+  signalModelSpec?: {
+    enabled: false;
+    wavelengthNm: number;
+    chirpBandwidthGHz: number;
+    chirpDurationUs: number;
+  };
+}
+
+export interface ImuConfig {
+  enabled: boolean;
+  enableSecondaryImu: boolean;
+  rateHz: number;
+  accelNoiseStd: number;
+  gyroNoiseStd: number;
+  accelBiasInit: Vec3;
+  gyroBiasInit: Vec3;
+  accelBiasWalkStd: number;
+  gyroBiasWalkStd: number;
+  accelScaleErrorPpm: number; // e.g. 500 ppm
+  gyroScaleErrorPpm: number;  // e.g. 300 ppm
+  extrinsicTranslation: Vec3;
+  extrinsicRotationDeg: Vec3;
+  timeOffsetSec: number;
+}
+
+export interface SensorCalibration {
+  extrinsicLidarInImu: Pose6D;
+  nominalTimeOffsetSec: number;
+  scanPeriodSec: number;
+  gravity: number;
+  dopplerSignConvention: DopplerSignConvention;
+}
+
+/** Pure sensor measurement point passed to SLAM algorithms (zero ground-truth fields!) */
+export interface LidarPoint {
+  x: number;
+  y: number;
+  z: number;
+  /** Optional motion-compensated coordinate when deskewed */
+  xComp?: number;
+  yComp?: number;
+  zComp?: number;
+  range: number;
+  intensity: number;
+  doppler: number;
+  timestamp: number;
+  /** Integer nanosecond timestamp string to prevent IEEE-754 precision loss */
+  timestampNs?: string;
+  timeOffset: number;
+  ring: number;
+  rangeStd?: number;
+  dopplerStd?: number;
+  sensorId?: 'fmcw_main' | 'tof_aux';
+}
+
+/** Ground-truth label metadata strictly for independent evaluation & visualization ONLY */
+export interface LidarPointTruth {
+  objectId: string;
+  isDynamic: boolean;
+  trueRange: number;
+  trueDoppler: number;
+  isOutlier: boolean;
+  sourceRegion?: 'synthetic' | 'observed' | 'inferred' | 'completed';
+}
+
+export interface ImuSample {
+  timestamp: number;
+  timestampNs?: string;
+  accel: Vec3;
+  gyro: Vec3;
+  sensorId?: 'imu_main' | 'imu_aux';
+}
+
+export interface GroundTruthState {
+  frameIndex: number;
+  timestamp: number;
+  pose: Pose6D;           // World-frame LiDAR optical center pose T_WL
+  carrierPose?: Pose6D;   // Carrier body center pose T_WB
+  velocityWorld: Vec3;    // Optical center world linear velocity (includes lever arm omega x r!)
+  velocityBody: Vec3;
+  angularVelocityBody: Vec3;
+  accelBody: Vec3;
+  trueImuAccelBias: Vec3;
+  trueImuGyroBias: Vec3;
+}
+
+export type SlamAlgorithmId =
+  | 'p2p_icp'
+  | 'p2pl_icp'
+  | 'doppler_ego'
+  | 'geom_doppler_joint'
+  | 'doppler_dynamic_reject'
+  | 'lidar_imu_fusion'
+  | 'submap_loop_pgo';
+
+export type AlgorithmRuntimeKind =
+  | 'builtin_ts'
+  | 'python_local'
+  | 'cpp_local'
+  | 'ros_docker'
+  | 'wasm_reserved';
+
+export interface AlgorithmCapabilities {
+  usesDoppler: boolean;
+  usesImu: boolean;
+  outputsMap: boolean;
+  outputsVelocity: boolean;
+  outputsDynamicMask: boolean;
+  supportsLoopClosure: boolean;
+}
+
+export interface AlgorithmPluginEntry {
+  id: string;
+  builtinId?: SlamAlgorithmId;
+  name: string;
+  shortName: string;
+  version: string;
+  runtime: AlgorithmRuntimeKind;
+  description: string;
+  command?: string;
+  workingDir?: string;
+  outputDir?: string;
+  capabilities: AlgorithmCapabilities;
+  status: 'ready' | 'requires_bridge' | 'unimplemented';
+  customParamsJson?: string;
+}
+
+export interface SlamAlgorithmParams {
+  maxIterations: number;
+  maxCorrespondenceDist: number;
+  voxelSize: number;
+  dopplerWeight: number;
+  huberDeltaGeom: number;
+  huberDeltaDoppler: number;
+  dynamicThreshold: number;
+  enableDeskew: boolean;
+  imuPriorWeight: number;
+  submapKeyframes: number;
+  loopClosureRadius: number;
+  loopMinFrameGap: number;
+}
+
+export interface SlamInput {
+  frameIndex: number;
+  timestamp: number;
+  timestampNs?: string;
+  dt: number;
+  scan: LidarPoint[];
+  imuSamples: ImuSample[];
+  calibration: SensorCalibration;
+}
+
+export interface LoopClosureEvent {
+  fromFrame: number;
+  toFrame: number;
+  fitnessError: number;
+  inlierRatio: number;
+}
+
+export interface SlamOutput {
+  frameIndex: number;
+  timestamp: number;
+  pose: Pose6D;
+  velocityBody: Vec3;
+  velocityWorld: Vec3;
+  pointResiduals: Float32Array;
+  dynamicMask: Uint8Array;
+  eigenvalues: [number, number, number, number, number, number];
+  minEigenvalue: number;
+  conditionNumber: number;
+  degeneracyRatio: number;
+  isDegenerate: boolean;
+  iterations: number;
+  converged: boolean;
+  inlierCount: number;
+  dynamicRejectedCount: number;
+  meanDopplerResidual: number;
+  runtimeMs: number;
+  loopClosure?: LoopClosureEvent;
+  correctedTrajectory?: Pose6D[];
+  mapPointsWorld?: Float32Array;
+}
+
+export interface SlamAlgorithm {
+  readonly id: SlamAlgorithmId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly description: string;
+  readonly status: 'implemented' | 'experimental';
+  readonly capabilities?: AlgorithmCapabilities;
+  initialize?(calibration: SensorCalibration, params: SlamAlgorithmParams): void;
+  reset(initialPose: Pose6D, params: SlamAlgorithmParams): void;
+  processFrame(input: SlamInput): SlamOutput;
+  finish?(): void;
+}
+
+export type TrajectoryAlignmentMode = 'none' | 'se3_umeyama' | 'origin_align';
+export type GroundTruthQuality = 'exact_gt' | 'reference_traj' | 'no_gt';
+
+export interface FrameEvaluation {
+  frameIndex: number;
+  timestamp: number;
+  gtAvailable: boolean;
+  atePositionError: number;      // 3D Euclidean error [m]
+  ateHorizontalError: number;    // 2D XY horizontal error [m]
+  ateRotationErrorDeg: number;
+  rpeTransError: number;
+  rpeRotErrorDeg: number;
+  velocityError: number;
+  angularVelocityErrorDeg: number;
+  headingDriftDeg: number;
+  meanDopplerResidual: number;
+  minEigenvalue: number;
+  conditionNumber: number;
+  dynamicPrecision: number;
+  dynamicRecall: number;
+  runtimeMs: number;
+  memoryMb: number | null;
+}
+
+export interface SequenceMetricsSummary {
+  algorithmId: string;
+  algorithmName: string;
+  gtQuality: GroundTruthQuality;
+  alignmentMode: TrajectoryAlignmentMode;
+  dataHash: string;
+  frameCount: number;
+  ateRmse: number | null;
+  ateHorizontalRmse: number | null;
+  ateMean: number | null;
+  ateMax: number | null;
+  ateRotRmseDeg: number | null;
+  rpeTransRmse: number | null;
+  rpeRotRmseDeg: number | null;
+  rpe10mTransRmse: number | null;
+  rpe50mTransRmse: number | null;
+  endpointDriftM: number | null;
+  endpointDriftPct: number | null;
+  velocityRmse: number | null;
+  finalHeadingDriftDeg: number | null;
+  meanDopplerResidual: number;
+  dopplerHistogramBins: number[]; // 12 bins across [-3, +3] m/s
+  mapGeomErrorM: number | null;
+  minEigenvalueMean: number;
+  conditionNumberMean: number;
+  degenerateFrameRatio: number;
+  dynamicPrecisionMean: number | null;
+  dynamicRecallMean: number | null;
+  dynamicF1: number | null;
+  meanRuntimeMs: number;
+  peakMemoryMb: number | null;
+  gpuVramMb: number | null; // null in browser unless local bridge reports it
+  totalDistanceM: number;
+  loopClosuresCount: number;
+}
+
+export interface RecordedFrame {
+  frameIndex: number;
+  timestamp: number;
+  truth: GroundTruthState;
+  scan: LidarPoint[];
+  scanClean?: LidarPoint[];
+  scanTruth: LidarPointTruth[];
+  imuSamples: ImuSample[];
+  slamOutput: SlamOutput;
+  evaluation: FrameEvaluation;
+  dynamicObjectsSnapshot: ObjectStateAtTime[];
+  gtQuality?: GroundTruthQuality;
+}
+
+export type PointColorMode = 'height' | 'range' | 'intensity' | 'doppler' | 'time' | 'residual';
+export type CameraMode = 'god' | 'first_person' | 'third_person' | 'lidar_view' | 'free_fly' | 'top_down';
+export type SceneDisplayMode = 'solid' | 'translucent' | 'wireframe' | 'hidden';
+
+export interface ViewportLayers {
+  sceneMode: SceneDisplayMode;
+  showLiveScan: boolean;
+  showAccumulatedMap: boolean;
+  showReconstructedSurfels: boolean;
+  showScanRays: boolean;
+  showDopplerField: boolean;
+  showDynamicVectors: boolean;
+  showGtTrajectory: boolean;
+  showEstTrajectory: boolean;
+  showSensorFrustum: boolean;
+  pointSize: number;
+  colorMode: PointColorMode;
+  cameraMode: CameraMode;
+}
+
+/** Real Dataset Management & Mode A/B/C/D structures */
+export interface DatasetFieldIntegrity {
+  hasXyz: boolean;
+  hasIntensity: boolean;
+  hasDoppler: boolean;
+  hasPerPointTimestamp: boolean;
+  hasRing: boolean;
+  hasImu: boolean;
+  hasGroundTruth: boolean;
+  gtQuality: GroundTruthQuality;
+  dopplerSignHint: string;
+  warnings: string[];
+}
+
+export interface DatasetSequenceFrame {
+  frameIndex: number;
+  timestamp: number;
+  points: LidarPoint[];
+  imuSamples: ImuSample[];
+  referencePose?: Pose6D;
+  referenceVelocityWorld?: Vec3;
+}
+
+export interface ManagedDataset {
+  id: string;
+  name: string;
+  sourceFormat: 'pcd' | 'ply' | 'csv' | 'bin' | 'tum' | 'boreas_rt_sample' | 'fmcw_lio_sample';
+  createdAt: string;
+  readOnly: boolean;
+  dataHash: string;
+  frameCount: number;
+  totalPoints: number;
+  durationSec: number;
+  integrity: DatasetFieldIntegrity;
+  frames: DatasetSequenceFrame[];
+  /** Optional accumulated map cloud (for Mode C reconstruction) */
+  accumulatedPointsWorld?: Float32Array;
+  calibration?: Partial<SensorCalibration>;
+}
+
+/** Mode B Perturbation Configuration */
+export interface PerturbationConfig {
+  versionTag: string;
+  seed: number;
+  addRangeNoiseStd: number;
+  addDopplerNoiseStd: number;
+  addDopplerBiasMps: number;
+  addTimeOffsetSec: number;
+  extraDropoutRate: number;
+  extraOutlierRate: number;
+  addImuAccelBias: number;
+  addImuGyroBias: number;
+  blackoutStartFrame: number;
+  blackoutEndFrame: number;
+}
+
+/** Mode C/D Reconstructed Surfel Representation */
+export interface ReconstructedSurfel {
+  center: Vec3;
+  normal: Vec3;
+  radius: number;
+  reflectivity: number;
+  pointCount: number;
+  regionType: 'observed' | 'inferred' | 'completed';
+}
+
+export interface ReconstructedWorldSummary {
+  datasetId: string;
+  datasetName: string;
+  voxelSizeM: number;
+  totalSurfels: number;
+  observedCount: number;
+  inferredCount: number;
+  completedCount: number;
+  boundsMin: Vec3;
+  boundsMax: Vec3;
+  surfels: ReconstructedSurfel[];
+}
+
+export type BatchExperimentTemplateId =
+  | 'multi_algo_compare'
+  | 'noise_sensitivity'
+  | 'geometric_degeneracy'
+  | 'dynamic_environment'
+  | 'long_drift_loop'
+  | 'ablation_study';
+
+export interface BatchRunSpec {
+  id: string;
+  label: string;
+  scenePreset: ScenePresetId;
+  seed: number;
+  totalFrames: number;
+  algorithmId: SlamAlgorithmId;
+  lidarConfig: FmcwLidarConfig;
+  imuConfig: ImuConfig;
+  egoConfig: EgoMotionConfig;
+  slamParams: SlamAlgorithmParams;
+  worldDims?: Partial<WorldDimensionsConfig>;
+  alignmentMode?: TrajectoryAlignmentMode;
+  extraDynamicVehicles?: number;
+}
+
+export interface BatchRunResult {
+  specId: string;
+  label: string;
+  algorithmId: SlamAlgorithmId;
+  status: 'completed' | 'failed' | 'timeout';
+  errorMessage?: string;
+  dataHash: string;
+  summary: SequenceMetricsSummary;
+  evaluations: FrameEvaluation[];
+  gtPositions: Vec3[];
+  estPositions: Vec3[];
+}
+
+export interface ConsoleLogEntry {
+  id: number;
+  timestamp: string;
+  level: 'info' | 'warn' | 'metric' | 'loop' | 'error';
+  message: string;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FMCW-SLAM Lab",
+  "description": "面向科研的交互式 FMCW LiDAR 三维仿真与 SLAM 算法验证平台，支持真实三维射线扫描、多普勒速度物理建模、七类 SLAM 算法验证、可观测性分析与标准数据集导出。",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

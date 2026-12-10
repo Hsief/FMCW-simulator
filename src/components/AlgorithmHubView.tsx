@@ -1,0 +1,322 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  Play,
+  Plus,
+  Terminal,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
+import { checkAlgorithmDatasetCompatibility } from '../core/algorithmRegistry';
+import type {
+  AlgorithmPluginEntry,
+  AlgorithmRuntimeKind,
+  DatasetFieldIntegrity,
+  SlamAlgorithmId,
+} from '../core/types';
+import type { Locale } from '../i18n';
+
+interface AlgorithmHubViewProps {
+  locale: Locale;
+  plugins: AlgorithmPluginEntry[];
+  activeAlgorithmId: SlamAlgorithmId;
+  activeDatasetIntegrity?: DatasetFieldIntegrity;
+  bridgeConnected: boolean;
+  onActivateBuiltin: (id: SlamAlgorithmId) => void;
+  onAddPlugin: (plugin: AlgorithmPluginEntry) => void;
+  onDeletePlugin: (id: string) => void;
+  onPushPluginToBridge: (plugin: AlgorithmPluginEntry) => Promise<string>;
+}
+
+export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
+  locale,
+  plugins,
+  activeAlgorithmId,
+  activeDatasetIntegrity,
+  bridgeConnected,
+  onActivateBuiltin,
+  onAddPlugin,
+  onDeletePlugin,
+  onPushPluginToBridge,
+}) => {
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [name, setName] = useState('Custom-FMCW-SLAM');
+  const [shortName, setShortName] = useState('CustomSLAM');
+  const [runtime, setRuntime] = useState<AlgorithmRuntimeKind>('python_local');
+  const [command, setCommand] = useState('python3 my_slam_node.py --config params.yaml');
+  const [workingDir, setWorkingDir] = useState('./bridge');
+  const [outputDir, setOutputDir] = useState('./outputs/custom');
+  const [usesDoppler, setUsesDoppler] = useState(true);
+  const [usesImu, setUsesImu] = useState(true);
+  const [paramsJson, setParamsJson] = useState('{\n  "voxel_size": 0.4,\n  "doppler_weight": 2.0\n}');
+  const [notice, setNotice] = useState('');
+
+  const handleCreate = () => {
+    if (!name.trim()) return;
+    const entry: AlgorithmPluginEntry = {
+      id: `custom_${Date.now()}`,
+      name: name.trim(),
+      shortName: shortName.trim() || name.trim().slice(0, 14),
+      version: '1.0.0-custom',
+      runtime,
+      description: '用户自定义注册外部 SLAM 算法插件，通过本地桥接服务接收二进制点云流与 IMU 数据。',
+      command,
+      workingDir,
+      outputDir,
+      capabilities: {
+        usesDoppler,
+        usesImu,
+        outputsMap: true,
+        outputsVelocity: true,
+        outputsDynamicMask: usesDoppler,
+        supportsLoopClosure: false,
+      },
+      status: runtime === 'wasm_reserved' ? 'unimplemented' : 'requires_bridge',
+      customParamsJson: paramsJson,
+    };
+    onAddPlugin(entry);
+    setShowAddForm(false);
+    setNotice(`已注册算法插件：${entry.name}（运行方式：${entry.runtime}）`);
+  };
+
+  const handleRegisterBridge = async (plugin: AlgorithmPluginEntry) => {
+    const msg = await onPushPluginToBridge(plugin);
+    setNotice(msg);
+  };
+
+  return (
+    <div className="h-full w-full overflow-y-auto bg-[#080B12] p-5 text-slate-200">
+      <div className="mx-auto max-w-[1440px] space-y-5">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <h1 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
+              <Cpu className="h-5 w-5 text-cyan-400" />
+              {locale === 'zh' ? '可插拔 SLAM 算法中心 (Built-in / Python / C++ / ROS2 / Docker)' : 'Pluggable SLAM Algorithm Hub'}
+            </h1>
+            <p className="mt-1 text-xs text-slate-400">
+              {locale === 'zh'
+                ? '统一管理内置可验证 TS 算法与外部科研算法节点（FMCW-LIO、FAST-LIO2、KISS-ICP 及自定义节点），严格声明算法能力并检测与当前数据集的字段兼容性。'
+                : 'Manage built-in TS algorithms and external Python/C++/ROS2/Docker nodes with explicit capability declarations and dataset compatibility checks.'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded border px-2.5 py-1 font-mono text-[11px] ${
+                bridgeConnected
+                  ? 'border-emerald-700 bg-emerald-950/50 text-emerald-300'
+                  : 'border-slate-700 bg-slate-900 text-slate-400'
+              }`}
+            >
+              LOCAL BRIDGE: {bridgeConnected ? 'CONNECTED' : 'DISCONNECTED (浏览器内置算法可用)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowAddForm((v) => !v)}
+              className="flex items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              注册自定义算法插件
+            </button>
+          </div>
+        </div>
+
+        {notice && (
+          <div className="rounded border border-cyan-800 bg-cyan-950/40 px-3 py-2 font-mono text-xs text-cyan-200">
+            {notice}
+          </div>
+        )}
+
+        {/* Register Custom External Algorithm Form */}
+        {showAddForm && (
+          <div className="rounded border border-cyan-700/70 bg-[#0E131D] p-4 space-y-3">
+            <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+              <Wrench className="h-3.5 w-3.5" />
+              新增外部算法适配器 (Python / C++ / ROS2 / Docker)
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+              <label className="space-y-1">
+                <span className="text-slate-400">算法名称</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400">简称 (图表标签)</span>
+                <input value={shortName} onChange={(e) => setShortName(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400">运行后端</span>
+                <select value={runtime} onChange={(e) => setRuntime(e.target.value as AlgorithmRuntimeKind)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5">
+                  <option value="python_local">Python 本地进程 (Local Bridge)</option>
+                  <option value="cpp_local">C++ 本地可执行程序 (Local Bridge)</option>
+                  <option value="ros_docker">ROS1 / ROS2 / Docker 容器</option>
+                </select>
+              </label>
+              <label className="space-y-1 sm:col-span-2">
+                <span className="text-slate-400">启动命令 (CLI / ros2 launch)</span>
+                <input value={command} onChange={(e) => setCommand(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400">工作目录 / 输出目录</span>
+                <input value={workingDir} onChange={(e) => setWorkingDir(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={usesDoppler} onChange={(e) => setUsesDoppler(e.target.checked)} />
+                <span>使用 FMCW Doppler 速度</span>
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={usesImu} onChange={(e) => setUsesImu(e.target.checked)} />
+                <span>使用 IMU 惯导数据</span>
+              </label>
+            </div>
+            <label className="block space-y-1 text-xs">
+              <span className="text-slate-400">超参数 JSON</span>
+              <textarea rows={3} value={paramsJson} onChange={(e) => setParamsJson(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[11px]" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowAddForm(false)} className="rounded border border-slate-700 px-3 py-1.5 text-xs text-slate-300">
+                取消
+              </button>
+              <button type="button" onClick={handleCreate} className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950">
+                保存并注册
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Plugin Cards Grid */}
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+          {plugins.map((plugin) => {
+            const isBuiltin = plugin.runtime === 'builtin_ts' && plugin.builtinId;
+            const isActive = isBuiltin && plugin.builtinId === activeAlgorithmId;
+            const compat = activeDatasetIntegrity ? checkAlgorithmDatasetCompatibility(plugin, activeDatasetIntegrity) : null;
+
+            return (
+              <div
+                key={plugin.id}
+                className={`flex flex-col justify-between rounded border p-4 ${
+                  isActive
+                    ? 'border-cyan-500 bg-cyan-950/20'
+                    : 'border-slate-800 bg-[#0E131D]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-100">{plugin.name}</h3>
+                      <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-slate-400">
+                        <span>{plugin.shortName}</span>
+                        <span>·</span>
+                        <span>v{plugin.version}</span>
+                        <span>·</span>
+                        <span className="text-cyan-400">{plugin.runtime}</span>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                        plugin.status === 'ready'
+                          ? 'border-emerald-700 bg-emerald-950/60 text-emerald-300'
+                          : plugin.status === 'requires_bridge'
+                          ? 'border-amber-700 bg-amber-950/50 text-amber-300'
+                          : 'border-slate-700 bg-slate-900 text-slate-400'
+                      }`}
+                    >
+                      {plugin.status === 'ready'
+                        ? 'READY'
+                        : plugin.status === 'requires_bridge'
+                        ? 'LOCAL BRIDGE'
+                        : 'UNIMPLEMENTED'}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-xs leading-relaxed text-slate-400">{plugin.description}</p>
+
+                  {/* Capability Declarations */}
+                  <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
+                    {[
+                      { label: 'Doppler', on: plugin.capabilities.usesDoppler },
+                      { label: 'IMU', on: plugin.capabilities.usesImu },
+                      { label: 'Map', on: plugin.capabilities.outputsMap },
+                      { label: 'Vel', on: plugin.capabilities.outputsVelocity },
+                      { label: 'DynMask', on: plugin.capabilities.outputsDynamicMask },
+                      { label: 'LoopPGO', on: plugin.capabilities.supportsLoopClosure },
+                    ].map((c) => (
+                      <span
+                        key={c.label}
+                        className={`rounded border px-1.5 py-0.5 ${
+                          c.on
+                            ? 'border-cyan-800/80 bg-cyan-950/40 text-cyan-300'
+                            : 'border-slate-800 bg-slate-900/40 text-slate-600'
+                        }`}
+                      >
+                        {c.label}
+                      </span>
+                    ))}
+                  </div>
+
+                  {plugin.command && (
+                    <div className="mt-2.5 rounded border border-slate-800 bg-slate-950 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
+                      <div className="flex items-center gap-1 text-slate-500">
+                        <Terminal className="h-3 w-3" />
+                        <span>{plugin.workingDir ?? './bridge'}</span>
+                      </div>
+                      <div className="mt-0.5 truncate text-cyan-300">$ {plugin.command}</div>
+                    </div>
+                  )}
+
+                  {compat && compat.warnings.length > 0 && (
+                    <div className="mt-2.5 rounded border border-amber-800/70 bg-amber-950/30 px-2 py-1.5 text-[11px] text-amber-200">
+                      <AlertTriangle className="mr-1 inline h-3 w-3 text-amber-400" />
+                      {compat.warnings[0]}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3">
+                  {isBuiltin && plugin.builtinId ? (
+                    <button
+                      type="button"
+                      onClick={() => onActivateBuiltin(plugin.builtinId!)}
+                      className={`flex items-center gap-1.5 rounded px-3 py-1 text-xs font-semibold ${
+                        isActive
+                          ? 'bg-emerald-700/80 text-white'
+                          : 'bg-cyan-600 text-slate-950 hover:bg-cyan-500'
+                      }`}
+                    >
+                      {isActive ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                      {isActive ? '当前已激活' : '在三维工作台激活'}
+                    </button>
+                  ) : plugin.status === 'requires_bridge' ? (
+                    <button
+                      type="button"
+                      onClick={() => handleRegisterBridge(plugin)}
+                      className="rounded border border-amber-600/70 bg-amber-950/40 px-3 py-1 text-xs text-amber-200 hover:bg-amber-900/50"
+                    >
+                      {bridgeConnected ? '推送至本地桥接注册' : '需启动本地桥接服务 (127.0.0.1:8765)'}
+                    </button>
+                  ) : (
+                    <span className="font-mono text-[11px] text-slate-500">预留接口 · 未实现</span>
+                  )}
+
+                  {plugin.id.startsWith('custom_') && (
+                    <button
+                      type="button"
+                      onClick={() => onDeletePlugin(plugin.id)}
+                      className="rounded p-1 text-slate-500 hover:bg-rose-950 hover:text-rose-400"
+                      title="删除自定义插件"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
