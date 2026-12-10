@@ -732,7 +732,10 @@ export function createDefaultLidarConfig(): FmcwLidarConfig {
       enabled: false,
       wavelengthNm: 1550,
       chirpBandwidthGHz: 1.5,
-      chirpDurationUs: 10,
+      chirpDurationUs: 20,
+      adcSampleRateMHz: 160,
+      fftSize: 512,
+      snrDb: 22,
     },
   };
 }

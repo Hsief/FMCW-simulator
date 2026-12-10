@@ -525,13 +525,18 @@ export function getPresetById(id: LidarPresetId): LidarPresetSpec {
 
 export function applyLidarPreset(base: FmcwLidarConfig, presetId: LidarPresetId): FmcwLidarConfig {
   const spec = getPresetById(presetId);
+  const wavelengthNm = spec.configPatch.signalModelSpec?.wavelengthNm ?? (spec.modality === 'fmcw' ? 1550 : 905);
   return {
     ...base,
     nonUniformElevationsDeg: undefined,
     ...spec.configPatch,
     presetId,
     modality: spec.modality,
-    wavelengthNm: spec.configPatch.wavelengthNm ?? (spec.modality === 'fmcw' ? 1550 : 905),
+    signalModelSpec: {
+      ...(base.signalModelSpec ?? DEFAULT_FMCW_SIGNAL_CONFIG),
+      ...(spec.configPatch.signalModelSpec ?? {}),
+      wavelengthNm,
+    },
   };
 }
 

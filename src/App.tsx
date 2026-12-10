@@ -517,7 +517,7 @@ export default function App() {
           ...prev,
           cameraMode: nextCarrier === 'uav' ? 'third_person' : prev.cameraMode === 'god' ? 'third_person' : prev.cameraMode,
         }));
-        appendLog('info', `Teleported to spawn point: ${sp.nameEn} (${sp.position.x.toFixed(1)}, ${sp.position.y.toFixed(1)}, ${sp.position.z.toFixed(1)}m)`);
+        appendLog('info', `Teleported to spawn point: ${sp.labelEn} (${sp.position.x.toFixed(1)}, ${sp.position.y.toFixed(1)}, ${sp.position.z.toFixed(1)}m)`);
       } catch (err) {
         appendLog('error', `Spawn teleport failed: ${err instanceof Error ? err.message : String(err)}`);
       }

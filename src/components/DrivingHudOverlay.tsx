@@ -316,7 +316,7 @@ export const DrivingHudOverlay: React.FC<DrivingHudOverlayProps> = ({
                 </option>
                 {spawnPoints.map((sp) => (
                   <option key={sp.id} value={sp.id} className="bg-slate-950 text-slate-200">
-                    {locale === 'zh' ? sp.nameZh : sp.nameEn}
+                    {locale === 'zh' ? sp.labelZh : sp.labelEn}
                   </option>
                 ))}
               </select>

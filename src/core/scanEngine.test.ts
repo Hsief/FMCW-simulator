@@ -121,8 +121,8 @@ test('ToF presets strictly output zero Doppler even with moving ego and surround
     isDynamic: false,
     motionPattern: 'static',
     velocity: { x: 0, y: 0, z: 0 },
-    angularVelocityZ: 0,
-    colliders: [{ kind: 'box', offset: { x: 0, y: 0, z: 0 }, size: { x: 2, y: 40, z: 8 } }],
+    angularVelocity: { x: 0, y: 0, z: 0 },
+    colliders: [{ kind: 'obb', offset: { x: 0, y: 0, z: 0 }, size: { x: 2, y: 40, z: 8 }, reflectivity: 0.7 }],
   };
 
   for (const preset of tofPresets) {
@@ -168,7 +168,7 @@ test('Portable sensor profile JSON export/import round-trips cleanly', () => {
   const json = exportSensorProfileJson(cfg);
   const parsed = importSensorProfileJson(json, createDefaultLidarConfig());
   assert.equal(parsed.scanMechanism, cfg.scanMechanism);
-  assert.equal(parsed.wavelengthNm, 1550);
+  assert.equal(parsed.signalModelSpec?.wavelengthNm, 1550);
   assert.equal(parsed.presetId, 'aeva_fmcw_style');
 });
 
