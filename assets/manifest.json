@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "project": "FMCW-Sim",
   "coordinateFrame": "ROS REP-103 (+X forward/east, +Y left/north, +Z up, meters)",
   "cacheDirectory": "public/assets/cache",
@@ -42,8 +42,8 @@
       }
     },
     {
-      "id": "pbr_asphalt_02",
-      "name": "Weathered Urban Asphalt PBR",
+      "id": "pbr_asphalt_02_diff",
+      "name": "Weathered Urban Asphalt Albedo (1K)",
       "category": "texture_pbr",
       "file": "textures/asphalt_02_diff_1k.jpg",
       "source": "Poly Haven",
@@ -62,8 +62,23 @@
       }
     },
     {
-      "id": "pbr_concrete_wall_008",
-      "name": "Architectural Cast Concrete PBR",
+      "id": "pbr_asphalt_02_nor",
+      "name": "Weathered Urban Asphalt Normal (1K)",
+      "category": "texture_pbr",
+      "file": "textures/asphalt_02_nor_gl_1k.jpg",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_nor_gl_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [4.0, 4.0, 0.0],
+      "sha256": null,
+      "materialSpec": { "channel": "normal" }
+    },
+    {
+      "id": "pbr_concrete_wall_008_diff",
+      "name": "Architectural Cast Concrete Albedo (1K)",
       "category": "texture_pbr",
       "file": "textures/concrete_wall_008_diff_1k.jpg",
       "source": "Poly Haven",
@@ -82,8 +97,23 @@
       }
     },
     {
-      "id": "pbr_red_brick_03",
-      "name": "Residential Masonry Brick PBR",
+      "id": "pbr_concrete_wall_008_nor",
+      "name": "Architectural Cast Concrete Normal (1K)",
+      "category": "texture_pbr",
+      "file": "textures/concrete_wall_008_nor_gl_1k.jpg",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_nor_gl_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [3.0, 3.0, 0.0],
+      "sha256": null,
+      "materialSpec": { "channel": "normal" }
+    },
+    {
+      "id": "pbr_red_brick_03_diff",
+      "name": "Residential Masonry Brick Albedo (1K)",
       "category": "texture_pbr",
       "file": "textures/red_brick_03_diff_1k.jpg",
       "source": "Poly Haven",
@@ -102,12 +132,48 @@
       }
     },
     {
-      "id": "model_street_lamp_01",
-      "name": "Urban Street Lamp Post (GLB)",
-      "category": "model_glb",
-      "file": "models/street_lamp_01_1k.glb",
+      "id": "pbr_red_brick_03_nor",
+      "name": "Residential Masonry Brick Normal (1K)",
+      "category": "texture_pbr",
+      "file": "textures/red_brick_03_nor_gl_1k.jpg",
       "source": "Poly Haven",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.glb",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_nor_gl_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [2.5, 2.5, 0.0],
+      "sha256": null,
+      "materialSpec": { "channel": "normal" }
+    },
+    {
+      "id": "pbr_aerial_rocks_02_diff",
+      "name": "Mountain & Coastal Rock Terrain Albedo (1K)",
+      "category": "texture_pbr",
+      "file": "textures/aerial_rocks_02_diff_1k.jpg",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "version": "1.0",
+      "coordinateFrame": "UV Repeat",
+      "dimensionsM": [12.0, 12.0, 0.0],
+      "sha256": null,
+      "materialSpec": {
+        "roughness": 0.92,
+        "metalness": 0.02,
+        "lidarReflectivity1550nm": 0.48,
+        "lidarMaterialClass": "concrete"
+      }
+    },
+    {
+      "id": "model_street_lamp_01",
+      "name": "Urban Street Lamp Post (glTF + PBR)",
+      "category": "model_gltf",
+      "polyHavenId": "street_lamp_01",
+      "file": "models/street_lamp_01/street_lamp_01_1k.gltf",
+      "source": "Poly Haven",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf",
       "license": "CC0-1.0",
       "licenseUrl": "https://polyhaven.com/license",
       "version": "1.0",
@@ -123,11 +189,12 @@
     },
     {
       "id": "model_concrete_road_barrier",
-      "name": "Jersey Concrete Road Barrier (GLB)",
-      "category": "model_glb",
-      "file": "models/concrete_road_barrier_1k.glb",
+      "name": "Jersey Concrete Road Barrier (glTF + PBR)",
+      "category": "model_gltf",
+      "polyHavenId": "concrete_road_barrier",
+      "file": "models/concrete_road_barrier/concrete_road_barrier_1k.gltf",
       "source": "Poly Haven",
-      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier/concrete_road_barrier_1k.glb",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier/concrete_road_barrier_1k.gltf",
       "license": "CC0-1.0",
       "licenseUrl": "https://polyhaven.com/license",
       "version": "1.0",
@@ -138,26 +205,6 @@
         "roughness": 0.86,
         "metalness": 0.05,
         "lidarReflectivity1550nm": 0.62,
-        "lidarMaterialClass": "concrete"
-      }
-    },
-    {
-      "id": "pbr_ambientcg_paving_stones",
-      "name": "Sidewalk Concrete Paving (ambientCG CC0)",
-      "category": "texture_pbr",
-      "file": "textures/ambientcg_concrete034_color.jpg",
-      "source": "ambientCG",
-      "url": "https://ambientcg.com/get?file=Concrete034_1K-JPG.zip",
-      "license": "CC0-1.0",
-      "licenseUrl": "https://docs.ambientcg.com/license/",
-      "version": "1.0",
-      "coordinateFrame": "UV Repeat",
-      "dimensionsM": [2.0, 2.0, 0.0],
-      "sha256": null,
-      "materialSpec": {
-        "roughness": 0.9,
-        "metalness": 0.02,
-        "lidarReflectivity1550nm": 0.56,
         "lidarMaterialClass": "concrete"
       }
     }

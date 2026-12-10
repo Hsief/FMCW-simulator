@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import {
   BookOpen,
   Car,
+  Columns2,
   Cpu,
   Database,
   FlaskConical,
+  Gamepad2,
   HardDriveDownload,
   Languages,
   Layers3,
@@ -15,6 +17,7 @@ import {
   Play,
   Radar,
   RotateCcw,
+  Share2,
   StepForward,
 } from 'lucide-react';
 import { AlgorithmHubView } from './components/AlgorithmHubView';
@@ -24,8 +27,10 @@ import { BottomTelemetryDock } from './components/BottomTelemetryDock';
 import { DatasetCenterView } from './components/DatasetCenterView';
 import { DocsView } from './components/DocsView';
 import { DrivingHudOverlay } from './components/DrivingHudOverlay';
+import { DualLidarComparePanel } from './components/DualLidarComparePanel';
 import { ExportAndAdapterView } from './components/ExportAndAdapterView';
 import { LeftConfigPanel } from './components/LeftConfigPanel';
+import { PlayModeHud } from './components/PlayModeHud';
 import { RightSlamPanel } from './components/RightSlamPanel';
 import { SensorDesignerView } from './components/SensorDesignerView';
 import { Viewport3D } from './components/Viewport3D';
@@ -34,12 +39,42 @@ import {
   DEFAULT_ALGORITHM_PLUGINS,
   getBuiltinPluginById,
 } from './core/algorithmRegistry';
+import { globalAssetManager, type LoadedAssetStats } from './core/assetManager';
 import { LocalBridgeClient, type BridgeConnectionState } from './core/bridgeClient';
+import {
+  CHALLENGE_DEFINITIONS,
+  createChallengeState,
+  stepChallengeState,
+  type ChallengeId,
+  type ChallengeRuntimeState,
+} from './core/challenges';
 import { computeDataHash, inspectDatasetIntegrity } from './core/dataset';
 import { evaluateFrame, summarizeSequence } from './core/evaluation';
-import { exportProjectSnapshotJson, parseProjectSnapshotJson, triggerTextDownload } from './core/export';
+import {
+  buildShareableProjectUrl,
+  decodeShareableProjectHash,
+  exportAccumulatedMapToPcd,
+  exportImuToCsv,
+  exportProjectSnapshotJson,
+  exportRecordedSequenceJson,
+  exportScanToCsv,
+  exportScanToPcd,
+  exportTrajectoryToTum,
+  parseProjectSnapshotJson,
+  triggerTextDownload,
+} from './core/export';
 import { eulerZYXFromQuat, quatIdentity, quatRotateVec, SeededRandom } from './core/math';
+import { MeshBvhRegistry } from './core/meshBvh';
+import {
+  probeWebGpuComputeSupport,
+  readJsHeapMb,
+  ScanAnalyticsWorkerClient,
+  type RuntimePerformanceSnapshot,
+  type WebGpuBackendCapability,
+} from './core/performance';
 import { createZeroDrivingInput, initRapierPhysics, PhysicsWorldManager } from './core/physics';
+import { computeRouteAutopilotInput } from './core/routePlanner';
+import { applyLidarPreset } from './core/scanEngine';
 import {
   buildDynamicActorsForPreset,
   createDefaultEgoConfig,
@@ -66,6 +101,8 @@ import type {
   GroundTruthQuality,
   GroundTruthState,
   ImuConfig,
+  LidarPoint,
+  LidarPresetId,
   ManagedDataset,
   PhysicsColliderDebugItem,
   PhysicsTelemetry,
@@ -78,7 +115,9 @@ import type {
   SlamAlgorithmId,
   SlamAlgorithmParams,
   SpawnPointPreset,
+  TimeOfDayPreset,
   UavCollisionMode,
+  Vec3,
   ViewportLayers,
   WorldBackendId,
   WorldDimensionsConfig,
@@ -88,8 +127,18 @@ import { evaluateTerrainHeight, SPAWN_POINTS_BY_PRESET, WORLD_PRESET_META, World
 import { t, type Locale } from './i18n';
 
 type TopViewId = 'workbench' | 'sensors' | 'datasets' | 'algorithms' | 'experiments' | 'export' | 'docs';
+type AppMode = 'play' | 'research';
 
 const INITIAL_PRESET: ScenePresetId = 'large_city';
+
+function resolveInitialAppMode(): AppMode {
+  if (typeof window === 'undefined') return 'play';
+  const shared = decodeShareableProjectHash(window.location.hash);
+  if (shared?.mode === 'research' || shared?.mode === 'play') return shared.mode;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') === 'research') return 'research';
+  return 'play';
+}
 
 function makeZeroTruth(frameIndex: number, timestamp: number, pose: Pose6D): GroundTruthState {
   return {
@@ -107,6 +156,7 @@ function makeZeroTruth(frameIndex: number, timestamp: number, pose: Pose6D): Gro
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>('en');
+  const [appMode, setAppMode] = useState<AppMode>(() => resolveInitialAppMode());
   const [activeView, setActiveView] = useState<TopViewId>('workbench');
   const [experimentMode, setExperimentMode] = useState<ExperimentMode>('synthetic_sim');
 
@@ -205,9 +255,63 @@ export default function App() {
   const drivingModeRef = useRef<boolean>(false);
   const isRecordingDriveRef = useRef<boolean>(false);
   const recordedDriveBufferRef = useRef<DatasetSequenceFrame[]>([]);
+  const lastStaticSigRef = useRef<string>('');
+
+  // Gamified Challenges, Dual-LiDAR Live Comparison, Web Worker Analytics & Decoupled Performance
+  const [activeChallenge, setActiveChallenge] = useState<ChallengeRuntimeState | null>(null);
+  const [dualLidarOpen, setDualLidarOpen] = useState(false);
+  const [secondaryLidarConfig, setSecondaryLidarConfig] = useState<FmcwLidarConfig>(() => ({
+    ...applyLidarPreset(createDefaultLidarConfig(), 'mech_360_32'),
+    modality: 'tof',
+  }));
+  const [secondaryScan, setSecondaryScan] = useState<LidarPoint[]>([]);
+  const [assetStats, setAssetStats] = useState<LoadedAssetStats>(() => globalAssetManager.getLoadedStats());
+  const [webGpuCap, setWebGpuCap] = useState<WebGpuBackendCapability>({
+    available: false,
+    status: 'unavailable_fallback_worker_bvh',
+    adapterName: null,
+    maxComputeWorkgroupSizeX: 0,
+    recommendedBackend: 'worker_mesh_bvh',
+  });
+  const [renderFps, setRenderFps] = useState(0);
+  const [lastLidarMs, setLastLidarMs] = useState(0);
+  const [lastSlamMs, setLastSlamMs] = useState(0);
+  const [dopplerBins, setDopplerBins] = useState<number[]>(() => new Array<number>(24).fill(0));
+  const [dopplerStats, setDopplerStats] = useState<{ meanAbs: number; maxAbs: number }>({ meanAbs: 0, maxAbs: 0 });
+  const [copiedUrlToast, setCopiedUrlToast] = useState(false);
+
+  // User-defined custom route waypoints & physics-driven autonomous cruise state
+  const [routeWaypoints, setRouteWaypoints] = useState<Vec3[]>([]);
+  const [routeClosedLoop, setRouteClosedLoop] = useState(false);
+  const [routeAutopilotActive, setRouteAutopilotActive] = useState(false);
+  const [routeCompleted, setRouteCompleted] = useState(false);
+  const [routeActiveIdx, setRouteActiveIdx] = useState(0);
+  const [routeTargetSpeedMps, setRouteTargetSpeedMps] = useState(11);
+  const [routeDefaultAltM, setRouteDefaultAltM] = useState(14);
+  const [routePickMode, setRoutePickMode] = useState(false);
+
+  const workerClientRef = useRef<ScanAnalyticsWorkerClient | null>(null);
+  const activeChallengeRef = useRef<ChallengeRuntimeState | null>(null);
+  const dualLidarOpenRef = useRef<boolean>(false);
+  const secondaryLidarConfigRef = useRef<FmcwLidarConfig>(secondaryLidarConfig);
+  const appModeRef = useRef<AppMode>(appMode);
+  const routeWaypointsRef = useRef<Vec3[]>(routeWaypoints);
+  const routeClosedLoopRef = useRef<boolean>(routeClosedLoop);
+  const routeAutopilotActiveRef = useRef<boolean>(routeAutopilotActive);
+  const routeActiveIdxRef = useRef<number>(routeActiveIdx);
+  const routeTargetSpeedMpsRef = useRef<number>(routeTargetSpeedMps);
 
   drivingModeRef.current = drivingMode;
   isRecordingDriveRef.current = isRecordingDrive;
+  activeChallengeRef.current = activeChallenge;
+  dualLidarOpenRef.current = dualLidarOpen;
+  secondaryLidarConfigRef.current = secondaryLidarConfig;
+  appModeRef.current = appMode;
+  routeWaypointsRef.current = routeWaypoints;
+  routeClosedLoopRef.current = routeClosedLoop;
+  routeAutopilotActiveRef.current = routeAutopilotActive;
+  routeActiveIdxRef.current = routeActiveIdx;
+  routeTargetSpeedMpsRef.current = routeTargetSpeedMps;
 
   const appendLog = useCallback((level: ConsoleLogEntry['level'], message: string) => {
     const now = new Date();
@@ -215,11 +319,18 @@ export default function App() {
     setLogs((prev) => [...prev.slice(-120), { id: logIdRef.current++, timestamp: ts, level, message }]);
   }, []);
 
-  // Pre-initialize Rapier3D WASM asynchronously on mount
+  // Pre-initialize Rapier3D WASM, Web Worker analytics client, and WebGPU compute capability probe on mount
   useEffect(() => {
     initRapierPhysics().catch((err) => {
       appendLog('error', `Rapier3D 物理引擎初始化失败: ${err instanceof Error ? err.message : String(err)}`);
     });
+    const client = new ScanAnalyticsWorkerClient();
+    workerClientRef.current = client;
+    void probeWebGpuComputeSupport().then((cap) => setWebGpuCap(cap));
+    return () => {
+      client.dispose();
+      workerClientRef.current = null;
+    };
   }, [appendLog]);
 
   // Helper to instantiate or rebuild the Rapier3D PhysicsWorldManager synchronized with the active 3D world
@@ -309,6 +420,10 @@ export default function App() {
         useMode === 'reconstruct_rescan' || useMode === 'mixed_reality'
           ? { objects: [] as SceneObject[] }
           : chunkMgrRef.current.getObjectsInRadius(initTruth.pose.position, Math.max(lidarConfig.maxRange + 40, 140));
+      lastStaticSigRef.current =
+        chunkStatic.length === 0
+          ? '0'
+          : `${chunkStatic.length}:${chunkStatic[0].id}:${chunkStatic[chunkStatic.length - 1].id}`;
       setStreamedStaticObjects(chunkStatic);
 
       const solver = createSlamAlgorithm(useAlgo);
@@ -436,14 +551,77 @@ export default function App() {
     [scenePreset, worldDims, seed, egoConfig, algorithmId, slamParams, experimentMode, customObjects, imuConfig, lidarConfig, activeDataset, reconstructedWorld, appendLog]
   );
 
-  // Initial boot frame 0
+  // Initial boot frame 0 + URL `#share=...` restore + auto-activate Play Mode Rapier3D driving
   const bootedRef = useRef(false);
   useEffect(() => {
-    if (!bootedRef.current) {
-      bootedRef.current = true;
-      resetSimulation();
+    if (bootedRef.current) return;
+    bootedRef.current = true;
+
+    const shared = typeof window !== 'undefined' ? decodeShareableProjectHash(window.location.hash) : null;
+    if (shared) {
+      const meta = WORLD_PRESET_META[shared.scene] ?? WORLD_PRESET_META[INITIAL_PRESET];
+      const dims = { ...meta.defaultDims };
+      const actors = buildDynamicActorsForPreset(shared.scene, dims);
+      const restoredEgo: EgoMotionConfig = {
+        ...createDefaultEgoConfig(shared.scene),
+        carrierType: shared.carrier,
+        mode: shared.trajMode,
+        targetSpeed: shared.speed,
+      };
+      const restoredLidar: FmcwLidarConfig = {
+        ...createDefaultLidarConfig(),
+        ...shared.lidar,
+      };
+      setScenePreset(shared.scene);
+      setWorldDims(dims);
+      setSeed(shared.seed);
+      setCustomObjects(actors);
+      setEnvironment({ timeOfDay: shared.tod, weather: shared.weather });
+      setEgoConfig(restoredEgo);
+      setLidarConfig(restoredLidar);
+      setAlgorithmId(shared.alg);
+      setAppMode(shared.mode);
+      if (shared.blindDriving) {
+        setLayers((prev) => ({ ...prev, sceneMode: 'hidden', showLiveScan: true, colorMode: 'doppler', pointSize: 0.42 }));
+      }
+      resetSimulation({
+        preset: shared.scene,
+        dims,
+        seedVal: shared.seed,
+        ego: restoredEgo,
+        algo: shared.alg,
+        objects: actors,
+        mode: 'synthetic_sim',
+      });
+      if (shared.mode === 'play') {
+        void syncPhysicsWorldFromCurrentScene({
+          preset: shared.scene,
+          dims,
+          carrier: shared.carrier,
+          objects: actors,
+        }).then(() => {
+          setDrivingMode(true);
+          setIsRunning(true);
+          setLayers((prev) => ({
+            ...prev,
+            cameraMode: 'third_person',
+            sceneMode: shared.blindDriving ? 'hidden' : prev.sceneMode,
+          }));
+        });
+      }
+      appendLog('info', `Restored shared simulation from URL (#share) · scene=${shared.scene}`);
+      return;
     }
-  }, [resetSimulation]);
+
+    resetSimulation();
+    if (appModeRef.current === 'play') {
+      void syncPhysicsWorldFromCurrentScene().then(() => {
+        setDrivingMode(true);
+        setIsRunning(true);
+        setLayers((prev) => ({ ...prev, cameraMode: 'third_person' }));
+      });
+    }
+  }, [resetSimulation, syncPhysicsWorldFromCurrentScene, appendLog]);
 
   // Enter / Exit Interactive Open-World Rapier3D Driving Mode
   const handleToggleDrivingMode = useCallback(async () => {
@@ -474,6 +652,11 @@ export default function App() {
   }, [syncPhysicsWorldFromCurrentScene, egoConfig.carrierType, appendLog]);
 
   const handleResetCarrierPose = useCallback(async () => {
+    setRouteAutopilotActive(false);
+    routeAutopilotActiveRef.current = false;
+    setRouteActiveIdx(0);
+    routeActiveIdxRef.current = 0;
+    setRouteCompleted(false);
     const phys = physicsMgrRef.current;
     if (phys) {
       const meta = WORLD_PRESET_META[scenePreset];
@@ -487,6 +670,95 @@ export default function App() {
       resetSimulation();
     }
   }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, resetSimulation, appendLog]);
+
+  // Custom Route Editing & Physics-Driven Autopilot Handlers
+  const syncRouteToEgoConfig = useCallback((nextWaypoints: Vec3[], nextClosed: boolean) => {
+    setEgoConfig((prev) => ({
+      ...prev,
+      customWaypoints: nextWaypoints,
+      loopClosed: nextClosed,
+    }));
+  }, []);
+
+  const handleAddRouteWaypoint = useCallback(
+    (pt: Vec3) => {
+      setRouteCompleted(false);
+      setRouteWaypoints((prev) => {
+        const next = [...prev, pt];
+        routeWaypointsRef.current = next;
+        syncRouteToEgoConfig(next, routeClosedLoopRef.current);
+        return next;
+      });
+    },
+    [syncRouteToEgoConfig]
+  );
+
+  const handleUndoRouteWaypoint = useCallback(() => {
+    setRouteWaypoints((prev) => {
+      const next = prev.slice(0, -1);
+      routeWaypointsRef.current = next;
+      syncRouteToEgoConfig(next, routeClosedLoopRef.current);
+      if (next.length === 0) {
+        setRouteAutopilotActive(false);
+        routeAutopilotActiveRef.current = false;
+        setRouteActiveIdx(0);
+        routeActiveIdxRef.current = 0;
+      } else if (routeActiveIdxRef.current >= next.length) {
+        const clamped = next.length - 1;
+        setRouteActiveIdx(clamped);
+        routeActiveIdxRef.current = clamped;
+      }
+      return next;
+    });
+  }, [syncRouteToEgoConfig]);
+
+  const handleClearRoute = useCallback(() => {
+    setRouteWaypoints([]);
+    routeWaypointsRef.current = [];
+    setRouteAutopilotActive(false);
+    routeAutopilotActiveRef.current = false;
+    setRouteActiveIdx(0);
+    routeActiveIdxRef.current = 0;
+    setRouteCompleted(false);
+    setRoutePickMode(false);
+    syncRouteToEgoConfig([], routeClosedLoopRef.current);
+  }, [syncRouteToEgoConfig]);
+
+  const handleApplyRouteTemplate = useCallback(
+    (waypoints: Vec3[], closedLoop: boolean) => {
+      setRouteWaypoints(waypoints);
+      routeWaypointsRef.current = waypoints;
+      setRouteClosedLoop(closedLoop);
+      routeClosedLoopRef.current = closedLoop;
+      setRouteActiveIdx(0);
+      routeActiveIdxRef.current = 0;
+      setRouteCompleted(false);
+      setRoutePickMode(false);
+      syncRouteToEgoConfig(waypoints, closedLoop);
+      appendLog('info', `已加载预设路线 (${waypoints.length} 个路径点)`);
+    },
+    [syncRouteToEgoConfig, appendLog]
+  );
+
+  const handleToggleRouteAutopilot = useCallback(() => {
+    if (routeAutopilotActiveRef.current) {
+      setRouteAutopilotActive(false);
+      routeAutopilotActiveRef.current = false;
+      appendLog('info', '已停止自定义路线自动驾驶');
+      return;
+    }
+    if (routeWaypointsRef.current.length === 0) return;
+    setRoutePickMode(false);
+    setRouteCompleted(false);
+    if (routeActiveIdxRef.current >= routeWaypointsRef.current.length) {
+      setRouteActiveIdx(0);
+      routeActiveIdxRef.current = 0;
+    }
+    setRouteAutopilotActive(true);
+    routeAutopilotActiveRef.current = true;
+    setIsRunning(true);
+    appendLog('info', `已启动自定义路线物理自动驾驶 (${routeWaypointsRef.current.length} 个路径点，目标速度 ${routeTargetSpeedMpsRef.current} m/s)`);
+  }, [appendLog]);
 
   const handleTeleportToSpawn = useCallback(
     async (sp: SpawnPointPreset) => {
@@ -610,7 +882,7 @@ export default function App() {
     const down = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
       const k = e.key.toLowerCase();
-      if (k === 'escape' && drivingModeRef.current) {
+      if (k === 'escape' && drivingModeRef.current && appModeRef.current === 'research') {
         e.preventDefault();
         setDrivingMode(false);
         setIsRunning(false);
@@ -758,7 +1030,7 @@ export default function App() {
         }
       }
 
-      const driveInput: DrivingInputState = {
+      let driveInput: DrivingInputState = {
         ...createZeroDrivingInput(),
         throttle: throttleVal,
         brake: brakeVal,
@@ -769,6 +1041,39 @@ export default function App() {
         descend: descendVal,
       };
 
+      const manualOverride =
+        throttleVal > 0 ||
+        brakeVal > 0 ||
+        reverseVal > 0 ||
+        Math.abs(steerVal) > 0.05 ||
+        handbrakeVal ||
+        ascendVal > 0 ||
+        descendVal > 0;
+
+      // Physics-consistent Autonomous Route Following (drives Rapier3D forces/steering directly; manual WASD overrides anytime)
+      if (routeAutopilotActiveRef.current && routeWaypointsRef.current.length > 0 && !manualOverride) {
+        const preTruth = phys.getEgoGroundTruthState(fIdx, fIdx * dt);
+        const autoOut = computeRouteAutopilotInput({
+          egoTruth: preTruth,
+          carrierType: egoConfig.carrierType,
+          waypoints: routeWaypointsRef.current,
+          closedLoop: routeClosedLoopRef.current,
+          currentWaypointIndex: routeActiveIdxRef.current,
+          targetSpeedMps: routeTargetSpeedMpsRef.current,
+        });
+        driveInput = autoOut.driveInput;
+        if (autoOut.nextWaypointIndex !== routeActiveIdxRef.current) {
+          routeActiveIdxRef.current = autoOut.nextWaypointIndex;
+          setRouteActiveIdx(autoOut.nextWaypointIndex);
+        }
+        if (autoOut.completed) {
+          routeAutopilotActiveRef.current = false;
+          setRouteAutopilotActive(false);
+          setRouteCompleted(true);
+          appendLog('info', '已安全到达自定义路线终点，自动驾驶自动驻停');
+        }
+      }
+
       const tSec = fIdx * dt;
       const loadedStatic = phys.syncStaticWorld(
         chunkMgrRef.current,
@@ -777,7 +1082,14 @@ export default function App() {
         1.6
       );
       phys.syncDynamicActors(customObjects.filter((o) => o.isDynamic));
-      setStreamedStaticObjects(loadedStatic);
+      const staticSig =
+        loadedStatic.length === 0
+          ? '0'
+          : `${loadedStatic.length}:${loadedStatic[0].id}:${loadedStatic[loadedStatic.length - 1].id}`;
+      if (staticSig !== lastStaticSigRef.current) {
+        lastStaticSigRef.current = staticSig;
+        setStreamedStaticObjects(loadedStatic);
+      }
 
       phys.beginFrameWindow();
       const substeps = Math.max(1, Math.round(dt / phys.fixedDt));
@@ -790,6 +1102,7 @@ export default function App() {
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
 
       const simObjs = [...loadedStatic, ...customObjects];
+      const lidarT0 = performance.now();
       const scanRes = simulateFmcwScan({
         frameIndex: fIdx,
         frameTimestamp: tSec,
@@ -804,6 +1117,45 @@ export default function App() {
         physicsDynamicStates: dynStates,
         usePhysicsEgoKinematics: true,
       });
+      setLastLidarMs(performance.now() - lidarT0);
+
+      // Optional live Dual-LiDAR comparison (real physical raycast for Sensor B!)
+      if (dualLidarOpenRef.current) {
+        const scanResB = simulateFmcwScan({
+          frameIndex: fIdx,
+          frameTimestamp: tSec,
+          egoTruthAtStart: truth,
+          trajectoryController: controllerRef.current,
+          egoConfig,
+          sceneObjects: simObjs,
+          lidarConfig: secondaryLidarConfigRef.current,
+          rng: rngRef.current,
+          terrainPreset: scenePreset,
+          terrainAmpM: worldDims.terrainAmplitudeM,
+          physicsDynamicStates: dynStates,
+          usePhysicsEgoKinematics: true,
+        });
+        setSecondaryScan(scanResB.scan);
+      }
+
+      // Offload Doppler spectrum & spatial coverage analytics to Web Worker
+      if (workerClientRef.current && scanRes.scan.length > 0) {
+        const dArr = new Float32Array(scanRes.scan.length);
+        const xyArr = new Float32Array(scanRes.scan.length * 2);
+        for (let i = 0; i < scanRes.scan.length; i++) {
+          const p = scanRes.scan[i];
+          dArr[i] = p.doppler;
+          const wp = quatRotateVec(truth.pose.quaternion, p);
+          xyArr[i * 2] = truth.pose.position.x + wp.x;
+          xyArr[i * 2 + 1] = truth.pose.position.y + wp.y;
+        }
+        workerClientRef.current.submitScan(dArr, xyArr, 12);
+        const lastW = workerClientRef.current.lastResult;
+        if (lastW) {
+          setDopplerBins(lastW.dopplerSpectrumBins);
+          setDopplerStats({ meanAbs: lastW.meanAbsDoppler, maxAbs: lastW.maxAbsDoppler });
+        }
+      }
 
       const imuSamples = imuSimRef.current.generateSamplesFromPhysicsState(
         Math.max(0, tSec - dt),
@@ -820,6 +1172,7 @@ export default function App() {
         imuSamples,
         calibration: cal,
       });
+      setLastSlamMs(out.runtimeMs);
 
       const ev = evaluateFrame({
         truth,
@@ -829,6 +1182,26 @@ export default function App() {
         scanTruth: scanRes.truth,
         gtQuality: 'exact_gt',
       });
+
+      // Update active Gamified Challenge state with real physical metrics
+      if (activeChallengeRef.current && activeChallengeRef.current.status === 'active') {
+        const worldPts: { x: number; y: number }[] = [];
+        const stride = Math.max(1, Math.floor(scanRes.scan.length / 220));
+        for (let i = 0; i < scanRes.scan.length; i += stride) {
+          const wp = quatRotateVec(truth.pose.quaternion, scanRes.scan[i]);
+          worldPts.push({ x: truth.pose.position.x + wp.x, y: truth.pose.position.y + wp.y });
+        }
+        const nextCh = stepChallengeState(activeChallengeRef.current, {
+          nowSec: tSec,
+          egoPose: truth.pose,
+          totalCollisions: telemetry.collisionCount,
+          ateErrorM: ev.atePositionError,
+          worldScanPoints: worldPts,
+          scanPointCount: scanRes.scan.length,
+        });
+        activeChallengeRef.current = nextCh;
+        setActiveChallenge(nextCh);
+      }
 
       const rec: RecordedFrame = {
         frameIndex: fIdx,
@@ -861,8 +1234,8 @@ export default function App() {
         appendLog('error', `UAV 碰撞触发中止策略 (abort_experiment)，实验已自动暂停！`);
       }
 
-      setRecordedFrames((prev) => [...prev, rec]);
-      setViewFrameIndex(fIdx);
+      setRecordedFrames((prev) => [...prev.slice(-360), rec]);
+      setViewFrameIndex((prev) => Math.min(360, prev + 1));
       setSampledRaysWorld(scanRes.sampledRaysWorld);
       if (out.mapPointsWorld) setAccumulatedMapPoints(out.mapPointsWorld);
       frameCounterRef.current = fIdx + 1;
@@ -880,7 +1253,14 @@ export default function App() {
       experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'
         ? { objects: [] as SceneObject[] }
         : chunkMgrRef.current.getObjectsInRadius(truth.pose.position, Math.max(lidarConfig.maxRange + 40, 140));
-    setStreamedStaticObjects(chunkStatic);
+    const staticSig2 =
+      chunkStatic.length === 0
+        ? '0'
+        : `${chunkStatic.length}:${chunkStatic[0].id}:${chunkStatic[chunkStatic.length - 1].id}`;
+    if (staticSig2 !== lastStaticSigRef.current) {
+      lastStaticSigRef.current = staticSig2;
+      setStreamedStaticObjects(chunkStatic);
+    }
 
     const simObjs =
       experimentMode === 'reconstruct_rescan'
@@ -963,18 +1343,36 @@ export default function App() {
     prevEstPoseRef.current = out.pose;
   }, [lidarConfig, experimentMode, activeDataset, egoConfig, customObjects, scenePreset, worldDims.terrainAmplitudeM, reconstructedWorld, appendLog]);
 
-  // Simulation playback timer (supports 0.25x up to 8x accelerated offline execution)
+  // Non-overlapping simulation scheduler (never stacks ticks on software WebGL or heavy scenes; zero ray decimation)
   useEffect(() => {
     if (!isRunning) return;
+    let cancelled = false;
+    let timerId = 0;
     const baseMs = 1000 / Math.max(1, lidarConfig.scanRateHz);
-    const intervalMs = Math.max(22, Math.round(baseMs / Math.max(0.25, playbackSpeed)));
-    const id = window.setInterval(() => {
+    const targetMs = Math.max(22, Math.round(baseMs / Math.max(0.25, playbackSpeed)));
+    const isSwGl =
+      typeof document !== 'undefined' &&
+      document.querySelector('canvas[data-software-gl="1"]') !== null;
+
+    const tick = () => {
+      if (cancelled) return;
+      const t0 = performance.now();
       stepOneFrame();
-    }, intervalMs);
-    return () => window.clearInterval(id);
+      const elapsed = performance.now() - t0;
+      const minYield = isSwGl ? 160 : 12;
+      const nextDelay = Math.max(minYield, Math.round(targetMs - elapsed));
+      if (!cancelled) {
+        timerId = window.setTimeout(tick, nextDelay);
+      }
+    };
+    timerId = window.setTimeout(tick, isSwGl ? 180 : Math.min(40, targetMs));
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, [isRunning, playbackSpeed, lidarConfig.scanRateHz, stepOneFrame]);
 
-  // Handlers for scene preset switch, object CRUD, dataset/algorithm hub, local bridge, project save/load
+  // Handlers for scene preset switch, Dual Mode, Challenges, Project Share, object CRUD, local bridge
   const handleSelectScenePreset = (preset: ScenePresetId) => {
     const meta = WORLD_PRESET_META[preset];
     const dims = { ...meta.defaultDims };
@@ -986,8 +1384,175 @@ export default function App() {
     setSelectedObjectId(null);
     setEgoConfig(newEgo);
     setExperimentMode('synthetic_sim');
+    setActiveChallenge(null);
+    setRouteWaypoints([]);
+    routeWaypointsRef.current = [];
+    setRouteAutopilotActive(false);
+    routeAutopilotActiveRef.current = false;
+    setRouteActiveIdx(0);
+    routeActiveIdxRef.current = 0;
+    setRouteCompleted(false);
+    setRoutePickMode(false);
     resetSimulation({ preset, dims, objects: newActors, ego: newEgo, mode: 'synthetic_sim' });
+    if (appModeRef.current === 'play' || drivingModeRef.current) {
+      void syncPhysicsWorldFromCurrentScene({
+        preset,
+        dims,
+        carrier: newEgo.carrierType,
+        objects: newActors,
+        spawnPose: { position: { x: 0, y: 0, z: newEgo.carrierType === 'uav' ? 12 : 1.78 }, quaternion: quatIdentity() },
+      }).then(() => {
+        setDrivingMode(true);
+        setIsRunning(true);
+      });
+    }
   };
+
+  const handleSwitchAppMode = useCallback(
+    async (nextMode: AppMode) => {
+      setAppMode(nextMode);
+      if (nextMode === 'play') {
+        setActiveView('workbench');
+        setExperimentMode('synthetic_sim');
+        if (!physicsMgrRef.current) {
+          await syncPhysicsWorldFromCurrentScene();
+        }
+        setDrivingMode(true);
+        setIsRunning(true);
+        setLayers((prev) => ({
+          ...prev,
+          cameraMode: prev.cameraMode === 'god' ? 'third_person' : prev.cameraMode,
+        }));
+      } else {
+        setActiveChallenge(null);
+        setDrivingMode(false);
+        setIsRunning(false);
+        keysPressedRef.current.clear();
+      }
+    },
+    [syncPhysicsWorldFromCurrentScene]
+  );
+
+  const handleStartChallenge = useCallback(
+    async (id: ChallengeId) => {
+      const def = CHALLENGE_DEFINITIONS[id];
+      const meta = WORLD_PRESET_META[def.scenePreset];
+      const dims = { ...meta.defaultDims };
+      const actors = buildDynamicActorsForPreset(def.scenePreset, dims);
+      const nextEgo: EgoMotionConfig = {
+        ...createDefaultEgoConfig(def.scenePreset),
+        carrierType: def.carrierType,
+      };
+      setScenePreset(def.scenePreset);
+      setWorldDims(dims);
+      setCustomObjects(actors);
+      setEgoConfig(nextEgo);
+      setExperimentMode('synthetic_sim');
+      resetSimulation({ preset: def.scenePreset, dims, objects: actors, ego: nextEgo, mode: 'synthetic_sim' });
+
+      const spawnQuat = {
+        x: 0,
+        y: 0,
+        z: Math.sin(def.spawnYawRad * 0.5),
+        w: Math.cos(def.spawnYawRad * 0.5),
+      };
+      const phys = await syncPhysicsWorldFromCurrentScene({
+        preset: def.scenePreset,
+        dims,
+        carrier: def.carrierType,
+        objects: actors,
+        spawnPose: { position: { ...def.spawnPos }, quaternion: spawnQuat },
+      });
+      phys.clearCollisionCounters();
+      setPhysicsTelemetry(phys.getTelemetry());
+      setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+
+      const initCh = createChallengeState(id, 0, 0, lidarConfig.presetId ?? 'mech_360_32');
+      activeChallengeRef.current = initCh;
+      setActiveChallenge(initCh);
+      setDrivingMode(true);
+      setIsRunning(true);
+      setLayers((prev) => ({
+        ...prev,
+        sceneMode: def.recommendedSceneMode,
+        showLiveScan: true,
+        colorMode: 'doppler',
+        pointSize: def.recommendedSceneMode === 'hidden' ? 0.44 : 0.32,
+        cameraMode: def.carrierType === 'uav' ? 'third_person' : 'third_person',
+      }));
+      appendLog('info', `Started Challenge: ${def.titleEn} (${def.scenePreset})`);
+    },
+    [lidarConfig.presetId, resetSimulation, syncPhysicsWorldFromCurrentScene, appendLog]
+  );
+
+  const handleSelectChallengeSensorPreset = useCallback(
+    (presetId: LidarPresetId) => {
+      const nextLidar = applyLidarPreset(lidarConfig, presetId);
+      setLidarConfig(nextLidar);
+      if (activeChallengeRef.current && activeChallengeRef.current.challengeId === 'sensor_challenge') {
+        const preserved = activeChallengeRef.current.sensorComparisons;
+        const restarted = {
+          ...createChallengeState('sensor_challenge', frameCounterRef.current / Math.max(1, nextLidar.scanRateHz), physicsTelemetry?.collisionCount ?? 0, presetId),
+          sensorComparisons: preserved,
+        };
+        activeChallengeRef.current = restarted;
+        setActiveChallenge(restarted);
+      }
+    },
+    [lidarConfig, physicsTelemetry?.collisionCount]
+  );
+
+  const handleCopyShareUrl = useCallback(async (): Promise<boolean> => {
+    const url = buildShareableProjectUrl({
+      v: 1,
+      mode: appMode,
+      scene: scenePreset,
+      seed,
+      tod: environment.timeOfDay,
+      weather: environment.weather,
+      carrier: egoConfig.carrierType,
+      trajMode: egoConfig.mode,
+      speed: egoConfig.targetSpeed,
+      alg: algorithmId,
+      lidar: {
+        presetId: lidarConfig.presetId,
+        modality: lidarConfig.modality,
+        scanMechanism: lidarConfig.scanMechanism,
+        scanPattern: lidarConfig.scanPattern,
+        scanRateHz: lidarConfig.scanRateHz,
+        rings: lidarConfig.rings,
+        azimuthSamples: lidarConfig.azimuthSamples,
+        horizontalFovDeg: lidarConfig.horizontalFovDeg,
+        verticalFovMinDeg: lidarConfig.verticalFovMinDeg,
+        verticalFovMaxDeg: lidarConfig.verticalFovMaxDeg,
+        maxRange: lidarConfig.maxRange,
+      },
+      blindDriving: layers.sceneMode === 'hidden',
+    });
+    try {
+      const hashIdx = url.indexOf('#');
+      if (hashIdx >= 0 && typeof window !== 'undefined') {
+        window.history.replaceState(null, '', url.slice(hashIdx));
+      }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(url);
+      }
+      setCopiedUrlToast(true);
+      setTimeout(() => setCopiedUrlToast(false), 2000);
+      appendLog('info', `Copied shareable URL (${url.length} chars)`);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [appMode, scenePreset, seed, environment, egoConfig, algorithmId, lidarConfig, layers.sceneMode, appendLog]);
+
+  const handleSelectSecondaryPreset = useCallback((presetId: LidarPresetId, forceTof?: boolean) => {
+    const base = applyLidarPreset(createDefaultLidarConfig(), presetId);
+    setSecondaryLidarConfig({
+      ...base,
+      modality: forceTof ? 'tof' : base.modality ?? 'fmcw',
+    });
+  }, []);
 
   const handleSelectAlgorithm = (id: SlamAlgorithmId) => {
     setAlgorithmId(id);
@@ -1024,21 +1589,24 @@ export default function App() {
 
   const handleSaveProject = () => {
     const json = exportProjectSnapshotJson({
-      schemaVersion: '2.0',
+      schemaVersion: '2.1',
       savedAt: new Date().toISOString(),
       experimentMode,
+      appMode,
       scenePreset,
       seed,
       worldDims,
+      environment,
       customSceneObjects: customObjects,
       egoConfig,
       lidarConfig,
+      secondaryLidarConfig,
       imuConfig,
       algorithmId,
       slamParams,
     });
     triggerTextDownload(`fmcw_studio_${scenePreset}_seed${seed}.fmcwproj.json`, json, 'application/json');
-    appendLog('info', `已导出工程快照 .fmcwproj.json`);
+    appendLog('info', `已导出工程快照 .fmcwproj.json (v2.1)`);
   };
 
   const handleLoadProjectFile = async (file: File) => {
@@ -1048,6 +1616,8 @@ export default function App() {
       setScenePreset(snap.scenePreset);
       setSeed(snap.seed);
       setWorldDims(snap.worldDims);
+      if (snap.environment) setEnvironment(snap.environment);
+      if (snap.secondaryLidarConfig) setSecondaryLidarConfig(snap.secondaryLidarConfig);
       setCustomObjects(snap.customSceneObjects ?? []);
       setEgoConfig(snap.egoConfig);
       setLidarConfig(snap.lidarConfig);
@@ -1174,12 +1744,250 @@ export default function App() {
     activeFrame?.dynamicObjectsSnapshot ??
     dynamicObjectsForViewport.map((o) => evaluateObjectStateAtTime(o, 0, scenePreset, worldDims.terrainAmplitudeM));
 
+  const bvhStats = MeshBvhRegistry.getStats();
+  const perfSnapshot: RuntimePerformanceSnapshot = {
+    renderFps,
+    physicsHz: 120,
+    lidarHz: lidarConfig.scanRateHz,
+    slamHz: lidarConfig.scanRateHz,
+    lidarComputeMs: lastLidarMs,
+    slamComputeMs: lastSlamMs,
+    workerActive: workerClientRef.current?.workerActive ?? false,
+    workerLastMs: workerClientRef.current?.lastResult?.computeMs ?? 0,
+    jsHeapUsedMb: readJsHeapMb(),
+    bvhCachedMeshes: bvhStats.cachedMeshes,
+    bvhTotalTriangles: bvhStats.totalTriangles,
+    webGpu: webGpuCap,
+    dopplerSpectrumBins: dopplerBins,
+    meanAbsDoppler: dopplerStats.meanAbs,
+    maxAbsDoppler: dopplerStats.maxAbs,
+  };
+
+  // PLAY MODE: Clean Full-Screen Interactive 4D LiDAR Driving & Challenge Sandbox
+  if (appMode === 'play') {
+    const todOrder: TimeOfDayPreset[] = ['day', 'dusk', 'night'];
+    return (
+      <div className="relative h-screen w-screen overflow-hidden bg-[#040812] text-slate-100">
+        <Viewport3D
+          locale={locale}
+          scenePreset={scenePreset}
+          worldDims={worldDims}
+          environment={environment}
+          carrierType={egoConfig.carrierType}
+          drivingMode={true}
+          staticObjects={staticObjectsForViewport}
+          dynamicObjects={dynamicObjectsForViewport}
+          dynamicStates={fallbackDynStates}
+          selectedObjectId={selectedObjectId}
+          onSelectObject={setSelectedObjectId}
+          egoTruth={fallbackTruth}
+          latestScan={activeFrame?.scan ?? []}
+          latestSlamOutput={activeFrame?.slamOutput ?? null}
+          sampledRaysWorld={sampledRaysWorld}
+          accumulatedMapPoints={accumulatedMapPoints}
+          reconstructedSurfels={reconstructedWorld?.surfels ?? []}
+          gtTrajectory={gtTrajectory}
+          estTrajectory={estTrajectory}
+          plannedWaypoints={controllerRef.current.getPreviewPath()}
+          physicsDebugColliders={physicsDebugColliders}
+          physicsContactPoints={physicsTelemetry?.contactPoints ?? []}
+          layers={layers}
+          onUpdateLayers={(patch) => setLayers((prev) => ({ ...prev, ...patch }))}
+          importedMeshes={importedMeshes}
+          zenMode={true}
+          onToggleZenMode={() => {}}
+          simRunning={isRunning}
+          playMode={true}
+          onRenderFps={setRenderFps}
+          onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
+          customRouteWaypoints={routeWaypoints}
+          customRouteClosed={routeClosedLoop}
+          activeRouteWaypointIndex={routeActiveIdx}
+          routePickMode={routePickMode}
+          routeDefaultAltM={routeDefaultAltM}
+          onPickRoutePoint={handleAddRouteWaypoint}
+        />
+
+        <PlayModeHud
+          locale={locale}
+          onToggleLocale={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
+          onSwitchToResearch={() => {
+            void handleSwitchAppMode('research');
+          }}
+          scenePreset={scenePreset}
+          onSelectScene={handleSelectScenePreset}
+          carrierType={egoConfig.carrierType}
+          onSelectCarrier={(nextType) => {
+            const nextEgo = { ...egoConfig, carrierType: nextType };
+            setEgoConfig(nextEgo);
+            if (physicsMgrRef.current) {
+              physicsMgrRef.current.setCarrierType(nextType, uavCollisionMode);
+              setPhysicsTelemetry(physicsMgrRef.current.getTelemetry());
+              setPhysicsDebugColliders(physicsMgrRef.current.getColliderDebugItems(120));
+            }
+          }}
+          environment={environment}
+          onCycleTimeOfDay={() =>
+            setEnvironment((prev) => ({
+              ...prev,
+              timeOfDay: todOrder[(todOrder.indexOf(prev.timeOfDay) + 1) % todOrder.length],
+            }))
+          }
+          layers={layers}
+          onUpdateLayers={(patch) => setLayers((prev) => ({ ...prev, ...patch }))}
+          simRunning={isRunning}
+          onToggleSim={() => setIsRunning((v) => !v)}
+          onResetPose={() => {
+            void handleResetCarrierPose();
+          }}
+          egoTruth={fallbackTruth}
+          latestScan={activeFrame?.scan ?? []}
+          staticObjects={staticObjectsForViewport}
+          dynamicStates={fallbackDynStates}
+          gtTrajectory={gtTrajectory}
+          estTrajectory={estTrajectory}
+          collisionAlert={Boolean(physicsTelemetry && physicsTelemetry.contactPoints.length > 0)}
+          collisionCount={physicsTelemetry?.collisionCount ?? 0}
+          lastCollisionImpulseNs={physicsTelemetry?.lastCollision?.impulse ?? 0}
+          activeChallenge={activeChallenge}
+          onStartChallenge={(id) => {
+            void handleStartChallenge(id);
+          }}
+          onExitChallenge={() => {
+            activeChallengeRef.current = null;
+            setActiveChallenge(null);
+            setLayers((prev) => ({ ...prev, sceneMode: 'solid' }));
+          }}
+          onSelectChallengeSensorPreset={handleSelectChallengeSensorPreset}
+          dualLidarOpen={dualLidarOpen}
+          onToggleDualLidar={() => setDualLidarOpen((v) => !v)}
+          perfSnapshot={perfSnapshot}
+          assetStats={assetStats}
+          onCopyShareUrl={handleCopyShareUrl}
+          onExportProjectJson={handleSaveProject}
+          onImportProjectJson={(file) => {
+            void handleLoadProjectFile(file);
+          }}
+          isRecordingDrive={isRecordingDrive}
+          recordedDriveFramesCount={recordedDriveFramesCount}
+          sessionFramesCount={recordedFrames.length}
+          mapPointCount={Math.floor(accumulatedMapPoints.length / 3)}
+          onToggleRecordDrive={() => {
+            void handleToggleRecordDrive();
+          }}
+          onExportRecordedDataset={() => {
+            const payload = exportRecordedSequenceJson({
+              scenePreset,
+              seed,
+              lidarConfig,
+              imuConfig,
+              egoConfig,
+              frames: recordedFrames,
+            });
+            triggerTextDownload(
+              `fmcw_sim_${scenePreset}_${recordedFrames.length}frames.fmcw4d.json`,
+              payload,
+              'application/json'
+            );
+            appendLog('info', `已导出 4D 采集序列数据集 (${recordedFrames.length} 帧)`);
+          }}
+          onExportScanPcd={() => {
+            const scan = activeFrame?.scan ?? [];
+            triggerTextDownload(
+              `fmcw_scan_${scenePreset}_f${activeFrame?.frameIndex ?? 0}.pcd`,
+              exportScanToPcd(scan),
+              'text/plain'
+            );
+            appendLog('info', `已导出当前扫描点云 .PCD (${scan.length} pts)`);
+          }}
+          onExportScanCsv={() => {
+            const scan = activeFrame?.scan ?? [];
+            triggerTextDownload(
+              `fmcw_scan_${scenePreset}_f${activeFrame?.frameIndex ?? 0}.csv`,
+              exportScanToCsv(scan),
+              'text/csv'
+            );
+            appendLog('info', `已导出当前扫描点云 .CSV (${scan.length} pts)`);
+          }}
+          onExportMapPcd={() => {
+            triggerTextDownload(
+              `fmcw_map_${scenePreset}_${Math.floor(accumulatedMapPoints.length / 3)}pts.pcd`,
+              exportAccumulatedMapToPcd(accumulatedMapPoints),
+              'text/plain'
+            );
+            appendLog('info', `已导出累积 3D 建图点云 .PCD (${Math.floor(accumulatedMapPoints.length / 3)} pts)`);
+          }}
+          onExportTrajectoryTum={() => {
+            const gtTum = exportTrajectoryToTum(
+              recordedFrames.map((f) => ({ timestamp: f.timestamp, pose: f.truth.pose })),
+              `FMCW-Sim Ground-Truth Trajectory (${scenePreset})`
+            );
+            const estTum = exportTrajectoryToTum(
+              recordedFrames.map((f) => ({ timestamp: f.timestamp, pose: f.slamOutput.pose })),
+              `FMCW-Sim SLAM Estimated Trajectory (${algorithmId})`
+            );
+            triggerTextDownload(`fmcw_gt_${scenePreset}.tum`, gtTum, 'text/plain');
+            triggerTextDownload(`fmcw_slam_${scenePreset}.tum`, estTum, 'text/plain');
+            appendLog('info', `已导出 GT 与 SLAM 轨迹 .TUM (${recordedFrames.length} 位姿)`);
+          }}
+          onExportImuCsv={() => {
+            const allImu = recordedFrames.flatMap((f) => f.imuSamples);
+            triggerTextDownload(`fmcw_imu_${scenePreset}.csv`, exportImuToCsv(allImu), 'text/csv');
+            appendLog('info', `已导出 IMU 惯导数据 .CSV (${allImu.length} 样本)`);
+          }}
+          onOpenDatasetCenter={() => {
+            void handleSwitchAppMode('research').then(() => {
+              setActiveView('datasets');
+            });
+          }}
+          terrainAmplitudeM={WORLD_PRESET_META[scenePreset].hasTerrain ? worldDims.terrainAmplitudeM : 0}
+          routeWaypoints={routeWaypoints}
+          routeClosedLoop={routeClosedLoop}
+          routeAutopilotActive={routeAutopilotActive}
+          routeCompleted={routeCompleted}
+          routeActiveIdx={routeActiveIdx}
+          routeTargetSpeedMps={routeTargetSpeedMps}
+          routeDefaultAltM={routeDefaultAltM}
+          routePickMode={routePickMode}
+          onAddRouteWaypoint={handleAddRouteWaypoint}
+          onUndoRouteWaypoint={handleUndoRouteWaypoint}
+          onClearRoute={handleClearRoute}
+          onSetRouteClosedLoop={(closed) => {
+            setRouteClosedLoop(closed);
+            routeClosedLoopRef.current = closed;
+            syncRouteToEgoConfig(routeWaypointsRef.current, closed);
+          }}
+          onSetRouteTargetSpeed={(spd) => {
+            setRouteTargetSpeedMps(spd);
+            routeTargetSpeedMpsRef.current = spd;
+          }}
+          onSetRouteDefaultAlt={(alt) => setRouteDefaultAltM(alt)}
+          onToggleRoutePickMode={() => setRoutePickMode((v) => !v)}
+          onApplyRouteTemplate={handleApplyRouteTemplate}
+          onToggleRouteAutopilot={handleToggleRouteAutopilot}
+        />
+
+        {dualLidarOpen && (
+          <DualLidarComparePanel
+            locale={locale}
+            primaryConfig={lidarConfig}
+            secondaryConfig={secondaryLidarConfig}
+            primaryScan={activeFrame?.scan ?? []}
+            secondaryScan={secondaryScan}
+            onSelectSecondaryPreset={handleSelectSecondaryPreset}
+            onClose={() => setDualLidarOpen(false)}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#080B12] text-slate-100">
       {/* Clean Single-Line 3-Zone Research Top Bar */}
       <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0A0E17] px-3 select-none">
-        {/* Left: Brand + Dock Toggles */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Left: Brand + Mode Switch + Dock Toggles */}
+        <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded border border-cyan-500/70 bg-cyan-950/70 font-mono text-[11px] font-bold text-cyan-300">
               4D
@@ -1188,6 +1996,18 @@ export default function App() {
               {t(locale, 'brand')}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              void handleSwitchAppMode('play');
+            }}
+            className="flex items-center gap-1 whitespace-nowrap rounded border border-cyan-500/60 bg-cyan-950/70 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900"
+            title={locale === 'zh' ? '切换回全屏交互驾驶体验模式' : 'Switch to Full-Screen Play Mode Sandbox'}
+          >
+            <Gamepad2 className="h-3 w-3" />
+            <span>{locale === 'zh' ? '体验模式' : 'Play Mode'}</span>
+          </button>
 
           {activeView === 'workbench' && !zenMode && (
             <div className="ml-1 flex items-center gap-1 border-l border-slate-800 pl-2">
@@ -1289,8 +2109,32 @@ export default function App() {
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
+              <button
+                type="button"
+                onClick={() => setDualLidarOpen((v) => !v)}
+                className={`flex items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-xs ${
+                  dualLidarOpen
+                    ? 'border-amber-400 bg-amber-950/80 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-500'
+                }`}
+                title={locale === 'zh' ? '双雷达同步对比' : 'Toggle Live Dual-LiDAR Comparison'}
+              >
+                <Columns2 className="h-3.5 w-3.5" />
+              </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              void handleCopyShareUrl();
+            }}
+            className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:border-cyan-500"
+            title={locale === 'zh' ? '复制当前仿真配置分享链接' : 'Copy Shareable Simulation URL'}
+          >
+            <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+            <span>{copiedUrlToast ? (locale === 'zh' ? '已复制' : 'Copied') : locale === 'zh' ? '分享' : 'Share'}</span>
+          </button>
 
           <button
             type="button"
@@ -1404,7 +2248,27 @@ export default function App() {
                     onToggleZenMode={() => setZenMode((v) => !v)}
                     simRunning={isRunning}
                     hideTerrain={experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'}
+                    onRenderFps={setRenderFps}
+                    onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
+                    customRouteWaypoints={routeWaypoints}
+                    customRouteClosed={routeClosedLoop}
+                    activeRouteWaypointIndex={routeActiveIdx}
+                    routePickMode={routePickMode}
+                    routeDefaultAltM={routeDefaultAltM}
+                    onPickRoutePoint={handleAddRouteWaypoint}
                   />
+
+                  {dualLidarOpen && (
+                    <DualLidarComparePanel
+                      locale={locale}
+                      primaryConfig={lidarConfig}
+                      secondaryConfig={secondaryLidarConfig}
+                      primaryScan={activeFrame?.scan ?? []}
+                      secondaryScan={secondaryScan}
+                      onSelectSecondaryPreset={handleSelectSecondaryPreset}
+                      onClose={() => setDualLidarOpen(false)}
+                    />
+                  )}
 
                   <DrivingHudOverlay
                     locale={locale}
@@ -1522,6 +2386,7 @@ export default function App() {
               setActiveView('workbench');
               resetSimulation();
             }}
+            onCopyShareUrl={handleCopyShareUrl}
           />
         )}
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/logo.svg" alt="FMCW-Sim Logo" width="112" height="112" />
+<img src="docs/media/logo.svg" alt="FMCW-Sim Logo" width="108" height="108" />
 
 <br />
 
@@ -10,19 +10,24 @@
 
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
-*面向开放世界探索、物理级 FMCW 四维激光雷达仿真与可扩展 SLAM 算法研发的交互式三维平台。*
+*打开网址即可自由驾驶、飞行、碰撞、扫描、建图并采集真实四维激光雷达数据的开源交互式仿真沙盒与 SLAM 科研平台。*
+
+<p>
+  <a href="https://hsief.github.io/FMCW-simulator/">
+    <img src="https://img.shields.io/badge/%E2%96%B6%20LAUNCH%20SIMULATOR-%E7%AB%8B%E5%8D%B3%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-06B6D4?style=for-the-badge&logo=webgl&logoColor=white" alt="立即在线体验 FMCW-Sim" height="36" />
+  </a>
+</p>
+
+<sub>无需安装 · 无需注册 · 无需 API Key · GitHub Pages 自动构建部署</sub>
 
 <p>
   <a href="https://github.com/Hsief/FMCW-simulator/stargazers"><img src="https://img.shields.io/github/stars/Hsief/FMCW-simulator?style=flat-square&color=22D3EE" alt="GitHub Stars" /></a>
   <a href="https://github.com/Hsief/FMCW-simulator/network/members"><img src="https://img.shields.io/github/forks/Hsief/FMCW-simulator?style=flat-square&color=38BDF8" alt="GitHub Forks" /></a>
   <a href="https://github.com/Hsief/FMCW-simulator/issues"><img src="https://img.shields.io/github/issues/Hsief/FMCW-simulator?style=flat-square&color=F97316" alt="GitHub Issues" /></a>
-  <a href="https://github.com/Hsief/FMCW-simulator/commits"><img src="https://img.shields.io/github/last-commit/Hsief/FMCW-simulator?style=flat-square&color=10B981" alt="Last Commit" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
-  <br />
+  <img src="https://img.shields.io/badge/Three.js-PBR%20%2B%20CC0-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+  <img src="https://img.shields.io/badge/Rapier3D-120Hz%20CCD-F97316?style=flat-square" alt="Rapier3D" />
   <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/Three.js-0.187-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
-  <img src="https://img.shields.io/badge/Rapier3D-120Hz%20Physics-F97316?style=flat-square" alt="Rapier3D" />
 </p>
 
 <p>
@@ -30,319 +35,181 @@
 </p>
 
 <p>
-  <a href="#实机演示"><strong>在线演示</strong></a> ·
+  <a href="#双模式设计体验模式--科研模式"><strong>双模式体验</strong></a> ·
+  <a href="#6-大交互式四维激光雷达挑战"><strong>挑战模式</strong></a> ·
   <a href="#physics-based-world--collision-dynamics"><strong>物理与防穿模</strong></a> ·
+  <a href="#激光雷达设计器与多雷达对比"><strong>传感器设计</strong></a> ·
   <a href="#快速开始"><strong>快速开始</strong></a> ·
-  <a href="#文档导航"><strong>文档</strong></a> ·
-  <a href="#核心亮点"><strong>核心特性</strong></a> ·
-  <a href="#开发路线图"><strong>路线图</strong></a> ·
-  <a href="https://github.com/Hsief/FMCW-simulator/issues"><strong>Issues</strong></a> ·
-  <a href="https://github.com/Hsief/FMCW-simulator/discussions"><strong>Discussions</strong></a>
+  <a href="#文档导航"><strong>文档</strong></a>
 </p>
 
 </div>
 
 ---
 
-## 实机演示
+## 实机交互沙盒演示
 
-> *以下全部动画与截图均直接录制自当前可运行的 FMCW-Sim 软件实机画面，未使用任何概念渲染图或第三方仿真截图。*
+> *以下全部截图与动画均直接采集自当前运行的 FMCW-Sim 软件实机画面，绝无概念渲染图或虚构数据。*
+
+<div align="center">
+  <img src="docs/media/play-mode-sandbox.png" alt="FMCW-Sim 体验模式全屏四维激光雷达驾驶沙盒" width="100%" />
+  <br />
+  <sub><strong>体验模式（Play Mode）：</strong> 默认全屏 5×5 km 开放城市驾驶视角，真实接入 CC0 Poly Haven PBR 沥青/砖墙贴图、glTF 路灯/护栏与 HDRI 光照，配备速度表、24 通道实时多普勒频谱、雷达小地图、一键采集与保存数据，并可随时无缝切换科研模式。</sub>
+</div>
+
+<br />
 
 <div align="center">
   <img src="docs/media/hero-demo.gif" alt="FMCW-Sim 实机驾驶、4D FMCW 扫描与实时 SLAM" width="100%" />
   <br />
-  <sub><strong>在 5×5 km PBR 城市中开启 120Hz Rapier3D 物理自由驾驶，同步进行 4D 多普勒 FMCW 激光雷达扫描与实时 SLAM 定位建图。</strong></sub>
+  <sub>120 Hz Rapier3D 物理自由驾驶，同步生成 4D 多普勒激光点云与实时 SLAM 定位轨迹。</sub>
 </div>
-
-<br />
-
-<details>
-<summary><strong>展开查看平台四视图实机总览（Live Software Captures）</strong></summary>
-<br />
-<div align="center">
-  <img src="docs/media/feature-showcase.png" alt="FMCW-Sim 平台功能总览" width="100%" />
-</div>
-</details>
 
 ---
 
-## 项目简介
+## 双模式设计（体验模式 & 科研模式）
 
-**FMCW-Sim** 将高沉浸开放世界三维仿真与严谨的四维激光惯性 SLAM 实验融为一体，无需繁琐环境配置即可直接运行。开发者可在公里级 PBR 场景中自由驾驶车辆或操控 6-DOF 无人机，借助 `three-mesh-bvh` 与 11 种物理扫描机制生成带有逐点径向多普勒速度与纳秒时间戳的四维点云，并在真值严格隔离的条件下对比内置算法或通过本地桥接运行外部 Python/C++/ROS2 SLAM 节点。
-
----
-
-## 核心亮点
+一键在**驾驶游戏级简洁体验模式**与**完整科研工作台模式**之间无缝切换，保持当前场景、轨迹与传感器配置连续不丢失：
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/open-world.gif" alt="开放世界探索" width="100%" />
+      <img src="docs/media/blind-driving.png" alt="纯点云盲驾模式" width="100%" />
       <br />
-      <strong>开放世界自由探索（Open-world Exploration）</strong>
+      <strong>纯点云盲驾模式（Blind Driving）</strong>
       <br />
-      <sub>支持公里级分块流式加载的 PBR 三维场景，内置可上下通行的立交桥、中空隧道、可驶入停车楼以及实时日夜与雨雾天气切换。</sub>
+      <sub>一键隐藏真实三维网格，在深空雷达网格与 10/25/50/80 m 同心测距环中，完全依靠实时 4D 多普勒点云与 SLAM 轨迹驾驶穿行。</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/physics.gif" alt="物理驱动仿真" width="100%" />
+      <img src="docs/media/dual-lidar-compare.png" alt="实时双雷达同步对比" width="100%" />
       <br />
-      <strong>刚体物理仿真（Physics-based Simulation）</strong>
+      <strong>实时双雷达对比（FMCW vs ToF）</strong>
       <br />
-      <sub>基于 Rapier3D 120Hz 刚体动力学与连续碰撞检测（CCD），渲染网格、物理碰撞体与激光求交网格完全同源，支持键盘与游戏手柄操控。</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/fmcw-lidar.gif" alt="FMCW 四维激光雷达" width="100%" />
-      <br />
-      <strong>FMCW 四维雷达感知（FMCW LiDAR Sensing）</strong>
-      <br />
-      <sub>基于 <code>three-mesh-bvh</code> 精确三角面射线求交，物理计算逐点径向 Doppler 速度、1550nm/905nm 反射率、帧内运动畸变与多 IMU 惯导流。</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/scan-patterns.gif" alt="自定义扫描模式" width="100%" />
-      <br />
-      <strong>自定义扫描模式库（Custom Scan Patterns）</strong>
-      <br />
-      <sub>内置交互式传感器设计器，覆盖 11 种物理扫描机制、14 套雷达预设、多帧视场覆盖率分析、CSV 自定义扫描时序与单回波 FMCW 拍频 FFT。</sub>
+      <sub>同步运行两路独立物理射线追踪：实时同屏对比 4D FMCW 多普勒雷达与传统 905 nm ToF（严格无多普勒）或不同扫描机制的成像差异。</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/slam-mapping.gif" alt="实时定位与建图" width="100%" />
+      <img src="docs/media/play-mode-save.png" alt="实时数据采集与本地一键保存" width="100%" />
       <br />
-      <strong>实时 SLAM 建图（Real-time SLAM）</strong>
+      <strong>边开边采集 &amp; 本地一键保存数据</strong>
       <br />
-      <sub>支持三视口同步可视化与 7 种内置模块化算法（P2P/P2Pl ICP、Doppler IRLS 自运动估计、几何+多普勒联合优化、动态点剔除、激光惯性融合与回环 PGO）。</sub>
+      <sub>驾驶或飞行途中点击顶部 <strong>采集</strong> 即可录制 4D 点云 + 多普勒 + IMU + 物理真值，点击 <strong>保存数据</strong> 一键导出 <code>.fmcw4d.json</code>、<code>.pcd</code>、<code>.csv</code>、<code>.tum</code>、IMU <code>.csv</code> 及 <code>#share=...</code> 分享链接。</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/digital-twin.gif" alt="数字孪生重建与重扫描" width="100%" />
+      <img src="docs/media/sensor-ab-compare.png" alt="科研模式传感器设计器 A/B 扫描模式同步对比" width="100%" />
       <br />
-      <strong>数字孪生重建（Digital Twin）</strong>
+      <strong>科研模式 &amp; 扫描模式 A/B 同步对比</strong>
       <br />
-      <sub>将导入的真实点云通过局部 PCA 拟合为可求交 Surfel 面元（明确区分观测区、推估区与补全区），支持模式 C/D 重建重扫描与虚实融合遮挡。</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/dataset-replay.gif" alt="数据集管理与回放" width="100%" />
-      <br />
-      <strong>数据集中心（Dataset Management）</strong>
-      <br />
-      <sub>支持 PCD、PLY、CSV、40B 二进制及 TUM 轨迹导入与严格字段审计（绝不伪造缺失的多普勒或真值），支持边驾驶边录制与模式 B 无损扰动。</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/algorithm-hub.gif" alt="可扩展算法与对比评测" width="100%" />
-      <br />
-      <strong>可扩展算法中心（Extensible Algorithms）</strong>
-      <br />
-      <sub>提供锁定观测数据的多算法横向基准评估（ATE/RPE/SE(3) 对齐），并支持经由安全加固本地子进程桥接接入外部 Python、C++ 与 ROS2 算法。</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/media/uav-flight.gif" alt="6-DOF 无人机自由飞行" width="100%" />
-      <br />
-      <strong>6-DOF 无人机空域飞行（UAV Flight）</strong>
-      <br />
-      <sub>一键在地面车辆与六自由度无人机之间切换，支持 <code>stop</code> / <code>bounce</code> / <code>crash_fall</code> / <code>abort</code> 碰撞策略，轻松开展楼宇空域三维扫描。</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/media/sensor-designer.gif" alt="传感器设计器与信号级 FMCW FFT" width="100%" />
-      <br />
-      <strong>传感器设计器与 FMCW 基带 FFT</strong>
-      <br />
-      <sub>实时查看上下调频拍频波形与基-2 FFT 测距测速解耦曲线，严格计算点频算力预算，绝不静默丢弃射线。</sub>
+      <sub>完整保留全部科研能力：11 种物理扫描机制 A/B 同步视场覆盖对比、单回波 FMCW 基-2 FFT、7 种内置 SLAM 算法、数据集中心、批量基准实验与 Python/C++/ROS2 本地桥接。</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-### Physics-Based World & Collision Dynamics
+## 6 大交互式四维激光雷达挑战
 
-FMCW-Sim 不仅是一个 LiDAR 点云生成工具，更是一个具备 **120 Hz Rapier3D 真实刚体动力学**、连续碰撞防穿模与三维几何同源一致性的开放世界物理仿真平台：
+全部挑战均严格使用**真实物理计算指标**（真实行驶里程、真实三维网格探索覆盖率、真实 Rapier3D 碰撞次数与 SLAM ATE 定位误差，绝不使用虚构分数）：
 
-- **Rigid-Body Dynamics（刚体动力学）** — 120 Hz 固定步长刚体解算（`dt = 1/120 s`，单帧最高 12 子步），完整建模质量、转动惯量、阻尼与重力约束。
-- **Continuous Collision Detection (CCD)（连续碰撞防穿模）** — 为自车、无人机及动态交通流全面启用连续碰撞检测，杜绝高速撞击薄墙或护栏时发生穿透穿模。
-- **Collision Response（真实碰撞响应）** — 基于冲量的接触约束解算，产生真实速度衰减与反弹，实时监测接触点、碰撞冲量（`N·s`）与最大穿透深度（`cm`）。
-- **Vehicle Dynamics（车辆动力学）** — 阿克曼转向、油门/制动纵向力、轮胎侧向抓地力、摩擦约束及坡道俯仰/侧倾悬挂姿态响应。
-- **6-DOF UAV Dynamics（六自由度无人机动力学）** — 完整三维推力、偏航控制、姿态自稳与高度保持，支持 `stop` / `bounce` / `crash_fall` / `abort` 碰撞策略。
-- **Terrain Interaction（连续地形交互）** — 围绕载体动态构建 `56 × 56` 高分辨率 Rapier3D 地形 Trimesh，实现盘山坡道行驶、连续贴地与重力约束。
-- **Dynamic Object Interaction（动态目标交互）** — 自车与动态行驶车辆、卡车及自定义移动目标之间具备真实动量交换与刚体碰撞响应。
-- **Sensor–Physics Synchronization（感知-物理同步）** — 4D FMCW LiDAR 射线求交、逐点径向 Doppler 速度与 200 Hz 六轴 IMU 均直接由实时物理状态驱动。
+| 挑战项目 | 场景与载体 | 真实物理任务目标 |
+|---|---|---|
+| **纯点云盲驾（Blind Driving）** | 大型城市 · 车辆 | 自动隐藏三维环境，仅依靠实时 4D 多普勒点云通过全部检查点 |
+| **SLAM 闭环挑战（SLAM Loop）** | 大型城市 · 车辆 | 沿指定闭环路线返回起点，实测轨迹定位漂移（ATE RMSE）与闭环效果 |
+| **隧道逃生（Tunnel Escape）** | 长隧道 · 车辆 | 穿越无纹理几何退化长隧道，验证 4D 多普勒自运动估计的抗退化能力 |
+| **无人机三维探索（Drone Exploration）** | 无人机空域 · 6-DOF UAV | 自由操控无人机在建筑峡谷与屋顶间飞行，最大化空间网格探索覆盖率 |
+| **限时建图挑战（Mapping Challenge）** | 工业港口 · 车辆 | 在限定时间内扫描并覆盖目标建图空间网格数 |
+| **雷达方案对比挑战（Sensor Challenge）** | 高速公路 · 车辆 | 在同一路线上实时切换旋转式、MEMS、棱镜与面阵雷达完成相同扫描任务 |
+
+---
+
+## Physics-Based World & Collision Dynamics
+
+FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续碰撞检测（CCD）驱动，严格保持 **渲染网格 === 碰撞网格 === LiDAR 扫描网格** 三网同源：
+
+- **车辆与 6-DOF 无人机动力学** — 完整建模转向、油门/制动、轮胎摩擦、坡道悬挂及无人机六自由度推力与碰撞策略（`stop` / `bounce` / `crash_fall` / `abort`），支持键盘、手柄及 5 种相机视角（第一人称 / 第三人称 / 雷达视角 / 自由视角 / 俯视）。
+- **连续碰撞检测（CCD 防穿模）** — 彻底杜绝高速撞击 `0.25 m` 薄墙、护栏、动态车流或跨地图分块时的穿模现象。
+- **感知-物理严格同步** — 4D FMCW 射线求交、逐点径向多普勒速度与 200 Hz 六轴 IMU 均由实时物理状态直接驱动。
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/media/physics/wall-collision.gif" alt="车辆正面撞墙与接触响应" width="100%" />
       <br />
-      <strong>正面撞墙与接触响应（Frontal Wall Collision）</strong>
-      <br />
-      <sub>实车直撞混凝土墙体（<code>imp = 115.4 N·s</code>，<code>pen = 0.0 cm</code>），实时生成接触点与零穿模刹停。</sub>
+      <strong>正面撞墙阻停</strong> · <sub>真实冲量响应（<code>pen = 0.0 cm</code>），零穿模刹停并实时标记接触点。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/media/physics/high-speed-ccd.gif" alt="高速薄墙 CCD 防穿模验证" width="100%" />
       <br />
-      <strong>高速薄墙 CCD 防穿模（High-Speed CCD）</strong>
-      <br />
-      <sub>高速撞击 <code>0.25 m</code> 超薄墙体，开启 Rapier3D 连续碰撞检测实现 <code>pen = 0.0 cm</code> 零穿模阻停。</sub>
+      <strong>高速薄墙 CCD 防穿模</strong> · <sub>30 m/s 高速撞击 <code>0.25 m</code> 薄墙实现零穿透阻停。</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/physics/bridge-driving.gif" alt="可通行立交桥桥上与桥下行驶" width="100%" />
+      <img src="docs/media/physics/bridge-driving.gif" alt="立交桥桥上爬坡与桥下穿行" width="100%" />
       <br />
-      <strong>可通行立交桥：桥上爬坡与桥下穿行（Bridge Driving）</strong>
-      <br />
-      <sub>精确非凸 Trimesh 碰撞网格：平顺驶上立交坡道（<code>pitch = -11°</code>）并可无障碍穿越桥底通道。</sub>
+      <strong>可通行立交桥（桥上 &amp; 桥下）</strong> · <sub>精确非凸 Trimesh 碰撞支持平顺爬坡与桥底无障碍穿行。</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/physics/collision-debug.gif" alt="碰撞体线框与接触点实时调试视图" width="100%" />
+      <img src="docs/media/physics/collision-debug.gif" alt="碰撞体线框与接触点实时调试" width="100%" />
       <br />
-      <strong>碰撞体线框与接触点实时调试（Collision Debug）</strong>
-      <br />
-      <sub>一键开启 <code>Phys</code> 覆盖层，实时核验 OBB 碰撞盒、精确绿色 Trimesh 三角网格与玫红接触点。</sub>
+      <strong>碰撞体与接触点调试视图</strong> · <sub>一键开启 <code>CCD</code> 图层核验 OBB、Trimesh 三角网与实时接触流形。</sub>
     </td>
   </tr>
 </table>
 
-> **查看全部 9 组实机物理碰撞演示 GIF** —— 包含动态双车相撞（`vehicle-collision.gif`）、高速护栏侧向刮擦（`guardrail-collision.gif`）、盘山地形行驶（`terrain-driving.gif`）、6-DOF 无人机撞楼（`uav-collision.gif`）及急停多普勒瞬时归零（`doppler-response.gif`）—— 请参阅 **[物理仿真与防穿模验证文档（`docs/physics-simulation.md`）](docs/physics-simulation.md)**。
+> 查看全部 9 组物理碰撞实机演示 GIF（双车相撞、护栏刮擦、盘山地形、无人机撞楼、急停多普勒响应），请参阅 **[`docs/physics-simulation.md`](docs/physics-simulation.md)**。
 
-#### 三维几何一致性与感知-物理同步架构
-
+<details>
+<summary><strong>展开查看三维几何一致性与系统架构图</strong></summary>
+<br />
 <div align="center">
-  <img src="docs/media/geometry-consistency.svg" alt="渲染网格、碰撞网格与激光雷达网格三维几何一致性架构图" width="100%" />
-  <br />
-  <sub><strong>同一场景实体统一驱动三套空间锁定的几何表示 —— Render Mesh（Three.js PBR）、Collision Mesh（Rapier3D 120 Hz CCD）与 LiDAR Mesh（<code>three-mesh-bvh</code>），持续向 SLAM 输出严格同步的 4D FMCW 点云与 200 Hz IMU 数据流。</strong></sub>
+  <img src="docs/media/geometry-consistency.svg" alt="三维几何一致性管线" width="100%" />
+  <br /><br />
+  <img src="docs/media/architecture.svg" alt="FMCW-Sim 系统架构" width="100%" />
 </div>
+</details>
 
 ---
 
-## 探索三维世界
+## 真实 CC0 资产与 9 类公里级三维世界
 
-FMCW-Sim 内置 **9 类公里级程序化三维世界**（同时支持本地 GLB/OBJ 模型导入与 OpenStreetMap GeoJSON 建筑加载），以下均为软件实机截图：
+内置 **11 项经 SHA-256 校验的 Poly Haven CC0-1.0 开源资产**（`assets/manifest.json`，开箱自动加载进默认场景，零 404）——涵盖昼夜 1K HDRI、沥青/混凝土/红砖/岩石 PBR 法线贴图、glTF 真实路灯与防撞墩——覆盖 **9 类公里级地图**（另支持自定义 GLB/OBJ、OpenStreetMap GeoJSON 建筑导入及工业港/山地动态水面）：
 
 <table>
   <tr>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-city.png" alt="大型城市 5x5 km" width="100%" /><br />
-      <sub><strong>大型城市（5×5 km）</strong><br />完整路网、立交桥、停车楼与交通流</sub>
-    </td>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-mountain.png" alt="盘山公路 10x10 km" width="100%" /><br />
-      <sub><strong>盘山公路（10×10 km）</strong><br />连续高程地形、山谷与弯道坡道</sub>
-    </td>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-highway.png" alt="高速公路 10-30 km" width="100%" /><br />
-      <sub><strong>高速公路（10–30 km）</strong><br />多车道护栏、龙门架与高速车流</sub>
-    </td>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-tunnel.png" alt="长隧道 1-10 km" width="100%" /><br />
-      <sub><strong>长隧道（1–10 km）</strong><br />典型几何退化重复结构长廊</sub>
-    </td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-city.png" alt="大型城市" width="100%" /><br /><sub><strong>大型城市（5×5 km）</strong></sub></td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-mountain.png" alt="盘山公路" width="100%" /><br /><sub><strong>盘山公路（10×10 km）</strong></sub></td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-highway.png" alt="高速公路" width="100%" /><br /><sub><strong>高速公路（10–30 km）</strong></sub></td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-tunnel.png" alt="长隧道" width="100%" /><br /><sub><strong>长隧道（1–10 km）</strong></sub></td>
   </tr>
   <tr>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-industrial.png" alt="工业园区 3x3 km" width="100%" /><br />
-      <sub><strong>工业园区与港口（3×3 km）</strong><br />厂房仓库、集装箱堆场与管廊</sub>
-    </td>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-forest.png" alt="森林场景" width="100%" /><br />
-      <sub><strong>自然森林</strong><br />非结构化林木植被与起伏土路</sub>
-    </td>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-garage.png" alt="地下停车场" width="100%" /><br />
-      <sub><strong>地下车库与室内</strong><br />多柱体结构与无 GNSS 室内环境</sub>
-    </td>
-    <td width="25%" align="center">
-      <img src="docs/media/screenshots/world-uav.png" alt="无人机空域" width="100%" /><br />
-      <sub><strong>无人机空域</strong><br />高楼峡谷与三维屋顶测绘视角</sub>
-    </td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-industrial.png" alt="工业港口" width="100%" /><br /><sub><strong>工业港口（3×3 km）</strong></sub></td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-forest.png" alt="自然森林" width="100%" /><br /><sub><strong>自然森林</strong></sub></td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-garage.png" alt="地下车库" width="100%" /><br /><sub><strong>地下车库</strong></sub></td>
+    <td width="25%" align="center"><img src="docs/media/screenshots/world-uav.png" alt="无人机空域" width="100%" /><br /><sub><strong>无人机空域</strong></sub></td>
   </tr>
 </table>
 
-> *另内置 **机场与开阔区域** 预设，用于稀疏几何特征下的多普勒辅助里程计极限测试。*
-
 ---
 
-## 激光雷达扫描模式库
+## 激光雷达设计器与多雷达对比
 
-FMCW-Sim 完整实现了 **11 种物理扫描机制**，支持精确逐点发射时序、帧内时间戳与多帧视场累积覆盖率分析。
+自由设计、对比并分享自定义 4D FMCW 或 ToF 激光雷达，内置 **11 种物理扫描机制**（机械多线旋转、单/双向光栅、MEMS 利萨如、双棱镜花瓣、振镜摆镜、多面转镜、圆锥帕尔默、闪光面阵、自适应 ROI 与自定义 CSV 时序表）：
 
-<div align="center">
-  <img src="docs/media/scan-pattern-comparison.png" alt="激光雷达扫描模式实机对比图" width="100%" />
-  <br />
-  <sub><strong>来自 Sensor Designer 的实机截图：2D 方位-俯仰扫描轨迹（颜色代表帧内发射时间）与 3D 激光射线锥对比。</strong></sub>
-</div>
-
-<br />
-
-| 扫描机制 | 模式类型 | 扫描与时序特性 | 支持状态 |
-|---|---|---|---|
-| **机械多线旋转（Mechanical Spinning）** | 周期性（360°） | 多线转子扫描，支持顺序、交错或双块激光发射次序 | 已实现 |
-| **单向光栅扫描（Unidirectional Raster）** | 周期性（前向 FOV） | 固态逐行光栅扫描，含均匀回扫间隔 | 已实现 |
-| **双向蛇形光栅（Bidirectional Raster）** | 周期性（前向 FOV） | 往复蛇形扫描，降低固态 FMCW 回扫死区时间 | 已实现 |
-| **MEMS 双轴利萨如（MEMS Lissajous）** | 非重复扫描 | 非整数倍谐振频率比，多帧累积快速填满视场 | 已实现 |
-| **双棱镜花瓣扫描（Risley Prism / Rosette）** | 非重复扫描 | 反向旋转双光学楔形棱镜，生成高覆盖率玫瑰花瓣轨迹 | 已实现 |
-| **摆镜 / 振镜扫描（Oscillating Mirror）** | 周期性 | 正弦摆动方位扫描，边缘驻留密度更高 | 已实现 |
-| **多面转镜（Rotating Polygon）** | 周期性 | 多反射面高速线性扫频，含面间切换死区 | 已实现 |
-| **圆锥 / 帕尔默扫描（Conical / Palmer）** | 准周期性 | 倾斜椭圆圆锥扫描，适配无人机与地形测绘 | 已实现 |
-| **面阵闪光（Flash Array）** | 全局快门 | 整帧同步曝光，零卷帘运动畸变 | 已实现 |
-| **自适应感兴趣区（Adaptive ROI）** | 变密度扫描 | 中央高密度凝视区叠加外围稀疏覆盖 | 已实现 |
-| **自定义时序表（Custom CSV / JSON）** | 用户自定义 | 直接导入 `(azimuth_deg, elevation_deg, time_frac, channel)` 轨迹 | 已实现 |
-
-### FMCW 与传统 ToF 激光雷达的物理区别
-
-| 物理特性 | 4D FMCW 激光雷达（1550 nm） | 传统 ToF 激光雷达（905 nm） |
-|---|---|---|
-| **逐点径向速度（Doppler）** | 相干测速直接输出 $v_r = \mathbf{u} \cdot (\mathbf{v}_{\text{target}} - \mathbf{v}_{\text{ego}})$ | 严格输出 `0.0 m/s`（ToF 预设绝不伪造多普勒） |
-| **逐点时间戳与运动畸变** | 精确 `int64` 纳秒级发射偏移 + 真实卷帘运动畸变 | 精确 `int64` 纳秒级发射偏移 + 真实卷帘运动畸变 |
-| **材质反射率建模** | 独立 1550 nm 光学反射率表（与视觉 sRGB 解耦） | 独立 905 nm 光学反射率表 |
-| **信号级基带分析** | 内置单/选定回波上下调频拍频波形与基-2 FFT 分析器 | 几何飞行时间测距与双回波模型 |
-
-> **商用风格预设说明（`Approximate Model`）：** 传感器设计器中参考公开参数的预设（如 *Aeva-Style FMCW*、*Ouster-Style*、*Hesai-Style*、*Livox Avia-Style*、*Livox MID-360-Style*）均明确标注为 **`Approximate Model`（近似模型）**，仅用于科研算法对比，不代表对厂商私有硬件的完全复刻。
-
----
-
-## 算法接入与架构
-
-<div align="center">
-  <img src="docs/media/architecture.svg" alt="FMCW-Sim 系统架构图" width="100%" />
-</div>
-
-<details>
-<summary><strong>查看 Mermaid 流程架构</strong></summary>
-
-```mermaid
-flowchart LR
-  A[三维开放世界<br/>Three.js PBR + 分块流式加载] --> B[物理引擎<br/>Rapier3D 120Hz CCD]
-  B --> C[FMCW 雷达与多 IMU<br/>three-mesh-bvh + 11 种扫描模式]
-  C --> D[SLAM 算法模块<br/>7 种内置 / 本地桥接子进程]
-  D --> E[建图与指标评估<br/>ATE / RPE / Surfel / 多格式导出]
-```
-
-</details>
-
-### 算法与接口支持矩阵
-
-| 类别 | 算法 / 接口 | 运行环境 | 验证状态 |
-|---|---|---|---|
-| **内置实时 SLAM 算法** | Point-to-Point ICP、Point-to-Plane ICP、Doppler IRLS 自运动估计、几何+Doppler 联合优化、Doppler 动态点剔除、LiDAR-IMU 耦合融合、子图+回环 PGO | TypeScript（浏览器本地，真值零泄漏） | **已实现并通过单元测试** |
-| **已验证外部算法桥接** | `bridge/bridge_server.py`（仅绑定 `127.0.0.1`、Bearer Token 鉴权、严格 `Origin` 白名单、`shell=False` 子进程隔离、40B 二进制流）+ `bridge/sample_external_slam.py` | Python 3.9+ 标准库 | **已实现并通过集成测试** |
-| **多语言适配器模板** | C++ 二进制协议示例（`bridge/example_cpp_adapter.cpp`）、ROS2 bag 解析脚本（`bridge/ros2_bag_adapter.py`）、Docker 配置（`bridge/Dockerfile`） | C++17 / ROS2 / Docker | **已提供（本地自行编译）** |
-| **待接入外部生态** | FMCW-LIO、FAST-LIO2、KISS-ICP | 本地科研工作站 | **计划中 / 提供接入文档** |
+- **绝不暗中降采样** — 严格执行用户配置的实际扫描点数，彻底解耦渲染帧率、120 Hz 物理步进、LiDAR 扫描与 SLAM 频率，通过 Web Worker 异步计算多普勒频谱与 BVH 缓存（并内置真实 WebGPU Compute 硬件能力探测接口）。
+- **严格区分 FMCW 与 ToF** — 1550 nm FMCW 物理计算逐点径向多普勒 $v_r = \mathbf{u} \cdot (\mathbf{v}_{\text{target}} - \mathbf{v}_{\text{ego}})$ 与单回波拍频基-2 FFT；905 nm ToF 预设严格输出 `0.0 m/s` 多普勒。
+- **一键工程分享** — 支持导出/导入 `.fmcwproj.json` 快照，或复制 `#share=...` 直达链接，他人打开即可完整复现场景、扫描方式、传感器参数与光照配置。
 
 ---
 
 ## 快速开始
 
-### 环境要求
+### 方式一：浏览器直接在线体验（推荐）
 
-- **Node.js 18+**（自带 `npm`）
-- **Python 3.9+** *（可选，仅在使用本地外部算法桥接时需要）*
+直接打开 **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-simulator/)** —— 使用 `W/A/S/D` 立即驾驶，体验**纯点云盲驾**、**双雷达对比**、**6 大挑战**与**实时数据采集保存**，或一键切入**科研模式**。
 
-### 1. 三条命令启动软件
+### 方式二：本地 3 条命令运行
 
 ```bash
 git clone https://github.com/Hsief/FMCW-simulator.git
@@ -350,36 +217,23 @@ cd FMCW-simulator
 npm install && npm run dev
 ```
 
-在浏览器打开 **[http://localhost:3000](http://localhost:3000)**，点击右上角 **Drive Mode（进入驾驶模式）** 即可直接使用 `W/A/S/D` 或手柄驾驶扫描，全程无需任何 API Key。
+打开 **[http://localhost:3000](http://localhost:3000)** 即可运行（需 Node.js 18+，无需任何 API Key）。
 
-### 2. 可选：运行自动化测试与校验
+### 自动化验证与构建
 
 ```bash
-# 运行核心数学、Rapier3D 物理碰撞与 11 种扫描模式单元测试（28 项）
-npx tsx --test src/core/*.test.ts
-
-# TypeScript 严格类型检查与生产构建
-npm run lint && npm run build
-
-# 校验开源资产清单
-node scripts/fetch_assets.mjs --verify-only
-
-# 运行本地桥接安全与真实子进程执行集成测试（5 项）
-python3 bridge/test_bridge.py
+npm test                      # 运行全部 33 项单元测试（数学、10 项 Rapier3D CCD 物理碰撞、11 种扫描机制、6 大挑战）
+npm run lint && npm run build # TypeScript 严格类型检查与生产构建
+npm run build:pages           # GitHub Pages 子路径构建（/FMCW-simulator/）
+npm run assets:verify         # 校验全部 11 项 CC0 Poly Haven 资产完整性（SHA-256）
+python3 bridge/test_bridge.py # 本地外部 SLAM 算法桥接 5 项安全与子进程集成测试
 ```
 
-### 3. 可选：启动安全加固本地外部算法桥接
+如需接入本地 Python / C++ / ROS2 外部 SLAM 算法：
 
 ```bash
 python3 bridge/bridge_server.py --port 8765
-# 将终端打印的临时 FMCW_BRIDGE_TOKEN 粘贴至 FMCW-Sim -> Bridge 页面即可连接
 ```
-
-### 平台适配说明
-
-- **Linux（Ubuntu 20.04/22.04/24.04）：** 原生完整支持前端仿真、Python 桥接、C++ 适配器与 ROS2 Humble/Jazzy 数据流。
-- **Windows 10/11：** 可在 PowerShell 或 Git Bash 中直接运行 `npm install && npm run dev`；如需运行 C++ / ROS2 外部算法，推荐配合 **WSL2（Ubuntu）** 连接 `http://127.0.0.1:8765`。
-- **macOS（Apple Silicon / Intel）：** 原生支持 WebGL2、Rapier3D 与 Python 桥接服务。
 
 ---
 
@@ -387,92 +241,46 @@ python3 bridge/bridge_server.py --port 8765
 
 | 文档 | 内容说明 |
 |---|---|
-| [快速入门（Getting Started）](docs/getting-started.md) | 环境安装、首次驾驶体验与键鼠/手柄快捷键 |
-| [用户指南（User Guide）](docs/user-guide.md) | 实验模式 A–E、三视口切换、日夜天气与驾驶录制 |
-| [场景编辑器（World Editor）](docs/world-editor.md) | 9 类预设世界、自定义 GLB/OBJ 模型与 OSM GeoJSON 导入 |
-| [物理仿真与防穿模（Physics Simulation）](docs/physics-simulation.md) | 120 Hz Rapier3D 刚体动力学、CCD 防穿模、三维几何一致性与全部 9 组碰撞实机演示 |
-| [传感器设计器（Sensor Designer）](docs/sensor-designer.md) | 视场角、噪声、1550nm/905nm 反射率与 FMCW 拍频 FFT 配置 |
-| [扫描模式手册（Scan Pattern Guide）](docs/scan-patterns.md) | 11 种物理扫描机制数学模型与自定义 CSV 规范 |
-| [数据集指南（Dataset Guide）](docs/datasets.md) | PCD/PLY/CSV/BIN/TUM 导入、字段审计与 Surfel 面元重建 |
-| [算法接入指南（Algorithm Integration）](docs/algorithm-integration.md) | 本地桥接安全机制、Bearer 鉴权与 Python/C++/ROS2 接入 |
-| [接口规范（API Reference）](docs/api-reference.md) | 40 字节二进制点云协议、子进程 JSON 协议与核心类型定义 |
-| [开发者指南（Developer Guide）](docs/developer-guide.md) | 代码架构、开源资产管线、测试体系与演示素材录制 |
-| [常见问题（Troubleshooting）](docs/troubleshooting.md) | 渲染画质档位、WSL2 端口转发与桥接连接排查 |
+| [快速入门（Getting Started）](docs/getting-started.md) | 安装启动、首次驾驶体验与键鼠/手柄快捷键 |
+| [用户指南（User Guide）](docs/user-guide.md) | 双模式切换、模式 A–E、多视口与数据录制 |
+| [物理仿真与防穿模（Physics Simulation）](docs/physics-simulation.md) | 120 Hz Rapier3D 刚体动力学、CCD 防穿模与全部 9 组碰撞实机演示 |
+| [场景编辑器（World Editor）](docs/world-editor.md) | 9 类预设世界、CC0 真实资产、GLB/OBJ 与 OSM GeoJSON 导入 |
+| [传感器设计器（Sensor Designer）](docs/sensor-designer.md) | 11 种扫描机制、视场/噪声/反射率与单回波 FMCW FFT |
+| [扫描模式手册（Scan Pattern Guide）](docs/scan-patterns.md) | 扫描时序数学模型与自定义 CSV 格式 |
+| [数据集指南（Dataset Guide）](docs/datasets.md) | 实时采集导出、PCD/PLY/CSV/BIN/TUM 导入与 Surfel 重建 |
+| [算法接入指南（Algorithm Integration）](docs/algorithm-integration.md) | 安全加固本地桥接协议、Bearer 鉴权与 Python/C++/ROS2 适配 |
+| [接口规范（API Reference）](docs/api-reference.md) | 40 字节二进制协议、JSON 契约与核心类型 |
+| [开发者指南（Developer Guide）](docs/developer-guide.md) | 代码架构、资产下载脚本、CI 工作流与测试 |
+| [常见问题（Troubleshooting）](docs/troubleshooting.md) | WebGL 性能优化、WSL2 端口转发与桥接排查 |
 
 ---
 
 ## 开发路线图
 
-### 已实现（Implemented）
-- [x] 9 类公里级 PBR 三维世界（分块流式加载、可通行立交桥、中空隧道与可进入停车楼）
-- [x] 地面车辆与 6-DOF 无人机统一的 Rapier3D 120Hz 刚体物理与碰撞检测（支持键盘与游戏手柄）
-- [x] 基于 `three-mesh-bvh` 的 4D FMCW / ToF 物理射线求交与多 IMU 惯导仿真
-- [x] 交互式 LiDAR 传感器设计器（11 种扫描机制、14 套预设、自定义 CSV/JSON、单回波 FMCW Radix-2 FFT）
-- [x] 7 种内置模块化 SLAM 算法（真值零泄漏）与锁定观测基准对比套件
-- [x] 数据集中心（模式 A–E、缺失字段诚实审计、PCA Surfel 重建与虚实融合重扫描）
-- [x] 安全加固本地外部算法桥接（`127.0.0.1`、Bearer Token、严格 `Origin` 白名单、`shell=False` 子进程执行）
-
-### 实验性功能（Experimental）
-- [ ] 可选 CC0 Poly Haven / ambientCG 高清资产缓存拉取脚本（`scripts/fetch_assets.mjs`）
-- [ ] OpenStreetMap GeoJSON 建筑导入器（`importOsmGeoJsonToObjects`）
-- [ ] ROS2 bag（`.db3` / `.mcap`）流式解析脚本（`bridge/ros2_bag_adapter.py`）
-
-### 未来计划（Planned）
+- [x] **在线体验与 GitHub Pages 自动化部署**（`.github/workflows/deploy-pages.yml` 与 `ci.yml`）
+- [x] **双模式设计（体验模式 & 科研模式）** — 全屏驾驶沙盒 + 完整 SLAM 科研工作台
+- [x] **真实 CC0 Poly Haven 资产内置集成** — HDRI、PBR 贴图与 glTF 场景构件直连 9 类世界
+- [x] **6 大游戏化挑战模式** — 真实里程、建图覆盖率、碰撞与 ATE 定位误差
+- [x] **实时采集与多格式本地保存** — `.fmcw4d.json`、`.pcd`、`.csv`、`.tum`、IMU `.csv` 与 `#share=...` 分享链接
+- [x] **双雷达实时对比与扫描模式 A/B 同步对比** — 双路物理射线追踪 + Web Worker 频谱分析
 - [ ] FMCW-LIO、FAST-LIO2、KISS-ICP 开箱即用外部适配器
-- [ ] 多激光雷达与相机-雷达联合外参标定基准
-- [ ] WebSocket 实时遥测推流与公开在线体验部署
-- [ ] 基于 WebGPU Compute Shader 的百万点/秒级实时射线追踪后端
+- [ ] 原生 WebGPU Compute 并行射线追踪后端（硬件探测接口已预留）
 
 ---
 
-## 参与贡献
+## 参与贡献与开源协议
 
-热忱欢迎机器人开发者、SLAM 研究者、三维美术与传感器工程师共同建设 FMCW-Sim！欢迎提交：
+欢迎提交 Issue 与 Pull Request，请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
-- **SLAM 算法与外部桥接适配器**（TypeScript、Python、C++、ROS2）
-- **新型激光雷达扫描机制与噪声预设**（自定义 CSV 时序与硬件近似模型）
-- **开源许可三维模型与场景**（CC0 / MIT 协议 GLB/OBJ 建筑、车辆与道路资产）
-- **实测数据集样例、基准场景与自动化测试用例**
-
-提交 [Pull Request](https://github.com/Hsief/FMCW-simulator/pulls) 或 [Issue](https://github.com/Hsief/FMCW-simulator/issues) 前，请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [行为准则](CODE_OF_CONDUCT.md)。
-
----
-
-## 致谢
-
-本项目由 **[@Hsief](https://github.com/Hsief)** 发起并维护。
-
-### 实际使用的核心开源库
-- [Three.js](https://threejs.org/) — WebGL 三维 PBR 渲染引擎
-- [Rapier3D](https://rapier.rs/)（`@dimforge/rapier3d-compat`）— 跨平台 Rust/WASM 三维刚体物理引擎
-- [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) — 高性能三角面 BVH 空间射线加速结构
-- [React](https://react.dev/)、[Vite](https://vite.dev/) 与 [Tailwind CSS](https://tailwindcss.com/) — 交互式科研工作台界面
-
-### 参考项目、开源资产库与目标生态
-- [Poly Haven](https://polyhaven.com/) 与 [ambientCG](https://ambientcg.com/) — `assets/manifest.json` 引用的 CC0 协议 PBR 贴图与 HDRI 环境光资源
-- [CARLA](https://carla.org/)、[Open3D](https://www.open3d.org/) 与 [HELIOS++](https://github.com/3dgeo-heidelberg/helios) — 开放世界驾驶仿真与科研激光扫描设计理念参考（*非内嵌依赖*）
-- [FMCW-LIO](https://github.com/tiev-tongji/FMCW-LIO) — 目标外部四维多普勒 SLAM 生态（*计划接入适配器*）
-
----
-
-## 开源许可证
-
-本项目采用 **[MIT License](LICENSE)** 开源协议（Copyright (c) 2026 Hsief）。在遵循 MIT 协议条款的前提下，您可以自由使用、修改、分发并将 FMCW-Sim 用于学术研究、个人项目及商业应用。
-
----
-
-## Star History
+- **源代码**：采用 **[MIT License](LICENSE)** 开源协议（Copyright (c) 2026 Hsief）。
+- **内置三维模型、PBR 贴图与 HDRI**：采用 **CC0-1.0（公共领域）** 授权，来源于 [Poly Haven](https://polyhaven.com/)（完整来源与 SHA-256 校验记录见 `assets/manifest.json`）。
 
 <div align="center">
   <a href="https://star-history.com/#Hsief/FMCW-simulator&Date">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Hsief/FMCW-simulator&type=Date&theme=dark" />
       <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Hsief/FMCW-simulator&type=Date" />
-      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Hsief/FMCW-simulator&type=Date" width="85%" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Hsief/FMCW-simulator&type=Date" width="80%" />
     </picture>
   </a>
-
-  <br /><br />
-
-  ### **If you find FMCW-Sim useful, consider giving it a star!**
 </div>

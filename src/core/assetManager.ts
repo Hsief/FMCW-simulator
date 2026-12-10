@@ -5,16 +5,18 @@
  * 1. Decoupled Visual Quality Tiers (`low`, `medium`, `high`, `ultra`) affect ONLY
  *    WebGL rendering cost (pixel ratio, shadow map resolution, texture anisotropy, env lighting)
  *    and NEVER alter deterministic 3D LiDAR physical raycasting or Rapier3D physics.
- * 2. Zero-404 Offline Resilience: Supports loading cached open-licensed CC0 GLB/HDRI/PBR
- *    assets (downloaded via `scripts/fetch_assets.mjs` from Poly Haven / ambientCG), and
- *    transparently falls back to procedural PBR when offline or uncached.
- * 3. Separate LiDAR-wavelength reflectivity lookup table (1550nm FMCW & 905nm ToF) decoupled
+ * 2. Base-Path Safe Loading: Resolves `public/assets/cache/*` through Vite's `import.meta.env.BASE_URL`
+ *    so cached CC0 Poly Haven HDRIs, PBR textures, and glTF models work both on localhost
+ *    and under GitHub Pages subpaths (e.g. `/FMCW-simulator/`).
+ * 3. Zero-404 Offline Resilience: Transparently falls back to procedural PBR when offline
+ *    or when a file is absent.
+ * 4. Separate LiDAR-wavelength reflectivity lookup table (1550nm FMCW & 905nm ToF) decoupled
  *    from visual sRGB albedo color.
  */
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import type { LidarMaterialClass, VisualQualityTier } from './types';
 
 export interface QualityTierSpec {
@@ -81,20 +83,12 @@ export const QUALITY_TIER_SPECS: Record<VisualQualityTier, QualityTierSpec> = {
   },
 };
 
-/**
- * Physical LiDAR-wavelength reflectivity table decoupled from visual sRGB PBR albedo.
- * Values represent effective Lambertian/retro-reflective return coefficients at 1550 nm (FMCW)
- * and 905 nm (ToF), plus grazing-angle specular sensitivity.
- */
 export interface LidarMaterialPhysics {
   materialClass: LidarMaterialClass;
   reflectivity1550nm: number;
   reflectivity905nm: number;
-  /** Retro-reflective gain factor for road markings/signs (1.0 = Lambertian) */
   retroGain: number;
-  /** Surface micro-roughness broadening return pulse [0..1] */
   surfaceDiffusion: number;
-  /** Glass/wet-asphalt dropout probability at steep grazing angles */
   grazingLossFactor: number;
 }
 
@@ -142,7 +136,7 @@ export const LIDAR_MATERIAL_TABLE: Record<LidarMaterialClass, LidarMaterialPhysi
   vegetation: {
     materialClass: 'vegetation',
     reflectivity1550nm: 0.34,
-    reflectivity905nm: 0.54, // Near-IR chlorophyll red-edge is stronger at 905nm than 1550nm!
+    reflectivity905nm: 0.54,
     retroGain: 1.0,
     surfaceDiffusion: 0.96,
     grazingLossFactor: 0.6,
@@ -165,7 +159,6 @@ export const LIDAR_MATERIAL_TABLE: Record<LidarMaterialClass, LidarMaterialPhysi
   },
 };
 
-/** Infer physical LiDAR material class from scene object metadata (decoupled from sRGB color!) */
 export function resolveLidarMaterialClass(objectId: string, baseReflectivity: number): LidarMaterialClass {
   const id = objectId.toLowerCase();
   if (id.includes('ground') || id.includes('road')) return 'asphalt';
@@ -184,7 +177,7 @@ export function resolveLidarMaterialClass(objectId: string, baseReflectivity: nu
 export interface OpenAssetManifestEntry {
   id: string;
   name: string;
-  category: 'hdri' | 'texture_pbr' | 'model_glb';
+  category: 'hdri' | 'texture_pbr' | 'model_gltf';
   file: string;
   source: 'Poly Haven' | 'ambientCG' | 'Built-in Procedural';
   url: string;
@@ -214,8 +207,8 @@ export const OPEN_ASSET_CATALOG: OpenAssetManifestEntry[] = [
     dimensionsM: null,
   },
   {
-    id: 'pbr_asphalt_02',
-    name: 'Weathered Urban Asphalt PBR',
+    id: 'pbr_asphalt_02_diff',
+    name: 'Weathered Urban Asphalt PBR (Albedo + Normal)',
     category: 'texture_pbr',
     file: 'textures/asphalt_02_diff_1k.jpg',
     source: 'Poly Haven',
@@ -224,8 +217,8 @@ export const OPEN_ASSET_CATALOG: OpenAssetManifestEntry[] = [
     dimensionsM: [4, 4, 0],
   },
   {
-    id: 'pbr_concrete_wall_008',
-    name: 'Architectural Cast Concrete PBR',
+    id: 'pbr_concrete_wall_008_diff',
+    name: 'Architectural Cast Concrete PBR (Albedo + Normal)',
     category: 'texture_pbr',
     file: 'textures/concrete_wall_008_diff_1k.jpg',
     source: 'Poly Haven',
@@ -234,84 +227,240 @@ export const OPEN_ASSET_CATALOG: OpenAssetManifestEntry[] = [
     dimensionsM: [3, 3, 0],
   },
   {
-    id: 'model_street_lamp_01',
-    name: 'Urban Street Lamp Post (GLB)',
-    category: 'model_glb',
-    file: 'models/street_lamp_01_1k.glb',
+    id: 'pbr_red_brick_03_diff',
+    name: 'Residential Masonry Brick PBR (Albedo + Normal)',
+    category: 'texture_pbr',
+    file: 'textures/red_brick_03_diff_1k.jpg',
     source: 'Poly Haven',
-    url: 'https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.glb',
+    url: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_diff_1k.jpg',
+    license: 'CC0-1.0',
+    dimensionsM: [2.5, 2.5, 0],
+  },
+  {
+    id: 'pbr_aerial_rocks_02_diff',
+    name: 'Mountain & Coastal Rock Terrain PBR',
+    category: 'texture_pbr',
+    file: 'textures/aerial_rocks_02_diff_1k.jpg',
+    source: 'Poly Haven',
+    url: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_diff_1k.jpg',
+    license: 'CC0-1.0',
+    dimensionsM: [12, 12, 0],
+  },
+  {
+    id: 'model_street_lamp_01',
+    name: 'Urban Street Lamp Post (CC0 glTF)',
+    category: 'model_gltf',
+    file: 'models/street_lamp_01/street_lamp_01_1k.gltf',
+    source: 'Poly Haven',
+    url: 'https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf',
     license: 'CC0-1.0',
     dimensionsM: [0.8, 0.8, 6.4],
+  },
+  {
+    id: 'model_concrete_road_barrier',
+    name: 'Jersey Concrete Road Barrier (CC0 glTF)',
+    category: 'model_gltf',
+    file: 'models/concrete_road_barrier/concrete_road_barrier_1k.gltf',
+    source: 'Poly Haven',
+    url: 'https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier/concrete_road_barrier_1k.gltf',
+    license: 'CC0-1.0',
+    dimensionsM: [2.4, 0.65, 1.05],
   },
 ];
 
 /**
- * Runtime AssetManager supporting local cached CC0 HDRI/GLB/Textures with safe offline fallback.
+ * Resolve a path under `public/assets/cache/` safely under both `/` and GitHub Pages `/FMCW-simulator/`.
+ */
+export function resolveCachedAssetUrl(relativeFile: string): string {
+  const cleanRel = relativeFile.replace(/^\/+/, '');
+  const baseRaw =
+    (typeof import.meta !== 'undefined' && (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL) || './';
+  const normalizedBase = baseRaw.endsWith('/') ? baseRaw : `${baseRaw}/`;
+  if (typeof window !== 'undefined' && window.location?.href) {
+    try {
+      const baseUrl = new URL(normalizedBase, window.location.href);
+      return new URL(`assets/cache/${cleanRel}`, baseUrl).toString();
+    } catch {
+      // fall through
+    }
+  }
+  return `${normalizedBase}assets/cache/${cleanRel}`;
+}
+
+export interface LoadedAssetStats {
+  hdriLoaded: number;
+  texturesLoaded: number;
+  modelsLoaded: number;
+  activeHdriId: string | null;
+  activeModelIds: string[];
+}
+
+/**
+ * Runtime AssetManager supporting bundled CC0 HDRI/glTF/PBR assets with safe offline fallback.
  * Never triggers unhandled 404 console errors when optional cache files are absent.
  */
 export class AssetManager {
   private gltfLoader = new GLTFLoader();
-  private rgbeLoader = new RGBELoader();
+  private hdrLoader = new HDRLoader();
   private textureLoader = new THREE.TextureLoader();
-  private glbCache = new Map<string, THREE.Group>();
+  private modelCache = new Map<string, THREE.Group>();
+  private modelPending = new Map<string, Promise<THREE.Group | null>>();
   private textureCache = new Map<string, THREE.Texture>();
+  private texturePending = new Map<string, Promise<THREE.Texture | null>>();
   private hdriCache = new Map<string, THREE.Texture>();
+  private hdriPending = new Map<string, Promise<THREE.Texture | null>>();
+  private missingSet = new Set<string>();
+  private activeHdriId: string | null = null;
 
+  getLoadedStats(): LoadedAssetStats {
+    return {
+      hdriLoaded: this.hdriCache.size,
+      texturesLoaded: this.textureCache.size,
+      modelsLoaded: this.modelCache.size,
+      activeHdriId: this.activeHdriId,
+      activeModelIds: Array.from(this.modelCache.keys()),
+    };
+  }
+
+  /** Synchronously return a cloned cached glTF/GLB model if already hydrated (zero latency inside render loop) */
+  getCachedModelSync(relativeFile: string): THREE.Group | null {
+    const cached = this.modelCache.get(relativeFile);
+    return cached ? cached.clone(true) : null;
+  }
+
+  /** Load and normalize a CC0 glTF/GLB model (Y-up -> ROS Z-up, bottom-center grounded pivot) */
   async loadOptionalCachedGlb(relativeFile: string): Promise<THREE.Group | null> {
-    if (this.glbCache.has(relativeFile)) {
-      return this.glbCache.get(relativeFile)!.clone(true);
+    if (this.modelCache.has(relativeFile)) {
+      return this.modelCache.get(relativeFile)!.clone(true);
     }
-    const url = `/assets/cache/${relativeFile}`;
-    try {
-      const head = await fetch(url, { method: 'HEAD' });
-      if (!head.ok) return null;
-      const gltf = await this.gltfLoader.loadAsync(url);
-      gltf.scene.rotation.x = Math.PI / 2; // Convert glTF Y-up to ROS Z-up
-      this.glbCache.set(relativeFile, gltf.scene);
-      return gltf.scene.clone(true);
-    } catch {
-      return null;
+    if (this.missingSet.has(relativeFile)) return null;
+    if (this.modelPending.has(relativeFile)) {
+      const pending = await this.modelPending.get(relativeFile)!;
+      return pending ? pending.clone(true) : null;
     }
+
+    const promise = (async (): Promise<THREE.Group | null> => {
+      const url = resolveCachedAssetUrl(relativeFile);
+      try {
+        const head = await fetch(url, { method: 'HEAD' });
+        if (!head.ok) {
+          this.missingSet.add(relativeFile);
+          return null;
+        }
+        const gltf = await this.gltfLoader.loadAsync(url);
+        const wrapper = new THREE.Group();
+        const inner = gltf.scene;
+        // Convert glTF Y-up to ROS Z-up and ground bottom-center at z=0
+        inner.rotation.x = Math.PI / 2;
+        inner.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(inner);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        inner.position.set(-center.x, -center.y, -box.min.z);
+        inner.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+        wrapper.add(inner);
+        this.modelCache.set(relativeFile, wrapper);
+        return wrapper;
+      } catch {
+        this.missingSet.add(relativeFile);
+        return null;
+      } finally {
+        this.modelPending.delete(relativeFile);
+      }
+    })();
+
+    this.modelPending.set(relativeFile, promise);
+    const loaded = await promise;
+    return loaded ? loaded.clone(true) : null;
   }
 
   async loadOptionalCachedHdri(relativeFile: string, renderer: THREE.WebGLRenderer): Promise<THREE.Texture | null> {
     if (this.hdriCache.has(relativeFile)) {
+      this.activeHdriId = relativeFile;
       return this.hdriCache.get(relativeFile)!;
     }
-    const url = `/assets/cache/${relativeFile}`;
-    try {
-      const head = await fetch(url, { method: 'HEAD' });
-      if (!head.ok) return null;
-      const raw = await this.rgbeLoader.loadAsync(url);
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      pmrem.compileEquirectangularShader();
-      const envTex = pmrem.fromEquirectangular(raw).texture;
-      raw.dispose();
-      pmrem.dispose();
-      this.hdriCache.set(relativeFile, envTex);
-      return envTex;
-    } catch {
-      return null;
+    if (this.missingSet.has(relativeFile)) return null;
+    if (this.hdriPending.has(relativeFile)) {
+      return this.hdriPending.get(relativeFile)!;
     }
+
+    const promise = (async (): Promise<THREE.Texture | null> => {
+      const url = resolveCachedAssetUrl(relativeFile);
+      try {
+        const head = await fetch(url, { method: 'HEAD' });
+        if (!head.ok) {
+          this.missingSet.add(relativeFile);
+          return null;
+        }
+        const raw = await this.hdrLoader.loadAsync(url);
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        const envTex = pmrem.fromEquirectangular(raw).texture;
+        raw.dispose();
+        pmrem.dispose();
+        this.hdriCache.set(relativeFile, envTex);
+        this.activeHdriId = relativeFile;
+        return envTex;
+      } catch {
+        this.missingSet.add(relativeFile);
+        return null;
+      } finally {
+        this.hdriPending.delete(relativeFile);
+      }
+    })();
+
+    this.hdriPending.set(relativeFile, promise);
+    return promise;
   }
 
-  async loadOptionalCachedTexture(relativeFile: string, srgb = true): Promise<THREE.Texture | null> {
-    if (this.textureCache.has(relativeFile)) {
-      return this.textureCache.get(relativeFile)!;
+  async loadOptionalCachedTexture(
+    relativeFile: string,
+    srgb = true,
+    repeatX = 1,
+    repeatY = 1,
+    anisotropy = 4
+  ): Promise<THREE.Texture | null> {
+    const cacheKey = `${relativeFile}|${srgb ? 'srgb' : 'lin'}|${repeatX}x${repeatY}`;
+    if (this.textureCache.has(cacheKey)) {
+      return this.textureCache.get(cacheKey)!;
     }
-    const url = `/assets/cache/${relativeFile}`;
-    try {
-      const head = await fetch(url, { method: 'HEAD' });
-      if (!head.ok) return null;
-      const tex = await this.textureLoader.loadAsync(url);
-      tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      this.textureCache.set(relativeFile, tex);
-      return tex;
-    } catch {
-      return null;
+    if (this.missingSet.has(relativeFile)) return null;
+    if (this.texturePending.has(cacheKey)) {
+      return this.texturePending.get(cacheKey)!;
     }
+
+    const promise = (async (): Promise<THREE.Texture | null> => {
+      const url = resolveCachedAssetUrl(relativeFile);
+      try {
+        const head = await fetch(url, { method: 'HEAD' });
+        if (!head.ok) {
+          this.missingSet.add(relativeFile);
+          return null;
+        }
+        const tex = await this.textureLoader.loadAsync(url);
+        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.anisotropy = Math.max(1, anisotropy);
+        tex.needsUpdate = true;
+        this.textureCache.set(cacheKey, tex);
+        return tex;
+      } catch {
+        this.missingSet.add(relativeFile);
+        return null;
+      } finally {
+        this.texturePending.delete(cacheKey);
+      }
+    })();
+
+    this.texturePending.set(cacheKey, promise);
+    return promise;
   }
 
   dispose(): void {
@@ -319,7 +468,7 @@ export class AssetManager {
     this.hdriCache.forEach((t) => t.dispose());
     this.textureCache.clear();
     this.hdriCache.clear();
-    this.glbCache.clear();
+    this.modelCache.clear();
   }
 }
 

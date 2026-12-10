@@ -15,9 +15,11 @@ import {
   Activity,
   AlertTriangle,
   Check,
+  Columns2,
   Download,
   Play,
   Radar,
+  Share2,
   Sliders,
   Upload,
   Waves,
@@ -54,6 +56,7 @@ interface SensorDesignerViewProps {
   lidarConfig: FmcwLidarConfig;
   onChangeLidarConfig: (next: FmcwLidarConfig) => void;
   onApplyAndGoToWorkbench: () => void;
+  onCopyShareUrl?: () => Promise<boolean>;
 }
 
 const SAMPLE_CUSTOM_CSV = `# azimuth_deg, elevation_deg, time_frac, channel
@@ -75,12 +78,15 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
   lidarConfig,
   onChangeLidarConfig,
   onApplyAndGoToWorkbench,
+  onCopyShareUrl,
 }) => {
   const [accumFrames, setAccumFrames] = useState(3);
   const [animateFrames, setAnimateFrames] = useState(false);
   const [previewFrameIdx, setPreviewFrameIdx] = useState(0);
   const [customCsvText, setCustomCsvText] = useState(SAMPLE_CUSTOM_CSV);
   const [statusNote, setStatusNote] = useState('');
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareMechanismB, setCompareMechanismB] = useState<ScanMechanismId>('risley_prism');
 
   // Signal-level FMCW echo inspector state
   const [echoRangeM, setEchoRangeM] = useState(42.5);
@@ -90,6 +96,7 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
   );
 
   const azElCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const compareAzElCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ray3dCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fftCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -98,6 +105,15 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
   const mechMeta = SCAN_MECHANISM_CATALOG[activeMech];
   const supportsDoppler = sensorSupportsDoppler(lidarConfig);
   const budget = useMemo(() => computeScanBudget(lidarConfig), [lidarConfig]);
+
+  const compareConfigB = useMemo<FmcwLidarConfig>(
+    () => ({
+      ...lidarConfig,
+      presetId: 'custom',
+      scanMechanism: compareMechanismB,
+    }),
+    [lidarConfig, compareMechanismB]
+  );
 
   // Animate frame accumulation for non-repetitive mechanisms
   useEffect(() => {
@@ -117,9 +133,23 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
     return sets;
   }, [lidarConfig, accumFrames, previewFrameIdx]);
 
+  const compareRaySetsB = useMemo(() => {
+    if (!compareMode) return [];
+    const sets = [];
+    for (let k = 0; k < accumFrames; k++) {
+      sets.push(generateScanSchedule(compareConfigB, previewFrameIdx + k));
+    }
+    return sets;
+  }, [compareMode, compareConfigB, accumFrames, previewFrameIdx]);
+
   const coverageSummary = useMemo(
     () => evaluateCumulativeCoverage(lidarConfig, Math.max(5, accumFrames)),
     [lidarConfig, accumFrames]
+  );
+
+  const compareCoverageB = useMemo(
+    () => (compareMode ? evaluateCumulativeCoverage(compareConfigB, Math.max(5, accumFrames)) : null),
+    [compareMode, compareConfigB, accumFrames]
   );
 
   const fmcwSpectrum = useMemo(
@@ -231,6 +261,78 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
 
     ctx.restore();
   }, [accumulatedRaySets, lidarConfig, activeMech]);
+
+  // Render Synchronized Comparison Pattern B Az-El Plot when compareMode is active
+  useEffect(() => {
+    if (!compareMode) return;
+    const canvas = compareAzElCanvasRef.current;
+    if (!canvas) return;
+    const w = 520;
+    const h = 250;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#070B12';
+    ctx.fillRect(0, 0, w, h);
+
+    const padL = 42;
+    const padR = 16;
+    const padT = 16;
+    const padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const hFov = Math.max(10, compareConfigB.horizontalFovDeg);
+    const vMin = compareConfigB.verticalFovMinDeg;
+    const vMax = compareConfigB.verticalFovMaxDeg;
+    const vSpan = Math.max(2, vMax - vMin);
+
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gx = padL + (i / 4) * plotW;
+      ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + plotH); ctx.stroke();
+      const gy = padT + (i / 4) * plotH;
+      ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+    }
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '10px ui-monospace, monospace';
+    ctx.fillText(`-${(hFov * 0.5).toFixed(0)}°`, padL, h - 8);
+    ctx.fillText('0° Az (Pattern B)', padL + plotW * 0.5 - 40, h - 8);
+    ctx.fillText(`+${(hFov * 0.5).toFixed(0)}°`, padL + plotW - 26, h - 8);
+    ctx.fillText(`${vMax.toFixed(0)}°`, 4, padT + 8);
+    ctx.fillText(`${vMin.toFixed(0)}°`, 4, padT + plotH);
+
+    const period = 1 / Math.max(1, compareConfigB.scanRateHz);
+    const maxDrawPerFrame = 4500;
+    for (let f = 0; f < compareRaySetsB.length; f++) {
+      const rays = compareRaySetsB[f];
+      const alpha = f === compareRaySetsB.length - 1 ? 0.92 : 0.35;
+      const stride = Math.max(1, Math.floor(rays.length / maxDrawPerFrame));
+      for (let i = 0; i < rays.length; i += stride) {
+        const r = rays[i];
+        const azDeg = r.azimuthRad * RAD2DEG;
+        const elDeg = r.elevationRad * RAD2DEG;
+        const nx = (azDeg + hFov * 0.5) / hFov;
+        const ny = 1 - (elDeg - vMin) / vSpan;
+        if (nx < 0 || nx > 1 || ny < 0 || ny > 1) continue;
+        const px = padL + nx * plotW;
+        const py = padT + ny * plotH;
+        const tf = period > 1e-6 ? Math.max(0, Math.min(1, r.timeOffsetSec / period)) : 0;
+        const red = Math.round(245 - 60 * tf);
+        const grn = Math.round(170 - 90 * tf);
+        const blu = Math.round(35 + 195 * tf);
+        ctx.fillStyle = `rgba(${red}, ${grn}, ${blu}, ${alpha})`;
+        ctx.fillRect(px - 1, py - 1, 2, 2);
+      }
+    }
+    ctx.restore();
+  }, [compareMode, compareRaySetsB, compareConfigB]);
 
   // Render Isometric 3D Ray Bundle Preview
   useEffect(() => {
@@ -472,6 +574,25 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
               <Download className="h-3.5 w-3.5 text-cyan-400" />
               <span>{locale === 'zh' ? '导出配置' : 'Export JSON'}</span>
             </button>
+            {onCopyShareUrl && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await onCopyShareUrl();
+                  setStatusNote(
+                    ok
+                      ? locale === 'zh'
+                        ? '已复制包含当前传感器与场景配置的可分享 URL！'
+                        : 'Copied shareable URL reproducing this sensor & scene config!'
+                      : 'Failed to copy share URL'
+                  );
+                }}
+                className="flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:border-cyan-500"
+              >
+                <Share2 className="h-3.5 w-3.5 text-emerald-400" />
+                <span>{locale === 'zh' ? '复制分享链接' : 'Share Link'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onApplyAndGoToWorkbench}
@@ -796,7 +917,33 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
                     ? '2D 方位-俯仰扫描分布（颜色=帧内时间偏移）与 3D 光束锥预览'
                     : '2D Azimuth-Elevation Pattern (Color = Intra-Frame Time) & 3D Ray Cone'}
                 </h2>
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setCompareMode((v) => !v)}
+                    className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] ${
+                      compareMode
+                        ? 'border-cyan-400 bg-cyan-950/70 text-cyan-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-500'
+                    }`}
+                  >
+                    <Columns2 className="h-3 w-3" />
+                    <span>{locale === 'zh' ? '同步扫描对比 A/B' : 'Sync Compare A/B'}</span>
+                  </button>
+                  {compareMode && (
+                    <select
+                      aria-label="Compare Scan Mechanism B"
+                      value={compareMechanismB}
+                      onChange={(e) => setCompareMechanismB(e.target.value as ScanMechanismId)}
+                      className="rounded border border-amber-500/60 bg-slate-950 px-2 py-1 text-[11px] text-amber-300 focus:outline-none"
+                    >
+                      {(Object.keys(SCAN_MECHANISM_CATALOG) as ScanMechanismId[]).map((id) => (
+                        <option key={id} value={id}>
+                          B: {locale === 'zh' ? SCAN_MECHANISM_CATALOG[id].nameZh : SCAN_MECHANISM_CATALOG[id].nameEn}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <label className="flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
                     <span>{locale === 'zh' ? '累积帧数' : 'Accum Frames'}: {accumFrames}</span>
                     <input
@@ -824,29 +971,66 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-                <div className="xl:col-span-7">
+                <div className={compareMode ? 'xl:col-span-6' : 'xl:col-span-7'}>
+                  {compareMode && (
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-cyan-300">
+                      <span>A: {locale === 'zh' ? mechMeta.nameZh : mechMeta.nameEn}</span>
+                      <span>Coverage: {coverageSummary.finalCoveragePct.toFixed(1)}%</span>
+                    </div>
+                  )}
                   <canvas
                     ref={azElCanvasRef}
                     className="h-[250px] w-full rounded border border-slate-800 bg-[#070B12]"
                   />
                 </div>
-                <div className="xl:col-span-5">
-                  <canvas
-                    ref={ray3dCanvasRef}
-                    className="h-[250px] w-full rounded border border-slate-800 bg-[#070B12]"
-                  />
-                </div>
+                {compareMode ? (
+                  <div className="xl:col-span-6">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-amber-300">
+                      <span>
+                        B:{' '}
+                        {locale === 'zh'
+                          ? SCAN_MECHANISM_CATALOG[compareMechanismB].nameZh
+                          : SCAN_MECHANISM_CATALOG[compareMechanismB].nameEn}
+                      </span>
+                      <span>Coverage: {(compareCoverageB?.finalCoveragePct ?? 0).toFixed(1)}%</span>
+                    </div>
+                    <canvas
+                      ref={compareAzElCanvasRef}
+                      className="h-[250px] w-full rounded border border-amber-500/40 bg-[#070B12]"
+                    />
+                  </div>
+                ) : (
+                  <div className="xl:col-span-5">
+                    <canvas
+                      ref={ray3dCanvasRef}
+                      className="h-[250px] w-full rounded border border-slate-800 bg-[#070B12]"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Cumulative Coverage Convergence Strip */}
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-2.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                <span>{locale === 'zh' ? '多帧覆盖率曲线:' : 'Coverage vs Frames:'}</span>
+                <span>{locale === 'zh' ? '多帧覆盖率曲线 (A):' : 'Coverage vs Frames (A):'}</span>
                 {coverageSummary.frameCoverageCurve.map((pct, idx) => (
                   <span key={idx} className="text-slate-300">
                     F{idx + 1}: <strong className="text-emerald-300">{pct.toFixed(0)}%</strong>
                     {idx < coverageSummary.frameCoverageCurve.length - 1 ? ' · ' : ''}
                   </span>
                 ))}
+                {compareMode && compareCoverageB && (
+                  <>
+                    <span className="ml-2 border-l border-slate-700 pl-2 text-amber-300">
+                      (B):
+                    </span>
+                    {compareCoverageB.frameCoverageCurve.map((pct, idx) => (
+                      <span key={idx} className="text-slate-300">
+                        F{idx + 1}: <strong className="text-amber-300">{pct.toFixed(0)}%</strong>
+                        {idx < compareCoverageB.frameCoverageCurve.length - 1 ? ' · ' : ''}
+                      </span>
+                    ))}
+                  </>
+                )}
               </div>
             </div>
 

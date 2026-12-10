@@ -2,11 +2,11 @@
 /**
  * FMCW-Sim Open-Licensed Asset Fetcher & Integrity Verifier.
  *
- * Reads assets/manifest.json and downloads optional CC0 Poly Haven / ambientCG
- * HDRI, PBR texture, and GLB assets into public/assets/cache/ with SHA-256 verification.
+ * Reads assets/manifest.json and downloads CC0-1.0 Poly Haven HDRI, PBR Albedo/Normal maps,
+ * and complete glTF 3D models (including .bin buffers and PBR textures) into public/assets/cache/.
  *
- * FMCW-Sim works 100% offline using its procedural PBR fallback even without running
- * this script; run this script locally if you want external CC0 HDRI/GLB packs cached.
+ * FMCW-Sim also works 100% offline using its procedural PBR fallback even without running
+ * this script; run this script locally or during CI/Pages build to bundle real CC0 assets.
  *
  * Usage:
  *   node scripts/fetch_assets.mjs               # Download missing assets & compute SHA-256
@@ -27,6 +27,37 @@ function sha256File(filePath) {
   const hash = crypto.createHash('sha256');
   hash.update(fs.readFileSync(filePath));
   return hash.digest('hex');
+}
+
+async function downloadFile(url, destPath) {
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  fs.writeFileSync(destPath, buf);
+  return buf.length;
+}
+
+async function fetchPolyHavenGltfBundle(item, destPath) {
+  const apiRes = await fetch(`https://api.polyhaven.com/files/${item.polyHavenId}`);
+  if (!apiRes.ok) throw new Error(`Poly Haven API HTTP ${apiRes.status}`);
+  const apiJson = await apiRes.json();
+  const gltfSpec = apiJson?.gltf?.['1k']?.gltf;
+  if (!gltfSpec?.url) throw new Error(`No 1k gltf entry for ${item.polyHavenId}`);
+
+  let totalBytes = await downloadFile(gltfSpec.url, destPath);
+  const modelDir = path.dirname(destPath);
+  const includes = gltfSpec.include || {};
+  for (const [relPath, meta] of Object.entries(includes)) {
+    if (!meta?.url) continue;
+    // Prevent path traversal outside modelDir
+    const safeRel = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+    const incDest = path.join(modelDir, safeRel);
+    if (!fs.existsSync(incDest)) {
+      totalBytes += await downloadFile(meta.url, incDest);
+    }
+  }
+  return totalBytes;
 }
 
 async function main() {
@@ -75,26 +106,20 @@ async function main() {
       continue;
     }
 
-    // Download only direct non-archive HDR/JPG/GLB assets automatically
-    if (item.url.endsWith('.zip')) {
-      console.log(`[assets] SKIP archive ${item.id} — download manually from ${item.url} if desired.`);
-      okCount++;
-      continue;
-    }
-
     try {
-      fs.mkdirSync(path.dirname(destPath), { recursive: true });
       console.log(`[assets] Downloading ${item.id} from ${item.source}...`);
-      const res = await fetch(item.url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const buf = Buffer.from(await res.arrayBuffer());
-      fs.writeFileSync(destPath, buf);
+      let bytes = 0;
+      if (item.category === 'model_gltf' && item.polyHavenId) {
+        bytes = await fetchPolyHavenGltfBundle(item, destPath);
+      } else {
+        bytes = await downloadFile(item.url, destPath);
+      }
       const digest = sha256File(destPath);
       if (item.sha256 && item.sha256 !== digest) {
         fs.unlinkSync(destPath);
         throw new Error(`SHA-256 mismatch (got ${digest})`);
       }
-      console.log(`[assets] Saved ${item.file} (${(buf.length / 1024).toFixed(1)} KB, sha256=${digest.slice(0, 12)}...)`);
+      console.log(`[assets] Saved ${item.file} (${(bytes / 1024).toFixed(1)} KB, sha256=${digest.slice(0, 12)}...)`);
       cachedCount++;
       okCount++;
     } catch (err) {

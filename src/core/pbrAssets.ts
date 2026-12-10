@@ -13,15 +13,199 @@
  */
 
 import * as THREE from 'three';
+import { globalAssetManager } from './assetManager';
 import type {
   AssetPresetId,
   SceneObject,
+  ScenePresetId,
   TimeOfDayPreset,
   TriMeshData,
   Vec3,
   WeatherPreset,
   WorldEnvironmentConfig,
 } from './types';
+
+// ---------------------------------------------------------------------------
+// 0. Real CC0 Poly Haven Asset Hydration & GPU Disposal Helpers
+// ---------------------------------------------------------------------------
+
+interface RealPbrSlot {
+  diff: THREE.Texture | null;
+  nor: THREE.Texture | null;
+}
+
+const realPbrSlots: Record<'asphalt' | 'concrete' | 'brick' | 'rock', RealPbrSlot> = {
+  asphalt: { diff: null, nor: null },
+  concrete: { diff: null, nor: null },
+  brick: { diff: null, nor: null },
+  rock: { diff: null, nor: null },
+};
+
+let realAssetsHydrationPromise: Promise<boolean> | null = null;
+let realAssetsHydrated = false;
+
+/**
+ * Asynchronously hydrate bundled CC0 Poly Haven PBR textures & glTF 3D models
+ * from `public/assets/cache/` (base-path safe for localhost and GitHub Pages).
+ * Returns true if at least one real CC0 asset was loaded.
+ */
+export async function hydrateRealPbrAssets(anisotropy = 4): Promise<boolean> {
+  if (realAssetsHydrated) return true;
+  if (typeof window === 'undefined') return false;
+  if (realAssetsHydrationPromise) return realAssetsHydrationPromise;
+
+  realAssetsHydrationPromise = (async () => {
+    const [
+      asphaltDiff,
+      asphaltNor,
+      concreteDiff,
+      concreteNor,
+      brickDiff,
+      brickNor,
+      rockDiff,
+      lampModel,
+      barrierModel,
+    ] = await Promise.all([
+      globalAssetManager.loadOptionalCachedTexture('textures/asphalt_02_diff_1k.jpg', true, 16, 16, anisotropy),
+      globalAssetManager.loadOptionalCachedTexture('textures/asphalt_02_nor_gl_1k.jpg', false, 16, 16, anisotropy),
+      globalAssetManager.loadOptionalCachedTexture('textures/concrete_wall_008_diff_1k.jpg', true, 6, 6, anisotropy),
+      globalAssetManager.loadOptionalCachedTexture('textures/concrete_wall_008_nor_gl_1k.jpg', false, 6, 6, anisotropy),
+      globalAssetManager.loadOptionalCachedTexture('textures/red_brick_03_diff_1k.jpg', true, 3, 3, anisotropy),
+      globalAssetManager.loadOptionalCachedTexture('textures/red_brick_03_nor_gl_1k.jpg', false, 3, 3, anisotropy),
+      globalAssetManager.loadOptionalCachedTexture('textures/aerial_rocks_02_diff_1k.jpg', true, 14, 14, anisotropy),
+      globalAssetManager.loadOptionalCachedGlb('models/street_lamp_01/street_lamp_01_1k.gltf'),
+      globalAssetManager.loadOptionalCachedGlb('models/concrete_road_barrier/concrete_road_barrier_1k.gltf'),
+    ]);
+
+    realPbrSlots.asphalt = { diff: asphaltDiff, nor: asphaltNor };
+    realPbrSlots.concrete = { diff: concreteDiff, nor: concreteNor };
+    realPbrSlots.brick = { diff: brickDiff, nor: brickNor };
+    realPbrSlots.rock = { diff: rockDiff, nor: null };
+
+    const loadedAny = Boolean(
+      asphaltDiff || concreteDiff || brickDiff || rockDiff || lampModel || barrierModel
+    );
+    realAssetsHydrated = loadedAny;
+    return loadedAny;
+  })();
+
+  return realAssetsHydrationPromise;
+}
+
+export function getRealTerrainRockTexture(): THREE.Texture | null {
+  return realPbrSlots.rock.diff;
+}
+
+/** Deterministic string hash for architectural styling variety */
+function hashStringId(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+/** Safely dispose non-shared geometries and materials when clearing dynamic/static groups */
+export function disposeObject3DResources(root: THREE.Object3D): void {
+  const sharedTextures = new Set<THREE.Texture>();
+  pbrTextureCache.forEach((b) => {
+    sharedTextures.add(b.map);
+    sharedTextures.add(b.normalMap);
+    sharedTextures.add(b.roughnessMap);
+    if (b.emissiveMap) sharedTextures.add(b.emissiveMap);
+  });
+  Object.values(realPbrSlots).forEach((s) => {
+    if (s.diff) sharedTextures.add(s.diff);
+    if (s.nor) sharedTextures.add(s.nor);
+  });
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.userData?.isSharedAsset) return;
+    if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+      mesh.geometry.dispose();
+    }
+    const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    for (const m of mats) {
+      if (!m || m.userData?.isSharedAsset) continue;
+      const std = m as THREE.MeshStandardMaterial;
+      if (std.map && !sharedTextures.has(std.map)) std.map.dispose();
+      if (std.normalMap && !sharedTextures.has(std.normalMap)) std.normalMap.dispose();
+      if (std.roughnessMap && !sharedTextures.has(std.roughnessMap)) std.roughnessMap.dispose();
+      if (std.emissiveMap && !sharedTextures.has(std.emissiveMap)) std.emissiveMap.dispose();
+      m.dispose();
+    }
+  });
+}
+
+/** Animated water plane shader for coastal harbor (`industrial_port`) & alpine valley (`mountain_terrain`) */
+export function buildAnimatedWaterMesh(
+  scenePreset: ScenePresetId,
+  env: WorldEnvironmentConfig
+): THREE.Mesh | null {
+  if (scenePreset !== 'industrial_port' && scenePreset !== 'mountain_terrain') return null;
+
+  const isNight = env.timeOfDay === 'night';
+  const isDusk = env.timeOfDay === 'dusk';
+  const deepCol = isNight ? '#061529' : isDusk ? '#152A44' : '#0B3A5C';
+  const shallowCol = isNight ? '#0E2D4C' : isDusk ? '#2D5473' : '#1E739E';
+  const specCol = isNight ? '#38BDF8' : isDusk ? '#FDBA74' : '#E0F2FE';
+
+  const geo =
+    scenePreset === 'industrial_port'
+      ? new THREE.PlaneGeometry(920, 420, 32, 16)
+      : new THREE.PlaneGeometry(520, 520, 28, 28);
+
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uDeepColor: { value: new THREE.Color(deepCol) },
+      uShallowColor: { value: new THREE.Color(shallowCol) },
+      uSpecColor: { value: new THREE.Color(specCol) },
+    },
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float w1 = sin(p.x * 0.08 + uTime * 1.4) * 0.14;
+        float w2 = cos(p.y * 0.11 - uTime * 1.1) * 0.11;
+        p.z += w1 + w2;
+        vWave = (w1 + w2) * 2.4 + 0.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      uniform vec3 uSpecColor;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        float ripple = sin((vUv.x * 65.0 + uTime * 0.9)) * cos((vUv.y * 52.0 - uTime * 0.7));
+        float crest = smoothstep(0.58, 0.98, vWave + ripple * 0.18);
+        vec3 col = mix(uDeepColor, uShallowColor, clamp(vWave, 0.0, 1.0));
+        col = mix(col, uSpecColor, crest * 0.34);
+        gl_FragColor = vec4(col, 0.9);
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  if (scenePreset === 'industrial_port') {
+    mesh.position.set(0, -245, -0.35);
+  } else {
+    mesh.position.set(0, 0, -3.6);
+  }
+  mesh.renderOrder = 1;
+  return mesh;
+}
 
 // ---------------------------------------------------------------------------
 // 1. Headless-Safe Triangle-Mesh Soup Builder (Shared by Physics & LiDAR BVH)
@@ -985,7 +1169,8 @@ export function createSkyDomeMesh(topHex: string, horizonHex: string): THREE.Mes
 export function buildHighFidelityEgoMesh(
   carrierType: string,
   env: WorldEnvironmentConfig,
-  anisotropy = 4
+  anisotropy = 4,
+  showAxes = false
 ): { group: THREE.Group; wheels: THREE.Object3D[]; lidarTurret: THREE.Object3D | null } {
   const group = new THREE.Group();
   const wheels: THREE.Object3D[] = [];
@@ -1131,8 +1316,10 @@ export function buildHighFidelityEgoMesh(
   );
   lidarTurret.add(housing, opticalWindow);
 
-  const axes = new THREE.AxesHelper(2.2);
-  group.add(lowerBody, hood, cabin, roof, frontBumper, rearBumper, stripeL, stripeR, rack, pedestal, lidarTurret, axes);
+  group.add(lowerBody, hood, cabin, roof, frontBumper, rearBumper, stripeL, stripeR, rack, pedestal, lidarTurret);
+  if (showAxes) {
+    group.add(new THREE.AxesHelper(1.8));
+  }
 
   void anisotropy;
   return { group, wheels, lidarTurret };
@@ -1336,9 +1523,32 @@ export function buildHighFidelityObjectMesh(
     const repY = Math.max(1, Math.round(lz / 12));
     const pbr = getProceduralPbrBundle(texKind, anisotropy, repX, repY);
 
+    const styleHash = hashStringId(obj.id);
+    const roofStyle: 'flat_stepped' | 'terracotta_gable' | 'nordic_gable' =
+      preset === 'residential_brick'
+        ? styleHash > 0.48
+          ? 'terracotta_gable'
+          : 'nordic_gable'
+        : 'flat_stepped';
+
+    const realBrick = preset === 'residential_brick' ? realPbrSlots.brick : null;
+    const realConcrete = preset === 'office_tower' || preset === 'industrial_hall' ? realPbrSlots.concrete : null;
+
     const facadeMat = new THREE.MeshStandardMaterial({
-      color: pbr ? 0xffffff : new THREE.Color(obj.color),
-      ...(pbr ? { map: pbr.map, normalMap: pbr.normalMap, roughnessMap: pbr.roughnessMap } : {}),
+      color: pbr
+        ? roofStyle === 'terracotta_gable'
+          ? '#F8EFE8'
+          : roofStyle === 'nordic_gable'
+          ? '#E6EEF5'
+          : 0xffffff
+        : new THREE.Color(obj.color),
+      ...(pbr
+        ? {
+            map: pbr.map,
+            normalMap: realBrick?.nor ?? realConcrete?.nor ?? pbr.normalMap,
+            roughnessMap: pbr.roughnessMap,
+          }
+        : {}),
       ...(pbr?.emissiveMap
         ? {
             emissive: new THREE.Color('#FFF3D6'),
@@ -1346,30 +1556,31 @@ export function buildHighFidelityObjectMesh(
             emissiveIntensity: lightSpec.windowEmissiveIntensity,
           }
         : {}),
-      roughness: preset === 'glass_skyscraper' ? 0.38 : 0.78,
-      metalness: preset === 'glass_skyscraper' ? 0.32 : 0.1,
+      roughness: preset === 'glass_skyscraper' ? 0.36 : 0.78,
+      metalness: preset === 'glass_skyscraper' ? 0.34 : 0.1,
       wireframe,
       transparent: translucent,
       opacity,
     });
     const trimMat = new THREE.MeshStandardMaterial({
-      color: '#334155',
-      roughness: 0.72,
-      metalness: 0.25,
+      color: roofStyle === 'terracotta_gable' ? '#6D5B50' : '#334155',
+      ...(realConcrete?.diff ? { map: realConcrete.diff, normalMap: realConcrete.nor ?? undefined } : {}),
+      roughness: 0.74,
+      metalness: 0.2,
       wireframe,
       transparent: translucent,
       opacity,
     });
     const roofMat = new THREE.MeshStandardMaterial({
-      color: '#475569',
-      roughness: 0.9,
-      metalness: 0.08,
+      color: roofStyle === 'terracotta_gable' ? '#9C4D36' : roofStyle === 'nordic_gable' ? '#2C3E50' : '#475569',
+      roughness: 0.86,
+      metalness: 0.1,
       wireframe,
       transparent: translucent,
       opacity,
     });
 
-    // Main shaft (rotate UV orientation for Z-up walls)
+    // Main shaft
     const shaftGeo = new THREE.BoxGeometry(lx, ly, lz);
     const shaft = new THREE.Mesh(shaftGeo, [facadeMat, facadeMat, facadeMat, facadeMat, roofMat, roofMat]);
     shaft.position.set(0, 0, lz * 0.5);
@@ -1395,15 +1606,36 @@ export function buildHighFidelityObjectMesh(
       }
     }
 
-    // Roof parapet + HVAC unit
-    const parapet = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.4, ly + 0.4, 0.8), trimMat);
-    parapet.position.set(0, 0, lz + 0.4);
-    const hvac = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.min(4.2, lx * 0.26), Math.min(3.4, ly * 0.24), 1.6),
-      roofMat
-    );
-    hvac.position.set(lx * 0.15, ly * 0.12, lz + 1.55);
-    group.add(parapet, hvac);
+    // Distinct architectural roof silhouette (Mediterranean pitched terracotta / Nordic slate gable / Stepped tower crown)
+    if (roofStyle === 'terracotta_gable' || roofStyle === 'nordic_gable') {
+      const pitchH = Math.min(4.2, Math.max(2.0, Math.min(lx, ly) * 0.22));
+      const hipGeo = new THREE.ConeGeometry(Math.max(lx, ly) * 0.72, pitchH, 4);
+      hipGeo.rotateX(Math.PI / 2);
+      hipGeo.rotateZ(Math.PI / 4);
+      const roofHip = new THREE.Mesh(hipGeo, roofMat);
+      roofHip.scale.set(lx / Math.max(lx, ly), ly / Math.max(lx, ly), 1);
+      roofHip.position.set(0, 0, lz + pitchH * 0.5);
+      roofHip.castShadow = true;
+      group.add(roofHip);
+    } else {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.4, ly + 0.4, 0.8), trimMat);
+      parapet.position.set(0, 0, lz + 0.4);
+      group.add(parapet);
+      if (lz > 22 && styleHash > 0.4) {
+        const crownH = Math.min(5.2, lz * 0.14);
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(lx * 0.68, ly * 0.68, crownH), facadeMat);
+        crown.position.set(0, 0, lz + crownH * 0.5);
+        crown.castShadow = true;
+        group.add(crown);
+      } else {
+        const hvac = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.min(4.2, lx * 0.26), Math.min(3.4, ly * 0.24), 1.6),
+          roofMat
+        );
+        hvac.position.set(lx * 0.15, ly * 0.12, lz + 1.55);
+        group.add(hvac);
+      }
+    }
     return group;
   }
 
@@ -1448,11 +1680,35 @@ export function buildHighFidelityObjectMesh(
     return group;
   }
 
-  // Streetlight / Pillar with cantilevered luminaire arm & warm glow
+  // Streetlight / Pillar — uses real CC0 Poly Haven glTF lamp when hydrated, with seamless procedural fallback
   if (obj.kind === 'pillar') {
     const r = Math.max(0.14, obj.dimensions.x * 0.5);
     const h = Math.max(0.6, obj.dimensions.z);
     const isLamp = obj.assetPreset === 'streetlight' || obj.name.includes('路灯');
+
+    if (isLamp && !wireframe && !translucent) {
+      const cachedLamp = globalAssetManager.getCachedModelSync('models/street_lamp_01/street_lamp_01_1k.gltf');
+      if (cachedLamp) {
+        const box = new THREE.Box3().setFromObject(cachedLamp);
+        const rawH = Math.max(0.5, box.max.z - box.min.z);
+        const s = h / rawH;
+        cachedLamp.scale.setScalar(s);
+        cachedLamp.traverse((n) => {
+          n.userData.isSharedAsset = true;
+        });
+        group.add(cachedLamp);
+        if (lightSpec.headlightIntensity > 0.25) {
+          const glow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 8, 8),
+            new THREE.MeshBasicMaterial({ color: '#FDE68A' })
+          );
+          glow.position.set(0, 0, h * 0.92);
+          group.add(glow);
+        }
+        return group;
+      }
+    }
+
     const poleMat = new THREE.MeshStandardMaterial({
       color: isLamp ? '#64748B' : obj.color,
       roughness: 0.42,
@@ -1514,12 +1770,21 @@ export function buildHighFidelityObjectMesh(
     return group;
   }
 
-  // Rock / Boulder
+  // Rock / Boulder (with real CC0 aerial rock albedo when hydrated)
   if (obj.kind === 'rock') {
     const geo = new THREE.DodecahedronGeometry(Math.max(0.5, obj.dimensions.x * 0.5), 1);
     const m = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color: obj.color, roughness: 0.94, metalness: 0.04, flatShading: true, wireframe, transparent: translucent, opacity })
+      new THREE.MeshStandardMaterial({
+        color: realPbrSlots.rock.diff ? '#D8D4CC' : obj.color,
+        ...(realPbrSlots.rock.diff ? { map: realPbrSlots.rock.diff } : {}),
+        roughness: 0.94,
+        metalness: 0.04,
+        flatShading: true,
+        wireframe,
+        transparent: translucent,
+        opacity,
+      })
     );
     m.scale.set(1, obj.dimensions.y / Math.max(0.5, obj.dimensions.x), obj.dimensions.z / Math.max(0.5, obj.dimensions.x));
     m.position.set(0, 0, obj.dimensions.z * 0.42);
@@ -1527,14 +1792,41 @@ export function buildHighFidelityObjectMesh(
     return group;
   }
 
+  // Real CC0 Poly Haven Concrete Road Barrier glTF for road barriers (exact dimension-matched!)
+  if (obj.kind === 'barrier' && !wireframe && !translucent && obj.dimensions.x <= 8) {
+    const cachedBarrier = globalAssetManager.getCachedModelSync(
+      'models/concrete_road_barrier/concrete_road_barrier_1k.gltf'
+    );
+    if (cachedBarrier) {
+      const box = new THREE.Box3().setFromObject(cachedBarrier);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      cachedBarrier.scale.set(
+        obj.dimensions.x / Math.max(0.2, size.x),
+        obj.dimensions.y / Math.max(0.2, size.y),
+        obj.dimensions.z / Math.max(0.2, size.z)
+      );
+      cachedBarrier.traverse((n) => {
+        n.userData.isSharedAsset = true;
+      });
+      group.add(cachedBarrier);
+      return group;
+    }
+  }
+
   // Default detailed structural geometry (walls, barriers, containers, gantries, towers)
   const { x: lx, y: ly, z: lz } = obj.dimensions;
+  const realConc = obj.kind === 'wall' || obj.kind === 'barrier' ? realPbrSlots.concrete : null;
   const pbr = obj.kind === 'wall' ? getProceduralPbrBundle('bridge_concrete', anisotropy, Math.max(1, Math.round(lx / 8)), 1) : null;
   const baseMat = new THREE.MeshStandardMaterial({
-    color: pbr ? 0xffffff : new THREE.Color(obj.color),
-    ...(pbr ? { map: pbr.map, normalMap: pbr.normalMap, roughnessMap: pbr.roughnessMap } : {}),
-    roughness: obj.kind === 'container' || obj.kind === 'barrier' ? 0.52 : 0.82,
-    metalness: obj.kind === 'container' || obj.kind === 'sign_gantry' || obj.kind === 'tower' ? 0.48 : 0.12,
+    color: realConc?.diff || pbr ? 0xffffff : new THREE.Color(obj.color),
+    ...(realConc?.diff
+      ? { map: realConc.diff, normalMap: realConc.nor ?? pbr?.normalMap }
+      : pbr
+      ? { map: pbr.map, normalMap: pbr.normalMap, roughnessMap: pbr.roughnessMap }
+      : {}),
+    roughness: obj.kind === 'container' || obj.kind === 'barrier' ? 0.56 : 0.84,
+    metalness: obj.kind === 'container' || obj.kind === 'sign_gantry' || obj.kind === 'tower' ? 0.46 : 0.1,
     wireframe,
     transparent: translucent,
     opacity,
@@ -1562,20 +1854,39 @@ export function buildUrbanRoadNetworkMesh(
 
   const roadMat = new THREE.MeshStandardMaterial({
     color: roadPbr ? 0xffffff : '#2B313B',
-    ...(roadPbr ? { map: roadPbr.map, normalMap: roadPbr.normalMap, roughnessMap: roadPbr.roughnessMap } : {}),
+    ...(roadPbr
+      ? {
+          map: roadPbr.map,
+          normalMap: realPbrSlots.asphalt.nor ?? roadPbr.normalMap,
+          roughnessMap: roadPbr.roughnessMap,
+        }
+      : {}),
     roughness: 0.92 * lightSpec.roadRoughnessScale,
     metalness: lightSpec.rainActive ? 0.24 : 0.03,
   });
   const sidewalkMat = new THREE.MeshStandardMaterial({
-    color: sidePbr ? 0xffffff : '#6B7280',
-    ...(sidePbr ? { map: sidePbr.map, normalMap: sidePbr.normalMap, roughnessMap: sidePbr.roughnessMap } : {}),
+    color: realPbrSlots.concrete.diff || sidePbr ? '#CBD5E1' : '#6B7280',
+    ...(realPbrSlots.concrete.diff
+      ? { map: realPbrSlots.concrete.diff, normalMap: realPbrSlots.concrete.nor ?? sidePbr?.normalMap }
+      : sidePbr
+      ? { map: sidePbr.map, normalMap: sidePbr.normalMap, roughnessMap: sidePbr.roughnessMap }
+      : {}),
     roughness: 0.94 * lightSpec.roadRoughnessScale,
     metalness: 0.02,
   });
   const intersectionMat = new THREE.MeshStandardMaterial({
-    color: '#2A303A',
+    color: realPbrSlots.asphalt.diff ? '#8A929D' : '#353C47',
+    ...(realPbrSlots.asphalt.diff
+      ? {
+          map: realPbrSlots.asphalt.diff,
+          normalMap: realPbrSlots.asphalt.nor ?? roadPbr?.normalMap,
+        }
+      : {}),
     roughness: 0.92 * lightSpec.roadRoughnessScale,
     metalness: lightSpec.rainActive ? 0.22 : 0.03,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
 
   // Ground urban sidewalk base slab (slightly below road asphalt so road decals never Z-fight!)

@@ -53,6 +53,71 @@ export function exportScanToPcd(scan: LidarPoint[]): string {
   return `${header.join('\n')}\n${rows.join('\n')}\n`;
 }
 
+export function exportAccumulatedMapToPcd(mapPointsWorld: Float32Array): string {
+  const n = Math.floor(mapPointsWorld.length / 3);
+  const header = [
+    '# .PCD v0.7 - Accumulated 3D Map Point Cloud (FMCW-Sim)',
+    'VERSION 0.7',
+    'FIELDS x y z',
+    'SIZE 4 4 4',
+    'TYPE F F F',
+    'COUNT 1 1 1',
+    `WIDTH ${n}`,
+    'HEIGHT 1',
+    'VIEWPOINT 0 0 0 1 0 0 0',
+    `POINTS ${n}`,
+    'DATA ascii',
+  ];
+  const rows = new Array<string>(n);
+  for (let i = 0; i < n; i++) {
+    rows[i] = `${mapPointsWorld[i * 3].toFixed(4)} ${mapPointsWorld[i * 3 + 1].toFixed(4)} ${mapPointsWorld[i * 3 + 2].toFixed(4)}`;
+  }
+  return `${header.join('\n')}\n${rows.join('\n')}\n`;
+}
+
+export function exportRecordedSequenceJson(params: {
+  scenePreset: ScenePresetId;
+  seed: number;
+  lidarConfig: FmcwLidarConfig;
+  imuConfig: ImuConfig;
+  egoConfig: EgoMotionConfig;
+  frames: RecordedFrame[];
+}): string {
+  return JSON.stringify(
+    {
+      format: 'fmcw-sim-dataset-v1',
+      exportedAt: new Date().toISOString(),
+      coordinateFrame: 'ROS REP-103 (+X forward, +Y left, +Z up)',
+      scenePreset: params.scenePreset,
+      seed: params.seed,
+      lidarConfig: params.lidarConfig,
+      imuConfig: params.imuConfig,
+      egoConfig: params.egoConfig,
+      frameCount: params.frames.length,
+      frames: params.frames.map((f) => ({
+        frameIndex: f.frameIndex,
+        timestamp: Number(f.timestamp.toFixed(6)),
+        groundTruthPose: f.truth.pose,
+        groundTruthVelocityWorld: f.truth.velocityWorld,
+        slamPose: f.slamOutput.pose,
+        pointCount: f.scan.length,
+        points: f.scan.map((p) => [
+          Number(p.x.toFixed(4)),
+          Number(p.y.toFixed(4)),
+          Number(p.z.toFixed(4)),
+          Number(p.intensity.toFixed(3)),
+          Number(p.doppler.toFixed(4)),
+          Number(p.timestamp.toFixed(6)),
+        ]),
+        imuCount: f.imuSamples.length,
+        imuSamples: f.imuSamples,
+      })),
+    },
+    null,
+    2
+  );
+}
+
 export function exportScanToPly(scan: LidarPoint[]): string {
   const n = scan.length;
   const header = [
@@ -182,15 +247,18 @@ export function exportBatchResultsCsv(results: BatchRunResult[]): string {
 }
 
 export interface ProjectSnapshotFile {
-  schemaVersion: '2.0';
+  schemaVersion: '2.0' | '2.1';
   savedAt: string;
   experimentMode: ExperimentMode;
+  appMode?: 'play' | 'research';
   scenePreset: ScenePresetId;
   seed: number;
   worldDims: WorldDimensionsConfig;
+  environment?: { timeOfDay: 'day' | 'dusk' | 'night'; weather: 'clear' | 'overcast' | 'fog' | 'rain' };
   customSceneObjects: SceneObject[];
   egoConfig: EgoMotionConfig;
   lidarConfig: FmcwLidarConfig;
+  secondaryLidarConfig?: FmcwLidarConfig;
   imuConfig: ImuConfig;
   algorithmId: SlamAlgorithmId;
   slamParams: SlamAlgorithmParams;
@@ -203,9 +271,78 @@ export function exportProjectSnapshotJson(snapshot: ProjectSnapshotFile): string
 export function parseProjectSnapshotJson(text: string): ProjectSnapshotFile {
   const parsed = JSON.parse(text) as ProjectSnapshotFile;
   if (!parsed || !parsed.scenePreset || !parsed.lidarConfig || !parsed.egoConfig) {
-    throw new Error('无效的 .fmcwproj.json 项目文件结构');
+    throw new Error('Invalid .fmcwproj.json project file structure');
   }
   return parsed;
+}
+
+/** Compact shareable configuration encoded in URL `#share=...` */
+export interface ShareableProjectPayload {
+  v: 1;
+  mode: 'play' | 'research';
+  scene: ScenePresetId;
+  seed: number;
+  tod: 'day' | 'dusk' | 'night';
+  weather: 'clear' | 'overcast' | 'fog' | 'rain';
+  carrier: EgoMotionConfig['carrierType'];
+  trajMode: EgoMotionConfig['mode'];
+  speed: number;
+  alg: SlamAlgorithmId;
+  lidar: Pick<
+    FmcwLidarConfig,
+    | 'presetId'
+    | 'modality'
+    | 'scanMechanism'
+    | 'scanPattern'
+    | 'scanRateHz'
+    | 'rings'
+    | 'azimuthSamples'
+    | 'horizontalFovDeg'
+    | 'verticalFovMinDeg'
+    | 'verticalFovMaxDeg'
+    | 'maxRange'
+  >;
+  blindDriving?: boolean;
+}
+
+function toBase64Url(utf8Str: string): string {
+  const bytes = new TextEncoder().encode(utf8Str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(b64: string): string {
+  const padded = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+export function encodeShareableProjectHash(payload: ShareableProjectPayload): string {
+  return `#share=${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export function decodeShareableProjectHash(hashOrUrl: string): ShareableProjectPayload | null {
+  try {
+    const idx = hashOrUrl.indexOf('share=');
+    if (idx < 0) return null;
+    const raw = hashOrUrl.slice(idx + 6).split('&')[0].trim();
+    if (!raw) return null;
+    const parsed = JSON.parse(fromBase64Url(raw)) as ShareableProjectPayload;
+    if (!parsed || parsed.v !== 1 || !parsed.scene || !parsed.lidar) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function buildShareableProjectUrl(payload: ShareableProjectPayload): string {
+  const hash = encodeShareableProjectHash(payload);
+  if (typeof window === 'undefined') return hash;
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}${hash}`;
 }
 
 export function triggerTextDownload(filename: string, content: string, mimeType = 'text/plain;charset=utf-8'): void {

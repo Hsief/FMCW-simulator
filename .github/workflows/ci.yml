@@ -1,0 +1,72 @@
+name: CI — Build, Typecheck, Physics & Bridge Tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Verify open-licensed asset manifest
+        run: npm run assets:verify
+
+      - name: TypeScript strict type-check
+        run: npm run lint
+
+      - name: Run core, physics (Rapier3D CCD), scan engine & challenge unit tests
+        run: npm run test
+
+      - name: Run hardened local external algorithm bridge tests
+        run: python3 bridge/test_bridge.py
+
+      - name: Verify production Vite build (default & GitHub Pages subpath)
+        run: |
+          npm run build
+          VITE_BASE_PATH=/FMCW-simulator/ npm run build
+
+      - name: Headless browser smoke test (Play Mode & Research Mode)
+        run: |
+          npx --yes playwright install chromium
+          npx vite preview --port 4173 --host 127.0.0.1 &
+          SERVER_PID=$!
+          sleep 3
+          node -e "
+            const { chromium } = require('playwright');
+            (async () => {
+              const browser = await chromium.launch();
+              const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+              const errors = [];
+              page.on('pageerror', (e) => errors.push(e.message));
+              await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+              await page.waitForTimeout(2000);
+              const title = await page.title();
+              if (!title.includes('FMCW')) throw new Error('Unexpected title: ' + title);
+              if (errors.length > 0) throw new Error('Page errors: ' + errors.join('; '));
+              await browser.close();
+              console.log('Browser smoke test passed:', title);
+            })().catch((err) => { console.error(err); process.exit(1); });
+          "
+          kill $SERVER_PID || true

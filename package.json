@@ -1,14 +1,40 @@
 {
-  "name": "react-example",
-  "private": true,
-  "version": "0.0.0",
+  "name": "fmcw-sim",
+  "private": false,
+  "version": "1.0.0",
+  "description": "Interactive 4D FMCW LiDAR Simulation Sandbox & SLAM Research Platform",
+  "license": "MIT",
+  "homepage": "https://hsief.github.io/FMCW-simulator/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hsief/FMCW-simulator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Hsief/FMCW-simulator/issues"
+  },
+  "keywords": [
+    "fmcw",
+    "lidar",
+    "4d-lidar",
+    "slam",
+    "doppler",
+    "threejs",
+    "rapier3d",
+    "autonomous-driving",
+    "robotics",
+    "simulation"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:pages": "VITE_BASE_PATH=/FMCW-simulator/ vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/core/*.test.ts",
+    "assets:fetch": "node scripts/fetch_assets.mjs",
+    "assets:verify": "node scripts/fetch_assets.mjs --verify-only"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
