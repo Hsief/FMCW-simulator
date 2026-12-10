@@ -705,7 +705,20 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       const egoMat = new THREE.LineBasicMaterial({ color: '#22D3EE' });
       const dynMat = new THREE.LineBasicMaterial({ color: '#F59E0B' });
       const statMat = new THREE.LineBasicMaterial({ color: '#4ADE80' });
+      const triMat = new THREE.LineBasicMaterial({ color: '#34D399' });
       for (const item of physicsDebugColliders) {
+        if (item.isTrimesh && item.triMeshData && item.triMeshData.vertices.length >= 9) {
+          const triGeo = new THREE.BufferGeometry();
+          triGeo.setAttribute('position', new THREE.BufferAttribute(item.triMeshData.vertices, 3));
+          triGeo.setIndex(new THREE.BufferAttribute(item.triMeshData.indices, 1));
+          const edges = new THREE.EdgesGeometry(triGeo, 14);
+          triGeo.dispose();
+          const wire = new THREE.LineSegments(edges, triMat);
+          wire.position.set(item.position.x - ox, item.position.y - oy, item.position.z);
+          wire.quaternion.set(item.quaternion.x, item.quaternion.y, item.quaternion.z, item.quaternion.w);
+          group.add(wire);
+          continue;
+        }
         const boxGeo = new THREE.BoxGeometry(
           Math.max(0.08, item.halfExtents.x * 2),
           Math.max(0.08, item.halfExtents.y * 2),
@@ -722,12 +735,17 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
 
     if (layers.showContactPoints && physicsContactPoints.length > 0) {
-      const spGeo = new THREE.SphereGeometry(0.18, 8, 8);
+      const spGeo = new THREE.SphereGeometry(0.28, 10, 10);
       const spMat = new THREE.MeshBasicMaterial({ color: '#FB7185' });
+      const haloGeo = new THREE.RingGeometry(0.32, 0.48, 16);
+      const haloMat = new THREE.MeshBasicMaterial({ color: '#FDA4AF', side: THREE.DoubleSide });
       for (const pt of physicsContactPoints) {
         const m = new THREE.Mesh(spGeo, spMat);
         m.position.set(pt.x - ox, pt.y - oy, pt.z);
         group.add(m);
+        const halo = new THREE.Mesh(haloGeo, haloMat);
+        halo.position.set(pt.x - ox, pt.y - oy, pt.z);
+        group.add(halo);
       }
     }
 

@@ -80,6 +80,11 @@ interface StaticBodyRecord {
   colliders: RAPIER.Collider[];
   debugItems: PhysicsColliderDebugItem[];
   chunkKey?: string;
+  signature: string;
+}
+
+function staticObjSignature(obj: SceneObject): string {
+  return `${obj.position.x.toFixed(3)},${obj.position.y.toFixed(3)},${obj.position.z.toFixed(3)},${obj.dimensions.x.toFixed(3)},${obj.dimensions.y.toFixed(3)},${obj.dimensions.z.toFixed(3)},${obj.rotationEuler.x.toFixed(3)},${obj.rotationEuler.y.toFixed(3)},${obj.rotationEuler.z.toFixed(3)}`;
 }
 
 interface DynamicActorRecord {
@@ -140,6 +145,7 @@ export class PhysicsWorldManager {
   private maxPenetrationM = 0;
   private recentCollisions: PhysicsCollisionEvent[] = [];
   private latestContactPoints: Vec3[] = [];
+  private frameContactPoints: Vec3[] = [];
   private lastStepTimeMs = 0;
   private loadedChunkCount = 0;
 
@@ -218,7 +224,7 @@ export class PhysicsWorldManager {
     }
 
     const halfSize = 140;
-    const segs = 36;
+    const segs = 56;
     const step = (halfSize * 2) / segs;
     const ox = Math.round(center.x / 20) * 20;
     const oy = Math.round(center.y / 20) * 20;
@@ -289,6 +295,10 @@ export class PhysicsWorldManager {
     if (this.egoBody) {
       this.colliderHandleToId.delete(this.egoCollider.handle);
       this.world.removeRigidBody(this.egoBody);
+    }
+
+    if (this.terrainAmpM > 0.05) {
+      this.syncTerrainPatch(position);
     }
 
     const q = quatFromEulerZYX(0, 0, yawRad);
@@ -371,10 +381,11 @@ export class PhysicsWorldManager {
       debugItems.push({
         id: obj.id,
         kind: 'static',
-        position: { x: obj.position.x, y: obj.position.y, z: obj.position.z + obj.dimensions.z * 0.5 },
+        position: { x: obj.position.x, y: obj.position.y, z: obj.position.z },
         quaternion: q,
         halfExtents: { x: obj.dimensions.x * 0.5, y: obj.dimensions.y * 0.5, z: obj.dimensions.z * 0.5 },
         isTrimesh: true,
+        triMeshData: obj.triMeshData,
       });
     } else {
       for (let i = 0; i < obj.colliders.length; i++) {
@@ -427,6 +438,7 @@ export class PhysicsWorldManager {
       colliders,
       debugItems,
       chunkKey: obj.chunkKey,
+      signature: staticObjSignature(obj),
     });
   }
 
@@ -486,9 +498,14 @@ export class PhysicsWorldManager {
         this.removeStaticObject(id);
       }
     }
-    // Load newly active static bodies
+    // Load newly active static bodies or rebuild ones whose transform/dimensions changed in the Editor
     for (const obj of desiredMap.values()) {
-      if (!this.staticBodies.has(obj.id)) {
+      const existing = this.staticBodies.get(obj.id);
+      const sig = staticObjSignature(obj);
+      if (!existing) {
+        this.addStaticObject(obj);
+      } else if (existing.signature !== sig) {
+        this.removeStaticObject(obj.id);
         this.addStaticObject(obj);
       }
     }
@@ -570,10 +587,11 @@ export class PhysicsWorldManager {
     });
   }
 
-  /** Reset peak acceleration accumulator before stepping a LiDAR/IMU frame window */
+  /** Reset peak acceleration and contact-point accumulators before stepping a LiDAR/IMU frame window */
   public beginFrameWindow(): void {
     this.peakFrameAccelMag = 0;
     this.peakFrameAccelWorld = { ...this.lastAccelWorld };
+    this.frameContactPoints = [];
   }
 
   /** Step physics by `frameDt` seconds using fixed-timestep accumulator */
@@ -985,6 +1003,12 @@ export class PhysicsWorldManager {
 
     void egoHandle;
     this.latestContactPoints = contacts;
+    if (contacts.length > 0 && this.frameContactPoints.length < 32) {
+      for (const cp of contacts) {
+        if (this.frameContactPoints.length >= 32) break;
+        this.frameContactPoints.push(cp);
+      }
+    }
   }
 
   public getEgoBodyPose(): Pose6D {
@@ -1120,7 +1144,7 @@ export class PhysicsWorldManager {
       steeringAngleRad: this.steeringAngleRad,
       uavCrashed: this.uavCrashed,
       uavAborted: this.uavAborted,
-      contactPoints: this.latestContactPoints.slice(0, 24),
+      contactPoints: (this.frameContactPoints.length > 0 ? this.frameContactPoints : this.latestContactPoints).slice(0, 24),
     };
   }
 
@@ -1174,6 +1198,7 @@ export class PhysicsWorldManager {
     this.maxPenetrationM = 0;
     this.recentCollisions = [];
     this.latestContactPoints = [];
+    this.frameContactPoints = [];
   }
 }
 

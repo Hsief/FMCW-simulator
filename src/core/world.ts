@@ -587,20 +587,32 @@ export class WorldChunkManager {
 
     if (this.preset === 'large_city') {
       // Every 120m chunk has an orthogonal 16m wide urban avenue along x=ox and y=oy!
-      // Curbs (real 0.28m high geometric curb colliders!)
-      objs.push(
-        makeSimpleBoxObj(`${key}_curb_s`, '道路路缘石 S', 'barrier', { x: ox + cs * 0.5, y: oy + 8.6, z: 0 }, { x: cs - 20, y: 0.45, z: 0.28 }, 0, '#64748B', 0.65, key),
-        makeSimpleBoxObj(`${key}_curb_n`, '道路路缘石 N', 'barrier', { x: ox + cs * 0.5, y: oy + cs - 8.6, z: 0 }, { x: cs - 20, y: 0.45, z: 0.28 }, 0, '#64748B', 0.65, key)
-      );
+      // Curbs (real 0.28m high geometric curb colliders!) — leave overpass ramp corridor at x=180, y in [-58, +58] clear!
+      const isOverpassNorthChunk = cx === 1 && cy === 0;
+      const isOverpassSouthChunk = cx === 1 && cy === -1;
+      if (!isOverpassNorthChunk) {
+        objs.push(
+          makeSimpleBoxObj(`${key}_curb_s`, '道路路缘石 S', 'barrier', { x: ox + cs * 0.5, y: oy + 8.6, z: 0 }, { x: cs - 20, y: 0.45, z: 0.28 }, 0, '#64748B', 0.65, key)
+        );
+      }
+      if (!isOverpassSouthChunk) {
+        objs.push(
+          makeSimpleBoxObj(`${key}_curb_n`, '道路路缘石 N', 'barrier', { x: ox + cs * 0.5, y: oy + cs - 8.6, z: 0 }, { x: cs - 20, y: 0.45, z: 0.28 }, 0, '#64748B', 0.65, key)
+        );
+      }
 
-      // Streetlights & broadleaf oak street trees along avenues
+      // Streetlights & broadleaf oak street trees along avenues (skip overpass ramp footprint x in [166, 194], y in [-58, 58])
+      const inOverpassClearZone = (px: number, py: number) =>
+        px >= 166 && px <= 194 && py >= -58 && py <= 58;
       const lampCount = Math.max(2, Math.round(4 * density));
       for (let i = 0; i < lampCount; i++) {
         const lx = ox + 18 + (i * (cs - 36)) / Math.max(1, lampCount - 1);
-        const lamp = makePillarObj(`${key}_lamp_s_${i}`, `路灯杆 ${cx},${cy}-${i}`, { x: lx, y: oy + 9.4, z: 0 }, 0.18, 6.6, '#64748B', key);
-        lamp.assetPreset = 'streetlight';
-        objs.push(lamp);
-        if (i % 2 === 0) {
+        if (!inOverpassClearZone(lx, oy + 9.4)) {
+          const lamp = makePillarObj(`${key}_lamp_s_${i}`, `路灯杆 ${cx},${cy}-${i}`, { x: lx, y: oy + 9.4, z: 0 }, 0.18, 6.6, '#64748B', key);
+          lamp.assetPreset = 'streetlight';
+          objs.push(lamp);
+        }
+        if (i % 2 === 0 && !inOverpassClearZone(lx + 6, oy + 11.2)) {
           const stree = makeTreeObj(`${key}_stree_${i}`, `行道树 ${i}`, { x: lx + 6, y: oy + 11.2, z: 0 }, 0.24, 6.2, 2.2, key);
           stree.assetPreset = 'oak_tree';
           objs.push(stree);
@@ -629,6 +641,14 @@ export class WorldChunkManager {
         const presetKind = presets[(idx + Math.abs(cx * 3 + cy)) % presets.length];
         const bw = rng.range(18, 28);
         const bd = rng.range(16, 26);
+        // Keep overpass bridge ramp exits clear of encroaching facades
+        if (
+          Math.abs(bx - 180) < bw * 0.5 + 10 &&
+          by + bd * 0.5 > -58 &&
+          by - bd * 0.5 < 58
+        ) {
+          return;
+        }
         const bh =
           presetKind === 'glass_skyscraper'
             ? rng.range(28, 48)
@@ -1198,6 +1218,7 @@ export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPre
   large_city: [
     { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },
+    { id: 'bridge_underpass', labelEn: 'Overpass Underpass Lane', labelZh: '立交桥下穿通道', position: { x: 146, y: 0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'enterable_garage', labelEn: 'Parking Pavilion Entrance', labelZh: '可进入停车楼入口', position: { x: 34, y: 120, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'hollow_tunnel', labelEn: 'Urban Tunnel Portal', labelZh: '中空隧道入口', position: { x: 24, y: 240, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'city_uav_pad', labelEn: 'Aerial UAV Launch (22m)', labelZh: '城市高空无人机起飞点', position: { x: 12, y: -12, z: 22.0 }, yawRad: 0.4, recommendedCarrier: 'uav' },
@@ -1205,6 +1226,9 @@ export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPre
   mountain_terrain: [
     { id: 'mtn_base', labelEn: 'Mountain Pass Start', labelZh: '盘山公路起点', position: { x: 0, y: 0, z: 1.0 }, yawRad: 0.18, recommendedCarrier: 'vehicle' },
     { id: 'mtn_ridge_uav', labelEn: 'Ridge UAV Overlook', labelZh: '山脊无人机视角', position: { x: 140, y: 35, z: 26.0 }, yawRad: -0.2, recommendedCarrier: 'uav' },
+  ],
+  highway: [
+    { id: 'hw_start', labelEn: 'Expressway Main Lane', labelZh: '高速公路主车道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
   ],
   tunnel: [
     { id: 'tun_portal', labelEn: 'Tunnel Entry Portal', labelZh: '长隧道入口', position: { x: 0, y: -2.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },

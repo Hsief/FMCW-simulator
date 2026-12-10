@@ -392,12 +392,36 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                     {(['x', 'y', 'z'] as const).map((ax) => (
                       <input
                         key={ax}
+                        aria-label={`Position ${ax.toUpperCase()}`}
                         type="number"
                         step={0.5}
                         value={Number(selectedObject.position[ax].toFixed(2))}
                         onChange={(e) =>
                           onUpdateObject(selectedObject.id, {
                             position: { ...selectedObject.position, [ax]: Number(e.target.value) },
+                          })
+                        }
+                        className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Dimensions L/W/H */}
+                <div className="space-y-1">
+                  <div className="text-[11px] text-slate-400">几何尺寸 L / W / H (m)</div>
+                  <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
+                    {(['x', 'y', 'z'] as const).map((ax) => (
+                      <input
+                        key={ax}
+                        aria-label={`Dimension ${ax.toUpperCase()}`}
+                        type="number"
+                        step={0.1}
+                        min={0.15}
+                        value={Number(selectedObject.dimensions[ax].toFixed(2))}
+                        onChange={(e) =>
+                          onUpdateObject(selectedObject.id, {
+                            dimensions: { ...selectedObject.dimensions, [ax]: Math.max(0.15, Number(e.target.value)) },
                           })
                         }
                         className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1"

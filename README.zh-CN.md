@@ -17,6 +17,7 @@
   <a href="https://github.com/Hsief/FMCW-simulator/network/members"><img src="https://img.shields.io/github/forks/Hsief/FMCW-simulator?style=flat-square&color=38BDF8" alt="GitHub Forks" /></a>
   <a href="https://github.com/Hsief/FMCW-simulator/issues"><img src="https://img.shields.io/github/issues/Hsief/FMCW-simulator?style=flat-square&color=F97316" alt="GitHub Issues" /></a>
   <a href="https://github.com/Hsief/FMCW-simulator/commits"><img src="https://img.shields.io/github/last-commit/Hsief/FMCW-simulator?style=flat-square&color=10B981" alt="Last Commit" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
   <br />
   <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
@@ -30,6 +31,7 @@
 
 <p>
   <a href="#实机演示"><strong>在线演示</strong></a> ·
+  <a href="#physics-based-world--collision-dynamics"><strong>物理与防穿模</strong></a> ·
   <a href="#快速开始"><strong>快速开始</strong></a> ·
   <a href="#文档导航"><strong>文档</strong></a> ·
   <a href="#核心亮点"><strong>核心特性</strong></a> ·
@@ -154,6 +156,66 @@
     </td>
   </tr>
 </table>
+
+---
+
+### Physics-Based World & Collision Dynamics
+
+FMCW-Sim 不仅是一个 LiDAR 点云生成工具，更是一个具备 **120 Hz Rapier3D 真实刚体动力学**、连续碰撞防穿模与三维几何同源一致性的开放世界物理仿真平台：
+
+- **Rigid-Body Dynamics（刚体动力学）** — 120 Hz 固定步长刚体解算（`dt = 1/120 s`，单帧最高 12 子步），完整建模质量、转动惯量、阻尼与重力约束。
+- **Continuous Collision Detection (CCD)（连续碰撞防穿模）** — 为自车、无人机及动态交通流全面启用连续碰撞检测，杜绝高速撞击薄墙或护栏时发生穿透穿模。
+- **Collision Response（真实碰撞响应）** — 基于冲量的接触约束解算，产生真实速度衰减与反弹，实时监测接触点、碰撞冲量（`N·s`）与最大穿透深度（`cm`）。
+- **Vehicle Dynamics（车辆动力学）** — 阿克曼转向、油门/制动纵向力、轮胎侧向抓地力、摩擦约束及坡道俯仰/侧倾悬挂姿态响应。
+- **6-DOF UAV Dynamics（六自由度无人机动力学）** — 完整三维推力、偏航控制、姿态自稳与高度保持，支持 `stop` / `bounce` / `crash_fall` / `abort` 碰撞策略。
+- **Terrain Interaction（连续地形交互）** — 围绕载体动态构建 `56 × 56` 高分辨率 Rapier3D 地形 Trimesh，实现盘山坡道行驶、连续贴地与重力约束。
+- **Dynamic Object Interaction（动态目标交互）** — 自车与动态行驶车辆、卡车及自定义移动目标之间具备真实动量交换与刚体碰撞响应。
+- **Sensor–Physics Synchronization（感知-物理同步）** — 4D FMCW LiDAR 射线求交、逐点径向 Doppler 速度与 200 Hz 六轴 IMU 均直接由实时物理状态驱动。
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/wall-collision.gif" alt="车辆正面撞墙与接触响应" width="100%" />
+      <br />
+      <strong>正面撞墙与接触响应（Frontal Wall Collision）</strong>
+      <br />
+      <sub>实车直撞混凝土墙体（<code>imp = 115.4 N·s</code>，<code>pen = 0.0 cm</code>），实时生成接触点与零穿模刹停。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/high-speed-ccd.gif" alt="高速薄墙 CCD 防穿模验证" width="100%" />
+      <br />
+      <strong>高速薄墙 CCD 防穿模（High-Speed CCD）</strong>
+      <br />
+      <sub>高速撞击 <code>0.25 m</code> 超薄墙体，开启 Rapier3D 连续碰撞检测实现 <code>pen = 0.0 cm</code> 零穿模阻停。</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/bridge-driving.gif" alt="可通行立交桥桥上与桥下行驶" width="100%" />
+      <br />
+      <strong>可通行立交桥：桥上爬坡与桥下穿行（Bridge Driving）</strong>
+      <br />
+      <sub>精确非凸 Trimesh 碰撞网格：平顺驶上立交坡道（<code>pitch = -11°</code>）并可无障碍穿越桥底通道。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/collision-debug.gif" alt="碰撞体线框与接触点实时调试视图" width="100%" />
+      <br />
+      <strong>碰撞体线框与接触点实时调试（Collision Debug）</strong>
+      <br />
+      <sub>一键开启 <code>Phys</code> 覆盖层，实时核验 OBB 碰撞盒、精确绿色 Trimesh 三角网格与玫红接触点。</sub>
+    </td>
+  </tr>
+</table>
+
+> **查看全部 9 组实机物理碰撞演示 GIF** —— 包含动态双车相撞（`vehicle-collision.gif`）、高速护栏侧向刮擦（`guardrail-collision.gif`）、盘山地形行驶（`terrain-driving.gif`）、6-DOF 无人机撞楼（`uav-collision.gif`）及急停多普勒瞬时归零（`doppler-response.gif`）—— 请参阅 **[物理仿真与防穿模验证文档（`docs/physics-simulation.md`）](docs/physics-simulation.md)**。
+
+#### 三维几何一致性与感知-物理同步架构
+
+<div align="center">
+  <img src="docs/media/geometry-consistency.svg" alt="渲染网格、碰撞网格与激光雷达网格三维几何一致性架构图" width="100%" />
+  <br />
+  <sub><strong>同一场景实体统一驱动三套空间锁定的几何表示 —— Render Mesh（Three.js PBR）、Collision Mesh（Rapier3D 120 Hz CCD）与 LiDAR Mesh（<code>three-mesh-bvh</code>），持续向 SLAM 输出严格同步的 4D FMCW 点云与 200 Hz IMU 数据流。</strong></sub>
+</div>
 
 ---
 
@@ -328,6 +390,7 @@ python3 bridge/bridge_server.py --port 8765
 | [快速入门（Getting Started）](docs/getting-started.md) | 环境安装、首次驾驶体验与键鼠/手柄快捷键 |
 | [用户指南（User Guide）](docs/user-guide.md) | 实验模式 A–E、三视口切换、日夜天气与驾驶录制 |
 | [场景编辑器（World Editor）](docs/world-editor.md) | 9 类预设世界、自定义 GLB/OBJ 模型与 OSM GeoJSON 导入 |
+| [物理仿真与防穿模（Physics Simulation）](docs/physics-simulation.md) | 120 Hz Rapier3D 刚体动力学、CCD 防穿模、三维几何一致性与全部 9 组碰撞实机演示 |
 | [传感器设计器（Sensor Designer）](docs/sensor-designer.md) | 视场角、噪声、1550nm/905nm 反射率与 FMCW 拍频 FFT 配置 |
 | [扫描模式手册（Scan Pattern Guide）](docs/scan-patterns.md) | 11 种物理扫描机制数学模型与自定义 CSV 规范 |
 | [数据集指南（Dataset Guide）](docs/datasets.md) | PCD/PLY/CSV/BIN/TUM 导入、字段审计与 Surfel 面元重建 |
@@ -394,7 +457,7 @@ python3 bridge/bridge_server.py --port 8765
 
 ## 开源许可证
 
-> **说明：** 当前仓库尚未提交正式的 `LICENSE` 文件。在二次分发前请查阅 [仓库根目录](https://github.com/Hsief/FMCW-simulator) 或通过 Issue 与作者确认许可协议。*（在仓库维护者正式添加 `LICENSE` 文件之前，本页不展示虚假许可证徽章。）*
+本项目采用 **[MIT License](LICENSE)** 开源协议（Copyright (c) 2026 Hsief）。在遵循 MIT 协议条款的前提下，您可以自由使用、修改、分发并将 FMCW-Sim 用于学术研究、个人项目及商业应用。
 
 ---
 

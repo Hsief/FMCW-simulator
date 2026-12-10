@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="FMCW-Sim 3D Geometry Consistency and Sensor-Physics Synchronization Diagram">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070C18" />
+      <stop offset="50%" stop-color="#0C1426" />
+      <stop offset="100%" stop-color="#08101E" />
+    </linearGradient>
+    <linearGradient id="topCardGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#111C33" />
+      <stop offset="50%" stop-color="#162442" />
+      <stop offset="100%" stop-color="#111C33" />
+    </linearGradient>
+    <linearGradient id="blueAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+    <linearGradient id="greenAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="cyanAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0891B2" />
+    </linearGradient>
+    <linearGradient id="amberAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" />
+    </marker>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#22D3EE" />
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399" />
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8" />
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B" />
+    </marker>
+    <pattern id="gridPattern" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45" />
+    </pattern>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect width="1200" height="540" rx="14" fill="url(#bgGrad)" stroke="#1E293B" stroke-width="1.5" />
+  <rect width="1200" height="540" rx="14" fill="url(#gridPattern)" />
+
+  <!-- Title Bar -->
+  <text x="40" y="38" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" letter-spacing="0.2">
+    3D Geometry Consistency &amp; Sensor–Physics Synchronization
+  </text>
+  <text x="40" y="58" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12">
+    Every scene entity shares one canonical transform and geometry descriptor across Visual PBR Rendering, Rapier3D Collision, and MeshBVH 4D LiDAR Raycasting.
+  </text>
+  <rect x="978" y="22" width="182" height="26" rx="5" fill="#0F172A" stroke="#334155" stroke-width="1" />
+  <circle cx="994" cy="35" r="4" fill="#34D399" />
+  <text x="1006" y="39" fill="#CBD5E1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">
+    SINGLE-SOURCE GEOMETRY
+  </text>
+
+  <!-- TOP LAYER: Canonical Scene Object Source -->
+  <rect x="240" y="76" width="720" height="66" rx="10" fill="url(#topCardGrad)" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.4" />
+  <rect x="240" y="76" width="6" height="66" rx="3" fill="#38BDF8" />
+  <text x="262" y="99" fill="#F1F5F9" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700">
+    Canonical Scene Entity  (SceneObject · TriMeshData · Dynamic RigidBody State)
+  </text>
+  <text x="262" y="119" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">
+    World Pose T(x, y, z, q)  |  Dimensions (L, W, H)  |  Vertices &amp; Indices  |  Velocity (v, ω)  |  1550nm / 905nm Material ID
+  </text>
+  <text x="262" y="135" fill="#64748B" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5">
+    Edits in World Editor or chunk streaming automatically trigger synchronized collider &amp; BVH rebuilds (zero visual/physics drift).
+  </text>
+
+  <!-- Branching Connectors from Canonical Entity to the 3 Synchronized Meshes -->
+  <path d="M 420 142 L 420 162 L 210 162 L 210 184" fill="none" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arrowBlue)" />
+  <path d="M 600 142 L 600 184" fill="none" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrowGreen)" />
+  <path d="M 780 142 L 780 162 L 990 162 L 990 184" fill="none" stroke="#22D3EE" stroke-width="1.8" marker-end="url(#arrowCyan)" />
+
+  <!-- MIDDLE LAYER: 3 Synchronized Mesh Representations -->
+  <!-- CARD 1: Render Mesh -->
+  <g transform="translate(40, 188)">
+    <rect width="340" height="176" rx="10" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="1.3" />
+    <rect width="340" height="4" rx="2" fill="url(#blueAccent)" />
+    <text x="16" y="28" fill="#38BDF8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">01 · RENDER MESH</text>
+    <text x="16" y="47" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700">Three.js PBR Visual Geometry</text>
+
+    <!-- Isometric Overpass/Block visual icon (Shaded PBR) -->
+    <g transform="translate(238, 16)">
+      <polygon points="42,6 82,24 42,42 2,24" fill="#38BDF8" fill-opacity="0.32" stroke="#7DD3FC" stroke-width="1.2" />
+      <polygon points="2,24 42,42 42,68 2,50" fill="#0284C7" fill-opacity="0.45" stroke="#38BDF8" stroke-width="1.2" />
+      <polygon points="82,24 42,42 42,68 82,50" fill="#1E3A5F" fill-opacity="0.7" stroke="#38BDF8" stroke-width="1.2" />
+      <!-- Bridge arch / underpass cutout cue -->
+      <path d="M 14 55 L 14 42 Q 22 36 30 46 L 30 62" fill="#070C18" stroke="#7DD3FC" stroke-width="1" />
+      <text x="42" y="80" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, monospace" font-size="9">PBR Shaded</text>
+    </g>
+
+    <text x="16" y="74" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Albedo, Normal, Roughness, Metalness</text>
+    <text x="16" y="94" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Procedural PBR + GLB / OBJ / OSM import</text>
+    <text x="16" y="114" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Dynamic sun shadows &amp; Day/Night/Rain</text>
+    <text x="16" y="134" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Live debug wireframe &amp; contact overlay</text>
+    <rect x="16" y="146" width="308" height="20" rx="4" fill="#0B1324" stroke="#1E293B" />
+    <text x="24" y="160" fill="#7DD3FC" font-family="ui-monospace, monospace" font-size="10">src/components/Viewport3D.tsx · pbrAssets.ts</text>
+  </g>
+
+  <!-- CARD 2: Collision Mesh -->
+  <g transform="translate(430, 188)">
+    <rect width="340" height="176" rx="10" fill="#0F172A" stroke="#34D399" stroke-opacity="0.6" stroke-width="1.3" />
+    <rect width="340" height="4" rx="2" fill="url(#greenAccent)" />
+    <text x="16" y="28" fill="#34D399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">02 · COLLISION MESH</text>
+    <text x="16" y="47" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700">Rapier3D 120Hz Rigid-Body &amp; CCD</text>
+
+    <!-- Isometric Wireframe Collision Mesh + Pink Contact Points -->
+    <g transform="translate(238, 16)">
+      <polygon points="42,6 82,24 42,42 2,24" fill="#10B981" fill-opacity="0.12" stroke="#34D399" stroke-width="1.3" />
+      <polygon points="2,24 42,42 42,68 2,50" fill="#10B981" fill-opacity="0.08" stroke="#34D399" stroke-width="1.3" />
+      <polygon points="82,24 42,42 42,68 82,50" fill="#10B981" fill-opacity="0.08" stroke="#34D399" stroke-width="1.3" />
+      <!-- Triangulation diagonals -->
+      <line x1="2" y1="24" x2="42" y2="68" stroke="#34D399" stroke-width="0.9" stroke-dasharray="3,2" />
+      <line x1="82" y1="24" x2="42" y2="68" stroke="#34D399" stroke-width="0.9" stroke-dasharray="3,2" />
+      <line x1="42" y1="6" x2="42" y2="42" stroke="#34D399" stroke-width="0.9" stroke-dasharray="3,2" />
+      <!-- Contact points -->
+      <circle cx="22" cy="59" r="3.8" fill="#FB7185" stroke="#FFE4E6" stroke-width="1" />
+      <circle cx="58" cy="59" r="3.8" fill="#FB7185" stroke="#FFE4E6" stroke-width="1" />
+      <text x="42" y="80" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, monospace" font-size="9">Trimesh + CCD</text>
+    </g>
+
+    <text x="16" y="74" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Exact OBB, Trimesh &amp; 56×56 Terrain patches</text>
+    <text x="16" y="94" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Continuous Collision Detection (zero tunnel)</text>
+    <text x="16" y="114" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Vehicle suspension, friction &amp; 6-DOF UAV</text>
+    <text x="16" y="134" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Real impulse &amp; contact manifold tracking</text>
+    <rect x="16" y="146" width="308" height="20" rx="4" fill="#0B1324" stroke="#1E293B" />
+    <text x="24" y="160" fill="#6EE7B7" font-family="ui-monospace, monospace" font-size="10">src/core/physics.ts · @dimforge/rapier3d</text>
+  </g>
+
+  <!-- CARD 3: LiDAR Mesh -->
+  <g transform="translate(820, 188)">
+    <rect width="340" height="176" rx="10" fill="#0F172A" stroke="#22D3EE" stroke-opacity="0.55" stroke-width="1.3" />
+    <rect width="340" height="4" rx="2" fill="url(#cyanAccent)" />
+    <text x="16" y="28" fill="#22D3EE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">03 · LIDAR RAYCAST MESH</text>
+    <text x="16" y="47" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="700">MeshBVH 4D FMCW Intersector</text>
+
+    <!-- Isometric BVH Rays + Doppler hit dots -->
+    <g transform="translate(238, 16)">
+      <polygon points="42,6 82,24 42,42 2,24" fill="#0E7490" fill-opacity="0.16" stroke="#22D3EE" stroke-width="1.1" stroke-dasharray="4,2" />
+      <polygon points="2,24 42,42 42,68 2,50" fill="#0E7490" fill-opacity="0.14" stroke="#22D3EE" stroke-width="1.1" stroke-dasharray="4,2" />
+      <polygon points="82,24 42,42 42,68 82,50" fill="#0E7490" fill-opacity="0.14" stroke="#22D3EE" stroke-width="1.1" stroke-dasharray="4,2" />
+      <!-- Laser rays -->
+      <line x1="-10" y1="62" x2="18" y2="38" stroke="#22D3EE" stroke-width="1.1" opacity="0.85" />
+      <line x1="-10" y1="62" x2="36" y2="50" stroke="#38BDF8" stroke-width="1.1" opacity="0.85" />
+      <line x1="-10" y1="62" x2="54" y2="26" stroke="#F97316" stroke-width="1.1" opacity="0.85" />
+      <circle cx="18" cy="38" r="2.6" fill="#22D3EE" />
+      <circle cx="36" cy="50" r="2.6" fill="#38BDF8" />
+      <circle cx="54" cy="26" r="2.6" fill="#F97316" />
+      <text x="42" y="80" text-anchor="middle" fill="#67E8F9" font-family="ui-monospace, monospace" font-size="9">BVH + Doppler</text>
+    </g>
+
+    <text x="16" y="74" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Exact triangle-level three-mesh-bvh hits</text>
+    <text x="16" y="94" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• Per-point Doppler: u · (v_target − v_ego)</text>
+    <text x="16" y="114" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• 11 physical scan patterns + motion skew</text>
+    <text x="16" y="134" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, sans-serif" font-size="11.5">• 1550 nm / 905 nm optical reflectance table</text>
+    <rect x="16" y="146" width="308" height="20" rx="4" fill="#0B1324" stroke="#1E293B" />
+    <text x="24" y="160" fill="#67E8F9" font-family="ui-monospace, monospace" font-size="10">src/core/meshBvh.ts · sensor.ts · scanPatterns.ts</text>
+  </g>
+
+  <!-- Horizontal Synchronization Lock Arrows between the 3 cards -->
+  <line x1="382" y1="276" x2="428" y2="276" stroke="#64748B" stroke-width="1.6" stroke-dasharray="3,3" marker-start="url(#arrowSlate)" marker-end="url(#arrowSlate)" />
+  <line x1="772" y1="276" x2="818" y2="276" stroke="#64748B" stroke-width="1.6" stroke-dasharray="3,3" marker-start="url(#arrowSlate)" marker-end="url(#arrowSlate)" />
+  <rect x="387" y="253" width="36" height="16" rx="3" fill="#0F172A" stroke="#334155" />
+  <text x="405" y="264" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700">SYNC</text>
+  <rect x="777" y="253" width="36" height="16" rx="3" fill="#0F172A" stroke="#334155" />
+  <text x="795" y="264" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700">SYNC</text>
+
+  <!-- Vertical Connectors to Bottom Closed-Loop Data Flow -->
+  <path d="M 600 364 L 600 388 L 170 388 L 170 404" fill="none" stroke="#34D399" stroke-width="1.6" marker-end="url(#arrowGreen)" />
+  <path d="M 990 364 L 990 388 L 460 388 L 460 404" fill="none" stroke="#22D3EE" stroke-width="1.6" marker-end="url(#arrowCyan)" />
+
+  <!-- BOTTOM LAYER: Closed-Loop Runtime Data Flow -->
+  <text x="40" y="394" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700" letter-spacing="0.6">
+    CLOSED-LOOP SENSOR–PHYSICS RUNTIME DATA FLOW
+  </text>
+
+  <!-- Step 1: Physics Engine -->
+  <g transform="translate(40, 408)">
+    <rect width="260" height="104" rx="8" fill="#0F172A" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.2" />
+    <text x="14" y="24" fill="#34D399" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">1. RAPIER3D PHYSICS (120 Hz)</text>
+    <text x="14" y="45" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">Solves rigid-body pose T_ego(t),</text>
+    <text x="14" y="62" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">velocity (v, ω), terrain slopes,</text>
+    <text x="14" y="79" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">&amp; CCD collision impulses.</text>
+    <text x="14" y="96" fill="#6EE7B7" font-family="ui-monospace, monospace" font-size="9.5">Outputs: Exact Ground Truth State</text>
+  </g>
+
+  <line x1="302" y1="460" x2="328" y2="460" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrowGreen)" />
+
+  <!-- Step 2: FMCW LiDAR -->
+  <g transform="translate(332, 408)">
+    <rect width="260" height="104" rx="8" fill="#0F172A" stroke="#22D3EE" stroke-opacity="0.55" stroke-width="1.2" />
+    <text x="14" y="24" fill="#22D3EE" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">2. FMCW LIDAR (10–20 Hz)</text>
+    <text x="14" y="45" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">Raycasts MeshBVH at each ray</text>
+    <text x="14" y="62" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">timestamp t + Δt_i; velocity drop</text>
+    <text x="14" y="79" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">at impact snaps Doppler v_r → 0.</text>
+    <text x="14" y="96" fill="#67E8F9" font-family="ui-monospace, monospace" font-size="9.5">Outputs: 4D Points (x,y,z,I,v_r,t)</text>
+  </g>
+
+  <line x1="594" y1="460" x2="620" y2="460" stroke="#22D3EE" stroke-width="1.8" marker-end="url(#arrowCyan)" />
+
+  <!-- Step 3: 200Hz IMU -->
+  <g transform="translate(624, 408)">
+    <rect width="248" height="104" rx="8" fill="#0F172A" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.2" />
+    <text x="14" y="24" fill="#FBBF24" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">3. 6-AXIS IMU (200 Hz)</text>
+    <text x="14" y="45" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">Samples specific force a_body &amp;</text>
+    <text x="14" y="62" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">gyro ω_body from physics twist,</text>
+    <text x="14" y="79" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">capturing impact deceleration spikes.</text>
+    <text x="14" y="96" fill="#FDE68A" font-family="ui-monospace, monospace" font-size="9.5">Outputs: Noisy Accel/Gyro + Bias RW</text>
+  </g>
+
+  <line x1="874" y1="460" x2="900" y2="460" stroke="#F59E0B" stroke-width="1.8" marker-end="url(#arrowAmber)" />
+
+  <!-- Step 4: SLAM & Evaluation -->
+  <g transform="translate(904, 408)">
+    <rect width="256" height="104" rx="8" fill="#0F172A" stroke="#A78BFA" stroke-opacity="0.6" stroke-width="1.2" />
+    <text x="14" y="24" fill="#C4B5FD" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">4. SLAM &amp; BENCHMARKING</text>
+    <text x="14" y="45" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">7 built-in solvers &amp; Python/C++/ROS2</text>
+    <text x="14" y="62" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">bridge consume ONLY sensor frames</text>
+    <text x="14" y="79" fill="#E2E8F0" font-family="ui-sans-serif, sans-serif" font-size="11.5">(strict zero GT leakage) → ATE / RPE.</text>
+    <text x="14" y="96" fill="#DDD6FE" font-family="ui-monospace, monospace" font-size="9.5">Outputs: Est Trajectory &amp; Surfel Map</text>
+  </g>
+</svg>

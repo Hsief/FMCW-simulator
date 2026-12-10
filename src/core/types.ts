@@ -667,6 +667,7 @@ export interface PhysicsColliderDebugItem {
   quaternion: Quat;
   halfExtents: Vec3;
   isTrimesh?: boolean;
+  triMeshData?: TriMeshData;
 }
 
 export interface PhysicsTelemetry {

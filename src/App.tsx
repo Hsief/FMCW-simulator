@@ -49,6 +49,7 @@ import {
   EgoTrajectoryController,
   evaluateObjectStateAtTime,
   nextObjectId,
+  rebuildCollidersForObject,
 } from './core/scenes';
 import { ImuSimulator, simulateFmcwScan } from './core/sensor';
 import { createSlamAlgorithm } from './core/slam/algorithms';
@@ -507,7 +508,6 @@ export default function App() {
             },
           },
         });
-        phys.spawnEgo(sp.position, sp.yawRad);
         phys.clearCollisionCounters();
         setPhysicsTelemetry(phys.getTelemetry());
         setPhysicsDebugColliders(phys.getColliderDebugItems(120));
@@ -995,7 +995,13 @@ export default function App() {
   };
 
   const handleUpdateObject = (id: string, patch: Partial<SceneObject>) => {
-    setCustomObjects((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+    setCustomObjects((prev) =>
+      prev.map((o) => {
+        if (o.id !== id) return o;
+        const merged = { ...o, ...patch };
+        return patch.dimensions || patch.scale ? rebuildCollidersForObject(merged) : merged;
+      })
+    );
   };
 
   const handleDuplicateObject = (id: string) => {

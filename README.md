@@ -17,6 +17,7 @@
   <a href="https://github.com/Hsief/FMCW-simulator/network/members"><img src="https://img.shields.io/github/forks/Hsief/FMCW-simulator?style=flat-square&color=38BDF8" alt="GitHub Forks" /></a>
   <a href="https://github.com/Hsief/FMCW-simulator/issues"><img src="https://img.shields.io/github/issues/Hsief/FMCW-simulator?style=flat-square&color=F97316" alt="GitHub Issues" /></a>
   <a href="https://github.com/Hsief/FMCW-simulator/commits"><img src="https://img.shields.io/github/last-commit/Hsief/FMCW-simulator?style=flat-square&color=10B981" alt="Last Commit" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
   <br />
   <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
@@ -30,6 +31,7 @@
 
 <p>
   <a href="#live-demonstration"><strong>Live Demo</strong></a> ·
+  <a href="#physics-based-world--collision-dynamics"><strong>Physics &amp; CCD</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#documentation"><strong>Documentation</strong></a> ·
   <a href="#highlights"><strong>Features</strong></a> ·
@@ -154,6 +156,66 @@
     </td>
   </tr>
 </table>
+
+---
+
+### Physics-Based World & Collision Dynamics
+
+FMCW-Sim is not just a LiDAR point-cloud generator — it is a physically interactive open-world simulation platform driven by **120 Hz Rapier3D rigid-body physics** with anti-tunneling protection and strict render/collider/raycast geometry consistency:
+
+- **Rigid-Body Dynamics** — Full 120 Hz fixed-timestep rigid-body dynamics (`dt = 1/120 s`, up to 12 substeps/frame) with mass, inertia, damping, and gravity constraints.
+- **Continuous Collision Detection (CCD)** — Swept anti-tunneling CCD enabled on ego vehicles, UAVs, and dynamic traffic actors to prevent high-speed pass-through against thin walls and guardrails.
+- **Collision Response** — Impulse-based contact resolution with velocity change, friction, restitution, live contact manifolds, impulse telemetry (`N·s`), and penetration depth (`cm`) tracking.
+- **Vehicle Dynamics** — Ackermann steering, drive/brake longitudinal forces, tire lateral cornering grip, surface friction, and chassis pitch/roll suspension response.
+- **6-DOF UAV Dynamics** — Full 6-DOF aerial thrust, yaw control, attitude stabilization, altitude hold, and selectable collision policies (`stop` / `bounce` / `crash_fall` / `abort`).
+- **Terrain Interaction** — Live `56 × 56` dynamic Rapier3D terrain Trimesh patches for continuous ground contact, mountain switchbacks, slopes, and gravity constraints.
+- **Dynamic Object Interaction** — Real rigid-body momentum transfer and collision response between ego carriers and moving traffic vehicles, trucks, and custom dynamic objects.
+- **Sensor–Physics Synchronization** — 4D FMCW LiDAR raycasting, per-point radial Doppler velocity, and 200 Hz 6-axis IMU measurements are strictly driven by the live Rapier3D physics state.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/wall-collision.gif" alt="Frontal Wall Collision & Contact Response" width="100%" />
+      <br />
+      <strong>Frontal Wall Collision &amp; Contact Response</strong>
+      <br />
+      <sub>Live impact into a concrete wall (<code>imp = 115.4 N·s</code>, <code>pen = 0.0 cm</code>) with contact point markers and zero pass-through.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/high-speed-ccd.gif" alt="High-Speed Thin-Wall CCD Anti-Tunneling" width="100%" />
+      <br />
+      <strong>High-Speed Thin-Wall CCD (Anti-Tunneling)</strong>
+      <br />
+      <sub>High-speed impact against a razor-thin <code>0.25 m</code> wall with Rapier3D CCD enabled (<code>pen = 0.0 cm</code>, zero tunneling).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/bridge-driving.gif" alt="Passable Overpass Bridge Over and Under" width="100%" />
+      <br />
+      <strong>Passable Overpass Bridge (Over &amp; Under)</strong>
+      <br />
+      <sub>Exact non-convex Trimesh collision: climb smoothly over the elevated ramp (<code>pitch = -11°</code>) and drive cleanly underneath the bridge span.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/physics/collision-debug.gif" alt="Live Physics Collider & Contact Point Debug Overlay" width="100%" />
+      <br />
+      <strong>Live Collider Wireframes &amp; Contact Debug</strong>
+      <br />
+      <sub>Toggle <code>Phys</code> to inspect real-time OBB colliders, exact emerald Trimesh triangles, and rose-red contact manifolds.</sub>
+    </td>
+  </tr>
+</table>
+
+> **See all 9 live-captured physics verification demos** — including dynamic vehicle-to-vehicle collision (`vehicle-collision.gif`), highway guardrail scraping (`guardrail-collision.gif`), mountain terrain driving (`terrain-driving.gif`), 6-DOF UAV building collision (`uav-collision.gif`), and synchronized 4D Doppler braking (`doppler-response.gif`) — in **[Physics Simulation & Collision Verification (`docs/physics-simulation.md`)](docs/physics-simulation.md)**.
+
+#### 3D Geometry Consistency & Sensor–Physics Pipeline
+
+<div align="center">
+  <img src="docs/media/geometry-consistency.svg" alt="3D Geometry Consistency across Render Mesh, Collision Mesh, and LiDAR Mesh" width="100%" />
+  <br />
+  <sub><strong>One canonical scene entity drives three spatially locked representations — Render Mesh (Three.js PBR), Collision Mesh (Rapier3D 120 Hz CCD), and LiDAR Mesh (<code>three-mesh-bvh</code>) — feeding synchronized 4D FMCW LiDAR &amp; 200 Hz IMU streams into SLAM.</strong></sub>
+</div>
 
 ---
 
@@ -328,6 +390,7 @@ python3 bridge/bridge_server.py --port 8765
 | [Getting Started](docs/getting-started.md) | Installation, first drive, and keyboard/gamepad shortcuts |
 | [User Guide](docs/user-guide.md) | Modes A–E, multi-viewport layout, Day/Night weather, and recording |
 | [World Editor](docs/world-editor.md) | Scene presets, custom GLB/OBJ models, and OSM GeoJSON import |
+| [Physics Simulation](docs/physics-simulation.md) | 120 Hz Rapier3D rigid-body dynamics, CCD anti-tunneling, 3D geometry consistency, and all 9 live collision demos |
 | [Sensor Designer](docs/sensor-designer.md) | Configuring FOV, noise, 1550nm/905nm reflectivity, and FMCW FFT |
 | [Scan Pattern Guide](docs/scan-patterns.md) | Mathematical schedules for all 11 scan mechanisms and CSV format |
 | [Dataset Guide](docs/datasets.md) | PCD/PLY/CSV/BIN/TUM ingestion, integrity audit, and surfel rescan |
@@ -394,7 +457,7 @@ Created and maintained by **[@Hsief](https://github.com/Hsief)**.
 
 ## License
 
-> **Notice:** No `LICENSE` file is currently committed in this repository. Please check the [repository root](https://github.com/Hsief/FMCW-simulator) or open an issue to confirm licensing terms before redistributing. *(No license badge is displayed until the repository owner adds an official `LICENSE` file.)*
+This project is licensed under the **[MIT License](LICENSE)** — Copyright (c) 2026 Hsief. You are free to use, modify, distribute, and build upon FMCW-Sim for academic, personal, and commercial projects under the terms of the MIT License.
 
 ---
 
