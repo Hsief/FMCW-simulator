@@ -20,47 +20,51 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Setup Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
       - name: Install Node dependencies
-        run: npm ci
+        run: bun install --frozen-lockfile
 
       - name: Verify open-licensed asset manifest
-        run: npm run assets:verify
+        run: bun run assets:verify
 
       - name: TypeScript strict type-check
-        run: npm run lint
+        run: bun run lint
 
       - name: Run core, physics (Rapier3D CCD), scan engine & challenge unit tests
-        run: npm run test
+        run: bun run test
 
       - name: Run hardened local external algorithm bridge tests
         run: python3 bridge/test_bridge.py
 
       - name: Verify production Vite build (default & GitHub Pages subpath)
         run: |
-          npm run build
-          VITE_BASE_PATH=/FMCW-simulator/ npm run build
+          bun run build
+          VITE_BASE_PATH=/FMCW-simulator/ bun run build
 
       - name: Headless browser smoke test (Play Mode & Research Mode)
         run: |
-          npx --yes playwright install chromium
-          npx vite preview --port 4173 --host 127.0.0.1 &
+          npm install --prefix "$RUNNER_TEMP/fmcw-playwright" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/fmcw-playwright/node_modules/.bin/playwright" install --with-deps chromium
+          VITE_BASE_PATH=/FMCW-simulator/ bun run preview --port 4173 --host 127.0.0.1 &
           SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           sleep 3
-          node -e "
+          NODE_PATH="$RUNNER_TEMP/fmcw-playwright/node_modules" node -e "
             const { chromium } = require('playwright');
             (async () => {
               const browser = await chromium.launch();
               const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
               const errors = [];
               page.on('pageerror', (e) => errors.push(e.message));
-              await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+              await page.goto('http://127.0.0.1:4173/FMCW-simulator/', { waitUntil: 'domcontentloaded' });
               await page.waitForTimeout(2000);
               const title = await page.title();
               if (!title.includes('FMCW')) throw new Error('Unexpected title: ' + title);
@@ -69,4 +73,3 @@ jobs:
               console.log('Browser smoke test passed:', title);
             })().catch((err) => { console.error(err); process.exit(1); });
           "
-          kill $SERVER_PID || true
