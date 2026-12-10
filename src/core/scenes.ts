@@ -29,6 +29,7 @@ import {
   wrapAnglePi,
 } from './math';
 import type {
+  AssetPresetId,
   CarrierType,
   EgoMotionConfig,
   FmcwLidarConfig,
@@ -45,6 +46,7 @@ import type {
   Vec3,
   WorldDimensionsConfig,
 } from './types';
+import { buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import { WORLD_PRESET_META, createDetailedBuilding, evaluateTerrainHeight, evaluateTerrainNormal } from './world';
 
 let uidCounter = 1;
@@ -179,18 +181,28 @@ export function createVehicleObject(
   motionPattern: MotionPattern = 'constant_velocity',
   patrolRange = 180,
   color = '#D97706',
-  angularVelocity: Vec3 = { x: 0, y: 0, z: 0 }
+  angularVelocity: Vec3 = { x: 0, y: 0, z: 0 },
+  assetPreset: 'sedan' | 'suv' | 'truck' = 'sedan'
 ): SceneObject {
   const isDyn = motionPattern !== 'static' && (vecNorm(velocity) > 0.01 || vecNorm(angularVelocity) > 0.001);
+  const dims =
+    assetPreset === 'truck'
+      ? { x: 8.8, y: 2.5, z: 3.3 }
+      : assetPreset === 'suv'
+      ? { x: 4.8, y: 2.0, z: 1.78 }
+      : { x: 4.55, y: 1.9, z: 1.5 };
+  const massKg = assetPreset === 'truck' ? 6500 : assetPreset === 'suv' ? 2100 : 1550;
   return {
     id,
     name,
     kind: 'vehicle',
     layer: 'dynamic_traffic',
     isDynamic: isDyn,
+    assetPreset,
+    massKg,
     position: { ...pos },
     rotationEuler: { x: 0, y: 0, z: yaw },
-    dimensions: { x: 4.6, y: 1.92, z: 1.58 },
+    dimensions: dims,
     color,
     reflectivity: 0.88,
     motionPattern,
@@ -199,8 +211,8 @@ export function createVehicleObject(
     angularVelocity: { ...angularVelocity },
     patrolRange,
     colliders: [
-      { kind: 'obb', offset: { x: 0, y: 0, z: 0.55 }, size: { x: 2.3, y: 0.96, z: 0.42 }, reflectivity: 0.88 },
-      { kind: 'obb', offset: { x: -0.2, y: 0, z: 1.24 }, size: { x: 1.18, y: 0.84, z: 0.32 }, reflectivity: 0.65 },
+      { kind: 'obb', offset: { x: 0, y: 0, z: dims.z * 0.35 }, size: { x: dims.x * 0.5, y: dims.y * 0.5, z: dims.z * 0.28 }, reflectivity: 0.88 },
+      { kind: 'obb', offset: { x: -0.2, y: 0, z: dims.z * 0.78 }, size: { x: dims.x * 0.28, y: dims.y * 0.44, z: dims.z * 0.22 }, reflectivity: 0.65 },
     ],
   };
 }
@@ -297,6 +309,68 @@ export function createCustomObject(kind: ObjectKind, pos: Vec3): SceneObject {
     default:
       return createWallObject(nextObjectId('bar'), '护栏路障', pos, { x: 6.0, y: 0.6, z: 1.1 }, 0, '#64748B');
   }
+}
+
+export function createAssetLibraryObject(preset: AssetPresetId, pos: Vec3): SceneObject {
+  if (preset === 'glass_skyscraper') {
+    return createDetailedBuilding(nextObjectId('sky'), '玻璃幕墙摩天楼', pos, { x: 24, y: 22, z: 38 }, 0, '#33485E', undefined, 'glass_skyscraper');
+  }
+  if (preset === 'office_tower') {
+    return createDetailedBuilding(nextObjectId('off'), '现代商业办公楼', pos, { x: 22, y: 18, z: 22 }, 0, '#9AA3AE', undefined, 'office_tower');
+  }
+  if (preset === 'residential_brick') {
+    return createDetailedBuilding(nextObjectId('res'), '砖石住宅楼', pos, { x: 20, y: 16, z: 14 }, 0, '#8B5A47', undefined, 'residential_brick');
+  }
+  if (preset === 'sedan' || preset === 'suv' || preset === 'truck') {
+    const col = preset === 'truck' ? '#D97706' : preset === 'suv' ? '#2563EB' : '#E11D48';
+    const label = preset === 'truck' ? '重型厢式卡车' : preset === 'suv' ? '精细 SUV' : '精细轿车';
+    return createVehicleObject(nextObjectId(preset), label, pos, 0, { x: 8.5, y: 0, z: 0 }, 'ping_pong', 80, col, { x: 0, y: 0, z: 0 }, preset);
+  }
+  if (preset === 'overpass_bridge') {
+    const triMeshData = buildOverpassBridgeTriMesh(5.4, 24, 28, 12);
+    return {
+      id: nextObjectId('bridge'),
+      name: '可通行立交桥 (桥上+桥下)',
+      kind: 'wall',
+      layer: 'road_infra',
+      isDynamic: false,
+      assetPreset: 'overpass_bridge',
+      triMeshData,
+      position: { ...pos },
+      rotationEuler: { x: 0, y: 0, z: 0 },
+      dimensions: { x: 80, y: 12, z: 6.5 },
+      color: '#6D7682',
+      reflectivity: 0.76,
+      motionPattern: 'static',
+      velocity: { x: 0, y: 0, z: 0 },
+      angularVelocity: { x: 0, y: 0, z: 0 },
+      colliders: [{ kind: 'obb', offset: { x: 0, y: 0, z: 3.25 }, size: { x: 40, y: 6, z: 3.25 }, reflectivity: 0.76 }],
+    };
+  }
+  if (preset === 'hollow_tunnel') {
+    const triMeshData = buildHollowTunnelTriMesh(48, 7.2, 5.4);
+    return {
+      id: nextObjectId('tunnel'),
+      name: '可穿行中空隧道段',
+      kind: 'wall',
+      layer: 'road_infra',
+      isDynamic: false,
+      assetPreset: 'hollow_tunnel',
+      triMeshData,
+      position: { ...pos },
+      rotationEuler: { x: 0, y: 0, z: 0 },
+      dimensions: { x: 48, y: 16, z: 6.2 },
+      color: '#525D6B',
+      reflectivity: 0.7,
+      motionPattern: 'static',
+      velocity: { x: 0, y: 0, z: 0 },
+      angularVelocity: { x: 0, y: 0, z: 0 },
+      colliders: [{ kind: 'obb', offset: { x: 0, y: 0, z: 3.1 }, size: { x: 24, y: 8, z: 3.1 }, reflectivity: 0.7 }],
+    };
+  }
+  const tree = createTreeObject(nextObjectId('oak'), '城市阔叶行道树', pos, 0.25, 6.5, 2.2);
+  tree.assetPreset = 'oak_tree';
+  return tree;
 }
 
 export function rebuildCollidersForObject(obj: SceneObject): SceneObject {
@@ -433,6 +507,13 @@ export function evaluateObjectStateAtTime(
     return evaluateTerrainHeight(terrainPreset, x, y, terrainAmpM);
   };
 
+  const meshMeta = {
+    meshCacheKey: obj.importedAssetId ? `imported_${obj.importedAssetId}` : undefined,
+    assetPreset: obj.assetPreset,
+    dimensions: obj.dimensions,
+    triMeshData: obj.triMeshData,
+  };
+
   if (!obj.isDynamic || obj.motionPattern === 'static') {
     return {
       id: obj.id,
@@ -444,6 +525,7 @@ export function evaluateObjectStateAtTime(
       linearVelocityWorld: { x: 0, y: 0, z: 0 },
       angularVelocityWorld: { x: 0, y: 0, z: 0 },
       colliders: obj.colliders,
+      ...meshMeta,
     };
   }
 
@@ -464,6 +546,7 @@ export function evaluateObjectStateAtTime(
         linearVelocityWorld: { x: 0, y: 0, z: 0 },
         angularVelocityWorld: { ...obj.angularVelocity },
         colliders: obj.colliders,
+        ...meshMeta,
       };
     }
     const span = obj.patrolRange && obj.patrolRange > 5 ? obj.patrolRange : 220;
@@ -479,6 +562,7 @@ export function evaluateObjectStateAtTime(
       linearVelocityWorld: { ...obj.velocity },
       angularVelocityWorld: { ...obj.angularVelocity },
       colliders: obj.colliders,
+      ...meshMeta,
     };
   }
 
@@ -501,6 +585,7 @@ export function evaluateObjectStateAtTime(
       linearVelocityWorld: linVel,
       angularVelocityWorld: { ...obj.angularVelocity },
       colliders: obj.colliders,
+      ...meshMeta,
     };
   }
 
@@ -527,11 +612,11 @@ export function evaluateObjectStateAtTime(
       linearVelocityWorld: linVel,
       angularVelocityWorld: { x: 0, y: 0, z: omega },
       colliders: obj.colliders,
+      ...meshMeta,
     };
   }
 
   if (obj.motionPattern === 'bezier_path' && obj.waypoints && obj.waypoints.length >= 3) {
-    // Cubic/Quadratic Bezier patrol along waypoints
     const pts = obj.waypoints;
     const p0 = pts[0], p1 = pts[1], p2 = pts[2], p3 = pts[3] ?? pts[2];
     const speed = Math.max(1, vecNorm(obj.velocity));
@@ -555,6 +640,7 @@ export function evaluateObjectStateAtTime(
       linearVelocityWorld: { x: dx, y: dy, z: dz },
       angularVelocityWorld: { x: 0, y: 0, z: 0 },
       colliders: obj.colliders,
+      ...meshMeta,
     };
   }
 
@@ -568,6 +654,7 @@ export function evaluateObjectStateAtTime(
     linearVelocityWorld: { ...obj.velocity },
     angularVelocityWorld: { ...obj.angularVelocity },
     colliders: obj.colliders,
+    ...meshMeta,
   };
 }
 

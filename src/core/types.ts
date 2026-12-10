@@ -90,6 +90,29 @@ export interface DetailedGeometryPart {
   metalness?: number;
 }
 
+export type AssetPresetId =
+  | 'glass_skyscraper'
+  | 'office_tower'
+  | 'residential_brick'
+  | 'industrial_hall'
+  | 'sedan'
+  | 'suv'
+  | 'truck'
+  | 'ego_av'
+  | 'overpass_bridge'
+  | 'hollow_tunnel'
+  | 'streetlight'
+  | 'traffic_light'
+  | 'oak_tree'
+  | 'pine_tree';
+
+export interface TriMeshData {
+  vertices: Float32Array;
+  indices: Uint32Array;
+  reflectivity: number;
+  materialTag?: string;
+}
+
 export interface SceneObject {
   id: string;
   name: string;
@@ -110,8 +133,14 @@ export interface SceneObject {
   angularVelocity: Vec3;
   patrolRange?: number;
   waypoints?: Vec3[];
+  /** High-detail procedural PBR asset preset */
+  assetPreset?: AssetPresetId;
   /** Custom imported GLTF/OBJ mesh identifier (rendered via imported mesh cache) */
   importedAssetId?: string;
+  /** Synchronized triangle-mesh soup shared by Rapier3D physics & three-mesh-bvh LiDAR */
+  triMeshData?: TriMeshData;
+  /** Rigid-body mass for dynamic actors [kg] */
+  massKg?: number;
   /** Exact analytical ray-intersection colliders in object local frame */
   colliders: ColliderPrimitive[];
   /** Optional extra visual/geometric detail parts */
@@ -125,6 +154,11 @@ export interface ObjectStateAtTime {
   linearVelocityWorld: Vec3;
   angularVelocityWorld: Vec3;
   colliders: ColliderPrimitive[];
+  /** Optional asset preset or mesh key for three-mesh-bvh triangle raycasting */
+  meshCacheKey?: string;
+  assetPreset?: AssetPresetId;
+  dimensions?: Vec3;
+  triMeshData?: TriMeshData;
 }
 
 export interface WorldDimensionsConfig {
@@ -473,6 +507,72 @@ export type PointColorMode = 'height' | 'range' | 'intensity' | 'doppler' | 'tim
 export type CameraMode = 'god' | 'first_person' | 'third_person' | 'lidar_view' | 'free_fly' | 'top_down';
 export type SceneDisplayMode = 'solid' | 'translucent' | 'wireframe' | 'hidden';
 
+export type TimeOfDayPreset = 'day' | 'dusk' | 'night';
+export type WeatherPreset = 'clear' | 'overcast' | 'rain' | 'fog';
+
+export interface WorldEnvironmentConfig {
+  timeOfDay: TimeOfDayPreset;
+  weather: WeatherPreset;
+}
+
+export type UavCollisionMode = 'stop' | 'bounce' | 'crash_fall' | 'abort_experiment';
+
+export type WorldBackendId =
+  | 'local_three_rapier'
+  | 'custom_mesh_world'
+  | 'surfel_world'
+  | 'carla_bridge'
+  | 'isaac_sim_bridge';
+
+export interface DrivingInputState {
+  throttle: number;  // [0, 1]
+  brake: number;     // [0, 1]
+  reverse: number;   // [0, 1]
+  steer: number;     // [-1, 1] (+1 left, -1 right in ROS Z-up)
+  handbrake: boolean;
+  ascend: number;    // [0, 1] UAV E
+  descend: number;   // [0, 1] UAV Q
+}
+
+export interface PhysicsCollisionEvent {
+  id: number;
+  timestamp: number;
+  bodyA: string;
+  bodyB: string;
+  contactPoint: Vec3;
+  normal: Vec3;
+  impulse: number;
+  penetrationDepth: number;
+}
+
+export interface PhysicsColliderDebugItem {
+  id: string;
+  kind: 'static' | 'dynamic' | 'ego';
+  position: Vec3;
+  quaternion: Quat;
+  halfExtents: Vec3;
+  isTrimesh?: boolean;
+}
+
+export interface PhysicsTelemetry {
+  initialized: boolean;
+  stepHz: number;
+  stepTimeMs: number;
+  activeStaticBodies: number;
+  activeDynamicBodies: number;
+  loadedChunks: number;
+  collisionCount: number;
+  maxPenetrationM: number;
+  lastCollision: PhysicsCollisionEvent | null;
+  recentCollisions: PhysicsCollisionEvent[];
+  grounded: boolean;
+  speedMps: number;
+  steeringAngleRad: number;
+  uavCrashed: boolean;
+  uavAborted: boolean;
+  contactPoints: Vec3[];
+}
+
 export interface ViewportLayers {
   sceneMode: SceneDisplayMode;
   showLiveScan: boolean;
@@ -484,6 +584,9 @@ export interface ViewportLayers {
   showGtTrajectory: boolean;
   showEstTrajectory: boolean;
   showSensorFrustum: boolean;
+  showPhysicsColliders: boolean;
+  showContactPoints: boolean;
+  multiViewportMode: 'single' | 'triple_split';
   pointSize: number;
   colorMode: PointColorMode;
   cameraMode: CameraMode;
@@ -515,7 +618,7 @@ export interface DatasetSequenceFrame {
 export interface ManagedDataset {
   id: string;
   name: string;
-  sourceFormat: 'pcd' | 'ply' | 'csv' | 'bin' | 'tum' | 'boreas_rt_sample' | 'fmcw_lio_sample';
+  sourceFormat: 'pcd' | 'ply' | 'csv' | 'bin' | 'tum' | 'boreas_rt_sample' | 'fmcw_lio_sample' | 'recorded_drive';
   createdAt: string;
   readOnly: boolean;
   dataHash: string;

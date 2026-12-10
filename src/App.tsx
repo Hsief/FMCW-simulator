@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
+  Car,
   Cpu,
   Database,
   FlaskConical,
@@ -15,9 +16,11 @@ import {
   StepForward,
 } from 'lucide-react';
 import { AlgorithmHubView } from './components/AlgorithmHubView';
+import { AuxPointCloudViewport } from './components/AuxPointCloudViewport';
 import { BatchExperimentView } from './components/BatchExperimentView';
 import { BottomTelemetryDock } from './components/BottomTelemetryDock';
 import { DatasetCenterView } from './components/DatasetCenterView';
+import { DrivingHudOverlay } from './components/DrivingHudOverlay';
 import { ExportAndAdapterView } from './components/ExportAndAdapterView';
 import { LeftConfigPanel } from './components/LeftConfigPanel';
 import { RightSlamPanel } from './components/RightSlamPanel';
@@ -28,9 +31,11 @@ import {
   getBuiltinPluginById,
 } from './core/algorithmRegistry';
 import { LocalBridgeClient, type BridgeConnectionState } from './core/bridgeClient';
+import { computeDataHash, inspectDatasetIntegrity } from './core/dataset';
 import { evaluateFrame, summarizeSequence } from './core/evaluation';
 import { exportProjectSnapshotJson, parseProjectSnapshotJson, triggerTextDownload } from './core/export';
-import { quatIdentity, SeededRandom } from './core/math';
+import { eulerZYXFromQuat, quatIdentity, quatRotateVec, SeededRandom } from './core/math';
+import { createZeroDrivingInput, initRapierPhysics, PhysicsWorldManager } from './core/physics';
 import {
   buildDynamicActorsForPreset,
   createDefaultEgoConfig,
@@ -45,7 +50,11 @@ import { ImuSimulator, simulateFmcwScan } from './core/sensor';
 import { createSlamAlgorithm } from './core/slam/algorithms';
 import type {
   AlgorithmPluginEntry,
+  CameraMode,
+  CarrierType,
   ConsoleLogEntry,
+  DatasetSequenceFrame,
+  DrivingInputState,
   EgoMotionConfig,
   ExperimentMode,
   FmcwLidarConfig,
@@ -53,6 +62,8 @@ import type {
   GroundTruthState,
   ImuConfig,
   ManagedDataset,
+  PhysicsColliderDebugItem,
+  PhysicsTelemetry,
   Pose6D,
   ReconstructedWorldSummary,
   RecordedFrame,
@@ -61,10 +72,13 @@ import type {
   SlamAlgorithm,
   SlamAlgorithmId,
   SlamAlgorithmParams,
+  UavCollisionMode,
   ViewportLayers,
+  WorldBackendId,
   WorldDimensionsConfig,
+  WorldEnvironmentConfig,
 } from './core/types';
-import { WORLD_PRESET_META, WorldChunkManager } from './core/world';
+import { evaluateTerrainHeight, WORLD_PRESET_META, WorldChunkManager } from './core/world';
 import { t, type Locale } from './i18n';
 
 type TopViewId = 'workbench' | 'datasets' | 'algorithms' | 'experiments' | 'export';
@@ -126,6 +140,16 @@ export default function App() {
   const [bottomCollapsed, setBottomCollapsed] = useState(false);
   const [zenMode, setZenMode] = useState(false);
 
+  // PBR Environment, World Backend, Driving Mode & Rapier3D Rigid-Body Physics state
+  const [environment, setEnvironment] = useState<WorldEnvironmentConfig>({ timeOfDay: 'day', weather: 'clear' });
+  const [worldBackendId, setWorldBackendId] = useState<WorldBackendId>('local_three_rapier');
+  const [uavCollisionMode, setUavCollisionMode] = useState<UavCollisionMode>('stop');
+  const [drivingMode, setDrivingMode] = useState(false);
+  const [physicsTelemetry, setPhysicsTelemetry] = useState<PhysicsTelemetry | null>(null);
+  const [physicsDebugColliders, setPhysicsDebugColliders] = useState<PhysicsColliderDebugItem[]>([]);
+  const [isRecordingDrive, setIsRecordingDrive] = useState(false);
+  const [recordedDriveFramesCount, setRecordedDriveFramesCount] = useState(0);
+
   const [layers, setLayers] = useState<ViewportLayers>({
     sceneMode: 'solid',
     showLiveScan: true,
@@ -137,6 +161,9 @@ export default function App() {
     showGtTrajectory: true,
     showEstTrajectory: true,
     showSensorFrustum: true,
+    showPhysicsColliders: false,
+    showContactPoints: true,
+    multiViewportMode: 'single',
     pointSize: 0.36,
     colorMode: 'doppler',
     cameraMode: 'god',
@@ -157,6 +184,7 @@ export default function App() {
   const controllerRef = useRef<EgoTrajectoryController>(
     new EgoTrajectoryController(WORLD_PRESET_META[INITIAL_PRESET].defaultWaypoints, true, INITIAL_PRESET, 0)
   );
+  const physicsMgrRef = useRef<PhysicsWorldManager | null>(null);
   const imuSimRef = useRef<ImuSimulator>(new ImuSimulator(createDefaultImuConfig()));
   const slamRef = useRef<SlamAlgorithm>(createSlamAlgorithm('lidar_imu_fusion'));
   const rngRef = useRef<SeededRandom>(new SeededRandom(2026));
@@ -165,12 +193,72 @@ export default function App() {
   const prevEstPoseRef = useRef<Pose6D | null>(null);
   const logIdRef = useRef<number>(1);
   const keysPressedRef = useRef<Set<string>>(new Set());
+  const drivingModeRef = useRef<boolean>(false);
+  const isRecordingDriveRef = useRef<boolean>(false);
+  const recordedDriveBufferRef = useRef<DatasetSequenceFrame[]>([]);
+
+  drivingModeRef.current = drivingMode;
+  isRecordingDriveRef.current = isRecordingDrive;
 
   const appendLog = useCallback((level: ConsoleLogEntry['level'], message: string) => {
     const now = new Date();
     const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
     setLogs((prev) => [...prev.slice(-120), { id: logIdRef.current++, timestamp: ts, level, message }]);
   }, []);
+
+  // Pre-initialize Rapier3D WASM asynchronously on mount
+  useEffect(() => {
+    initRapierPhysics().catch((err) => {
+      appendLog('error', `Rapier3D 物理引擎初始化失败: ${err instanceof Error ? err.message : String(err)}`);
+    });
+  }, [appendLog]);
+
+  // Helper to instantiate or rebuild the Rapier3D PhysicsWorldManager synchronized with the active 3D world
+  const syncPhysicsWorldFromCurrentScene = useCallback(
+    async (opts?: {
+      preset?: ScenePresetId;
+      dims?: WorldDimensionsConfig;
+      carrier?: CarrierType;
+      uavMode?: UavCollisionMode;
+      objects?: SceneObject[];
+      spawnPose?: Pose6D;
+    }) => {
+      await initRapierPhysics();
+      const usePreset = opts?.preset ?? scenePreset;
+      const useDims = opts?.dims ?? worldDims;
+      const useCarrier = opts?.carrier ?? egoConfig.carrierType;
+      const useUavMode = opts?.uavMode ?? uavCollisionMode;
+      const useObjects = opts?.objects ?? customObjects;
+
+      const meta = WORLD_PRESET_META[usePreset];
+      const phys = new PhysicsWorldManager({
+        fixedDt: 1 / 120,
+        carrierType: useCarrier,
+        uavCollisionMode: useUavMode,
+        terrainPreset: usePreset,
+        terrainAmpM: meta.hasTerrain ? useDims.terrainAmplitudeM : 0,
+        enableGroundPlane: !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
+      });
+
+      const sp = opts?.spawnPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
+      const yaw = eulerZYXFromQuat(sp.quaternion).z;
+      const groundZ = evaluateTerrainHeight(usePreset, sp.position.x, sp.position.y, meta.hasTerrain ? useDims.terrainAmplitudeM : 0);
+      const bodyZ = useCarrier === 'uav' ? Math.max(6.0, sp.position.z) : groundZ + 0.86;
+      phys.spawnEgo({ x: sp.position.x, y: sp.position.y, z: bodyZ }, yaw);
+      phys.syncStaticWorld(
+        chunkMgrRef.current,
+        useObjects.filter((o) => !o.isDynamic),
+        Math.max(lidarConfig.maxRange + 40, 140),
+        1.6
+      );
+      phys.syncDynamicActors(useObjects.filter((o) => o.isDynamic));
+      physicsMgrRef.current = phys;
+      setPhysicsTelemetry(phys.getTelemetry());
+      setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+      return phys;
+    },
+    [scenePreset, worldDims, egoConfig.carrierType, uavCollisionMode, customObjects, lidarConfig.maxRange]
+  );
 
   const activeDataset = useMemo(
     () => datasets.find((d) => d.id === activeDatasetId) ?? datasets[0] ?? null,
@@ -348,17 +436,184 @@ export default function App() {
     }
   }, [resetSimulation]);
 
-  // Keyboard manual driving listener (WASD / Arrow keys when mode === 'manual_drive')
+  // Enter / Exit Interactive Open-World Rapier3D Driving Mode
+  const handleToggleDrivingMode = useCallback(async () => {
+    if (drivingModeRef.current) {
+      setDrivingMode(false);
+      setIsRunning(false);
+      keysPressedRef.current.clear();
+      appendLog('info', '已退出交互式驾驶模式，返回科研工作台视角');
+      return;
+    }
+    try {
+      setExperimentMode('synthetic_sim');
+      await syncPhysicsWorldFromCurrentScene();
+      setDrivingMode(true);
+      setIsRunning(true);
+      setLayers((prev) => ({
+        ...prev,
+        cameraMode:
+          prev.cameraMode === 'god' || prev.cameraMode === 'free_fly' ? 'third_person' : prev.cameraMode,
+      }));
+      appendLog(
+        'info',
+        `已进入 Rapier3D 120Hz 刚体物理驾驶模式 (${egoConfig.carrierType === 'uav' ? '6-DOF UAV' : '自动驾驶车辆'}) · W/S/A/D 驾驶 · C 切视角 · R 重置 · Esc 退出`
+      );
+    } catch (err) {
+      appendLog('error', `无法进入驾驶模式：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [syncPhysicsWorldFromCurrentScene, egoConfig.carrierType, appendLog]);
+
+  const handleResetCarrierPose = useCallback(async () => {
+    const phys = physicsMgrRef.current;
+    if (phys) {
+      const meta = WORLD_PRESET_META[scenePreset];
+      const gz = evaluateTerrainHeight(scenePreset, 0, 0, meta.hasTerrain ? worldDims.terrainAmplitudeM : 0);
+      phys.spawnEgo({ x: 0, y: 0, z: egoConfig.carrierType === 'uav' ? 8.0 : gz + 0.86 }, 0);
+      phys.clearCollisionCounters();
+      setPhysicsTelemetry(phys.getTelemetry());
+      setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+      appendLog('info', '载体刚体位姿已重置至原点 (0, 0)');
+    } else {
+      resetSimulation();
+    }
+  }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, resetSimulation, appendLog]);
+
+  // Drive-to-Dataset Recording (locks raw scans, IMU, physics GT + FNV-1a hash into Dataset Center!)
+  const handleToggleRecordDrive = useCallback(async () => {
+    if (!isRecordingDriveRef.current) {
+      recordedDriveBufferRef.current = [];
+      setRecordedDriveFramesCount(0);
+      setIsRecordingDrive(true);
+      if (!drivingModeRef.current) {
+        await handleToggleDrivingMode();
+      } else if (!isRunning) {
+        setIsRunning(true);
+      }
+      appendLog('info', '开始录制实时驾驶数据集（记录原始 4D FMCW 点云 + IMU + Rapier3D 物理真值）');
+      return;
+    }
+
+    // Stop recording & lock immutable ManagedDataset into Dataset Center
+    setIsRecordingDrive(false);
+    const frames = recordedDriveBufferRef.current;
+    if (frames.length < 2) {
+      appendLog('warn', '录制帧数不足（至少需要 2 帧），未保存数据集');
+      return;
+    }
+
+    const worldCoords: number[] = [];
+    let totalPoints = 0;
+    for (const f of frames) {
+      totalPoints += f.points.length;
+      const p0 = f.referencePose?.position ?? { x: 0, y: 0, z: 0 };
+      const q = f.referencePose?.quaternion ?? quatIdentity();
+      for (let i = 0; i < f.points.length; i += 2) {
+        const pt = f.points[i];
+        const w = quatRotateVec(q, pt);
+        worldCoords.push(p0.x + w.x, p0.y + w.y, p0.z + w.z);
+      }
+    }
+    const accumArr = new Float32Array(worldCoords);
+    const dataHash = computeDataHash(accumArr);
+    const integrity = inspectDatasetIntegrity({
+      frames,
+      hasIntensity: true,
+      hasDoppler: true,
+      hasPerPointTimestamp: true,
+      hasRing: true,
+    });
+    const durationSec = Math.max(0.1, frames[frames.length - 1].timestamp - frames[0].timestamp);
+    const tsTag = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+    const newDs: ManagedDataset = {
+      id: `ds_drive_${scenePreset}_${Date.now()}`,
+      name: `驾驶录制_${WORLD_PRESET_META[scenePreset].nameZh}_${frames.length}帧_${tsTag}`,
+      sourceFormat: 'recorded_drive',
+      createdAt: new Date().toISOString(),
+      readOnly: true,
+      dataHash,
+      frameCount: frames.length,
+      totalPoints,
+      durationSec,
+      integrity,
+      frames,
+      accumulatedPointsWorld: accumArr,
+      calibration: imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention),
+    };
+
+    setDatasets((prev) => [newDs, ...prev]);
+    setActiveDatasetId(newDs.id);
+    recordedDriveBufferRef.current = [];
+    setRecordedDriveFramesCount(0);
+    appendLog(
+      'info',
+      `驾驶数据集已锁定并保存至【数据中心】：${newDs.name} (${frames.length} 帧，${totalPoints} 点，Hash=${dataHash})`
+    );
+  }, [handleToggleDrivingMode, isRunning, scenePreset, lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention, appendLog]);
+
+  // Clean Keyboard Input & Focus Isolation (never hijacks inputs; clears held keys on blur/visibilitychange!)
   useEffect(() => {
-    const down = (e: KeyboardEvent) => keysPressedRef.current.add(e.key.toLowerCase());
-    const up = (e: KeyboardEvent) => keysPressedRef.current.delete(e.key.toLowerCase());
+    const isTypingTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
+    const camCycleOrder: CameraMode[] = ['third_person', 'first_person', 'lidar_view', 'top_down', 'god'];
+
+    const down = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'escape' && drivingModeRef.current) {
+        e.preventDefault();
+        setDrivingMode(false);
+        setIsRunning(false);
+        keysPressedRef.current.clear();
+        appendLog('info', 'Esc 已退出驾驶模式');
+        return;
+      }
+      if (drivingModeRef.current && k === 'c' && !e.repeat) {
+        e.preventDefault();
+        setLayers((prev) => {
+          const idx = camCycleOrder.indexOf(prev.cameraMode);
+          return { ...prev, cameraMode: camCycleOrder[(idx + 1) % camCycleOrder.length] };
+        });
+        return;
+      }
+      if (drivingModeRef.current && k === 'r' && !e.repeat) {
+        e.preventDefault();
+        void handleResetCarrierPose();
+        return;
+      }
+      if (drivingModeRef.current && (k === ' ' || k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright')) {
+        e.preventDefault();
+      }
+      keysPressedRef.current.add(k);
+    };
+
+    const up = (e: KeyboardEvent) => {
+      keysPressedRef.current.delete(e.key.toLowerCase());
+    };
+
+    const clearKeys = () => {
+      keysPressedRef.current.clear();
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) keysPressedRef.current.clear();
+    };
+
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [appendLog, handleResetCarrierPose]);
 
   // Step exactly one simulation / replay frame
   const stepOneFrame = useCallback(() => {
@@ -411,6 +666,128 @@ export default function App() {
       setRecordedFrames((prev) => [...prev, rec]);
       setViewFrameIndex(fIdx);
       setSampledRaysWorld(new Float32Array(0));
+      if (out.mapPointsWorld) setAccumulatedMapPoints(out.mapPointsWorld);
+      frameCounterRef.current = fIdx + 1;
+      prevTruthRef.current = truth;
+      prevEstPoseRef.current = out.pose;
+      return;
+    }
+
+    // Interactive Rapier3D 120Hz Rigid-Body Physics Driving Mode (true forces, CCD, real collisions, live SLAM & recording!)
+    if (drivingModeRef.current && physicsMgrRef.current) {
+      const phys = physicsMgrRef.current;
+      const k = keysPressedRef.current;
+      const vBody = phys.getEgoGroundTruthState(fIdx, fIdx * dt).velocityBody;
+      const fwdVel = vBody.x;
+
+      const wantAccel = k.has('w') || k.has('arrowup');
+      const wantDecelOrRev = k.has('s') || k.has('arrowdown');
+      const driveInput: DrivingInputState = {
+        ...createZeroDrivingInput(),
+        throttle: wantAccel ? 1 : 0,
+        brake: wantDecelOrRev && fwdVel > 0.6 ? 1 : 0,
+        reverse: wantDecelOrRev && fwdVel <= 0.6 ? 1 : 0,
+        steer: (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0),
+        handbrake: k.has(' '),
+        ascend: k.has('e') ? 1 : 0,
+        descend: k.has('q') ? 1 : 0,
+      };
+
+      const tSec = fIdx * dt;
+      const loadedStatic = phys.syncStaticWorld(
+        chunkMgrRef.current,
+        customObjects.filter((o) => !o.isDynamic),
+        Math.max(lidarConfig.maxRange + 40, 140),
+        1.6
+      );
+      phys.syncDynamicActors(customObjects.filter((o) => o.isDynamic));
+      setStreamedStaticObjects(loadedStatic);
+
+      phys.beginFrameWindow();
+      const substeps = Math.max(1, Math.round(dt / phys.fixedDt));
+      phys.stepFixedSubsteps(substeps, driveInput);
+
+      const truth = phys.getEgoGroundTruthState(fIdx, tSec, true);
+      const dynStates = phys.getDynamicObjectStates();
+      const telemetry = phys.getTelemetry();
+      setPhysicsTelemetry(telemetry);
+      setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+
+      const simObjs = [...loadedStatic, ...customObjects];
+      const scanRes = simulateFmcwScan({
+        frameIndex: fIdx,
+        frameTimestamp: tSec,
+        egoTruthAtStart: truth,
+        trajectoryController: controllerRef.current,
+        egoConfig,
+        sceneObjects: simObjs,
+        lidarConfig,
+        rng: rngRef.current,
+        terrainPreset: scenePreset,
+        terrainAmpM: worldDims.terrainAmplitudeM,
+        physicsDynamicStates: dynStates,
+        usePhysicsEgoKinematics: true,
+      });
+
+      const imuSamples = imuSimRef.current.generateSamplesFromPhysicsState(
+        Math.max(0, tSec - dt),
+        tSec,
+        truth,
+        rngRef.current
+      );
+
+      const out = slamRef.current.processFrame({
+        frameIndex: fIdx,
+        timestamp: tSec,
+        dt,
+        scan: scanRes.scan,
+        imuSamples,
+        calibration: cal,
+      });
+
+      const ev = evaluateFrame({
+        truth,
+        prevTruth: prevTruthRef.current,
+        slamOutput: out,
+        prevEstPose: prevEstPoseRef.current,
+        scanTruth: scanRes.truth,
+        gtQuality: 'exact_gt',
+      });
+
+      const rec: RecordedFrame = {
+        frameIndex: fIdx,
+        timestamp: tSec,
+        truth,
+        scan: scanRes.scan,
+        scanClean: scanRes.scanClean,
+        scanTruth: scanRes.truth,
+        imuSamples,
+        slamOutput: out,
+        evaluation: ev,
+        dynamicObjectsSnapshot: dynStates,
+        gtQuality: 'exact_gt',
+      };
+
+      if (isRecordingDriveRef.current) {
+        recordedDriveBufferRef.current.push({
+          frameIndex: recordedDriveBufferRef.current.length,
+          timestamp: tSec,
+          points: scanRes.scan,
+          imuSamples,
+          referencePose: truth.pose,
+          referenceVelocityWorld: truth.velocityWorld,
+        });
+        setRecordedDriveFramesCount(recordedDriveBufferRef.current.length);
+      }
+
+      if (telemetry.uavAborted) {
+        setIsRunning(false);
+        appendLog('error', `UAV 碰撞触发中止策略 (abort_experiment)，实验已自动暂停！`);
+      }
+
+      setRecordedFrames((prev) => [...prev, rec]);
+      setViewFrameIndex(fIdx);
+      setSampledRaysWorld(scanRes.sampledRaysWorld);
       if (out.mapPointsWorld) setAccumulatedMapPoints(out.mapPointsWorld);
       frameCounterRef.current = fIdx + 1;
       prevTruthRef.current = truth;
@@ -777,10 +1154,32 @@ export default function App() {
           })}
         </nav>
 
-        {/* Right: Quick Run Controls + Bilingual Switch */}
+        {/* Right: Interactive Driving Mode + Quick Run Controls + Bilingual Switch */}
         <div className="flex items-center gap-1.5 shrink-0">
           {activeView === 'workbench' && (
             <>
+              <button
+                type="button"
+                onClick={handleToggleDrivingMode}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  drivingMode
+                    ? 'border-emerald-400 bg-emerald-500 text-slate-950 shadow'
+                    : 'border-emerald-600/80 bg-emerald-950/80 text-emerald-200 hover:bg-emerald-900'
+                }`}
+                title={locale === 'zh' ? '进入/退出 Rapier3D 开放世界自由驾驶模式' : 'Enter / Exit Rapier3D Free Driving Mode'}
+              >
+                <Car className="h-3.5 w-3.5" />
+                <span>
+                  {drivingMode
+                    ? locale === 'zh'
+                      ? '退出驾驶'
+                      : 'Exit Drive'
+                    : locale === 'zh'
+                    ? '进入驾驶模式'
+                    : 'Drive Mode'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setIsRunning((v) => !v)}
@@ -801,7 +1200,10 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => resetSimulation()}
+                onClick={() => {
+                  setDrivingMode(false);
+                  resetSimulation();
+                }}
                 className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-300 hover:border-cyan-500"
                 title={t(locale, 'resetSim')}
               >
@@ -868,36 +1270,111 @@ export default function App() {
                   onSaveProject={handleSaveProject}
                   onLoadProjectFile={handleLoadProjectFile}
                   onLog={(lvl, msg) => appendLog(lvl, msg)}
+                  worldBackendId={worldBackendId}
+                  onChangeWorldBackendId={(id) => {
+                    setWorldBackendId(id);
+                    appendLog('info', `已切换世界后端配置：${id}`);
+                  }}
+                  bridgeConnected={bridgeState.connected}
+                  uavCollisionMode={uavCollisionMode}
+                  onChangeUavCollisionMode={(m) => {
+                    setUavCollisionMode(m);
+                    physicsMgrRef.current?.setUavCollisionMode(m);
+                    appendLog('info', `已更新 UAV 碰撞策略为 ${m}`);
+                  }}
                 />
               )}
 
-              <div className="relative flex-1 overflow-hidden">
-                <Viewport3D
-                  locale={locale}
-                  scenePreset={scenePreset}
-                  worldDims={worldDims}
-                  staticObjects={staticObjectsForViewport}
-                  dynamicObjects={dynamicObjectsForViewport}
-                  dynamicStates={fallbackDynStates}
-                  selectedObjectId={selectedObjectId}
-                  onSelectObject={setSelectedObjectId}
-                  egoTruth={fallbackTruth}
-                  latestScan={activeFrame?.scan ?? []}
-                  latestSlamOutput={activeFrame?.slamOutput ?? null}
-                  sampledRaysWorld={sampledRaysWorld}
-                  accumulatedMapPoints={accumulatedMapPoints}
-                  reconstructedSurfels={reconstructedWorld?.surfels ?? []}
-                  gtTrajectory={gtTrajectory}
-                  estTrajectory={estTrajectory}
-                  plannedWaypoints={controllerRef.current.getPreviewPath()}
-                  layers={layers}
-                  onUpdateLayers={(patch) => setLayers((prev) => ({ ...prev, ...patch }))}
-                  importedMeshes={importedMeshes}
-                  zenMode={zenMode}
-                  onToggleZenMode={() => setZenMode((v) => !v)}
-                  simRunning={isRunning}
-                  hideTerrain={experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'}
-                />
+              <div className="relative flex flex-1 overflow-hidden">
+                <div className="relative flex-1 overflow-hidden">
+                  <Viewport3D
+                    locale={locale}
+                    scenePreset={scenePreset}
+                    worldDims={worldDims}
+                    environment={environment}
+                    carrierType={egoConfig.carrierType}
+                    drivingMode={drivingMode}
+                    staticObjects={staticObjectsForViewport}
+                    dynamicObjects={dynamicObjectsForViewport}
+                    dynamicStates={fallbackDynStates}
+                    selectedObjectId={selectedObjectId}
+                    onSelectObject={setSelectedObjectId}
+                    egoTruth={fallbackTruth}
+                    latestScan={activeFrame?.scan ?? []}
+                    latestSlamOutput={activeFrame?.slamOutput ?? null}
+                    sampledRaysWorld={sampledRaysWorld}
+                    accumulatedMapPoints={accumulatedMapPoints}
+                    reconstructedSurfels={reconstructedWorld?.surfels ?? []}
+                    gtTrajectory={gtTrajectory}
+                    estTrajectory={estTrajectory}
+                    plannedWaypoints={controllerRef.current.getPreviewPath()}
+                    physicsDebugColliders={physicsDebugColliders}
+                    physicsContactPoints={physicsTelemetry?.contactPoints ?? []}
+                    layers={layers}
+                    onUpdateLayers={(patch) => setLayers((prev) => ({ ...prev, ...patch }))}
+                    importedMeshes={importedMeshes}
+                    zenMode={zenMode}
+                    onToggleZenMode={() => setZenMode((v) => !v)}
+                    simRunning={isRunning}
+                    hideTerrain={experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'}
+                  />
+
+                  <DrivingHudOverlay
+                    locale={locale}
+                    drivingMode={drivingMode}
+                    onExitDrivingMode={() => {
+                      setDrivingMode(false);
+                      setIsRunning(false);
+                      keysPressedRef.current.clear();
+                    }}
+                    onResetCarrier={() => {
+                      void handleResetCarrierPose();
+                    }}
+                    carrierType={egoConfig.carrierType}
+                    onToggleCarrierType={(nextType) => {
+                      const nextEgo = { ...egoConfig, carrierType: nextType };
+                      setEgoConfig(nextEgo);
+                      if (physicsMgrRef.current) {
+                        physicsMgrRef.current.setCarrierType(nextType, uavCollisionMode);
+                        setPhysicsTelemetry(physicsMgrRef.current.getTelemetry());
+                        setPhysicsDebugColliders(physicsMgrRef.current.getColliderDebugItems(120));
+                      }
+                      appendLog('info', `载体物理模型已切换为 ${nextType === 'uav' ? '6-DOF UAV 无人机' : '地面自动驾驶车辆'}`);
+                    }}
+                    egoTruth={fallbackTruth}
+                    physicsTelemetry={physicsTelemetry}
+                    latestSlamOutput={activeFrame?.slamOutput ?? null}
+                    latestEval={activeFrame?.evaluation ?? null}
+                    totalDistanceM={summary.totalDistanceM}
+                    lidarRateHz={lidarConfig.scanRateHz}
+                    staticObjects={staticObjectsForViewport}
+                    dynamicStates={fallbackDynStates}
+                    gtTrajectory={gtTrajectory}
+                    estTrajectory={estTrajectory}
+                    environment={environment}
+                    onChangeEnvironment={(patch) => setEnvironment((prev) => ({ ...prev, ...patch }))}
+                    isRecordingDrive={isRecordingDrive}
+                    recordedDriveFramesCount={recordedDriveFramesCount}
+                    onToggleRecordDrive={() => {
+                      void handleToggleRecordDrive();
+                    }}
+                    hideMinimap={layers.multiViewportMode === 'triple_split'}
+                  />
+                </div>
+
+                {layers.multiViewportMode === 'triple_split' && (
+                  <AuxPointCloudViewport
+                    locale={locale}
+                    egoTruth={fallbackTruth}
+                    latestScan={activeFrame?.scan ?? []}
+                    latestSlamOutput={activeFrame?.slamOutput ?? null}
+                    latestEval={activeFrame?.evaluation ?? null}
+                    accumulatedMapPoints={accumulatedMapPoints}
+                    gtTrajectory={gtTrajectory}
+                    estTrajectory={estTrajectory}
+                    colorMode={layers.colorMode}
+                  />
+                )}
               </div>
 
               {showRightDock && !zenMode && (

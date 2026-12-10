@@ -3,19 +3,30 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
+  Box,
   Camera,
+  Columns3,
   Eye,
   Maximize2,
   Minimize2,
   Ruler,
   X,
 } from 'lucide-react';
+import {
+  buildHighFidelityEgoMesh,
+  buildHighFidelityObjectMesh,
+  buildUrbanRoadNetworkMesh,
+  createSkyDomeMesh,
+  getEnvironmentLightingSpec,
+} from '../core/pbrAssets';
 import { evaluateTerrainHeight, WORLD_PRESET_META } from '../core/world';
 import type {
   CameraMode,
+  CarrierType,
   GroundTruthState,
   LidarPoint,
   ObjectStateAtTime,
+  PhysicsColliderDebugItem,
   PointColorMode,
   Pose6D,
   ReconstructedSurfel,
@@ -25,6 +36,7 @@ import type {
   Vec3,
   ViewportLayers,
   WorldDimensionsConfig,
+  WorldEnvironmentConfig,
 } from '../core/types';
 import { t, type Locale } from '../i18n';
 
@@ -32,6 +44,9 @@ interface Viewport3DProps {
   locale: Locale;
   scenePreset: ScenePresetId;
   worldDims: WorldDimensionsConfig;
+  environment: WorldEnvironmentConfig;
+  carrierType: CarrierType;
+  drivingMode: boolean;
   staticObjects: SceneObject[];
   dynamicObjects: SceneObject[];
   dynamicStates: ObjectStateAtTime[];
@@ -46,6 +61,8 @@ interface Viewport3DProps {
   gtTrajectory: Pose6D[];
   estTrajectory: Pose6D[];
   plannedWaypoints: Vec3[];
+  physicsDebugColliders?: PhysicsColliderDebugItem[];
+  physicsContactPoints?: Vec3[];
   layers: ViewportLayers;
   onUpdateLayers: (patch: Partial<ViewportLayers>) => void;
   importedMeshes: Record<string, THREE.Object3D>;
@@ -98,125 +115,41 @@ function colorPoint(
   if (mode === 'time') {
     return colorTurbo(scanPeriod > 1e-4 ? pt.timeOffset / scanPeriod : 0);
   }
-  // residual
   if (isDynamic) return [1.0, 0.25, 0.35];
   return colorTurbo(Math.min(1, residual / 1.5));
 }
 
-/** Build a Three.js Group for a SceneObject with real architectural detailParts */
-function buildObjectMesh(obj: SceneObject, importedMeshes: Record<string, THREE.Object3D>, wireframe: boolean, translucent: boolean): THREE.Group {
-  const group = new THREE.Group();
-  group.userData.objectId = obj.id;
-
-  const opacity = translucent ? 0.38 : 1.0;
-
-  if (obj.importedAssetId && importedMeshes[obj.importedAssetId]) {
-    const clone = importedMeshes[obj.importedAssetId].clone(true);
-    const sx = obj.scale?.x ?? 1;
-    const sy = obj.scale?.y ?? 1;
-    const sz = obj.scale?.z ?? 1;
-    clone.scale.set(sx, sy, sz);
-    group.add(clone);
-    return group;
+/** Build a lightweight 3D rain streak overlay centered on Ego */
+function buildRainStreaks(): THREE.LineSegments {
+  const count = 420;
+  const positions = new Float32Array(count * 6);
+  for (let i = 0; i < count; i++) {
+    const rx = (Math.random() - 0.5) * 90;
+    const ry = (Math.random() - 0.5) * 90;
+    const rz = 1 + Math.random() * 28;
+    positions[i * 6] = rx;
+    positions[i * 6 + 1] = ry;
+    positions[i * 6 + 2] = rz;
+    positions[i * 6 + 3] = rx - 0.18;
+    positions[i * 6 + 4] = ry - 0.08;
+    positions[i * 6 + 5] = rz - 1.45;
   }
-
-  const baseMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(obj.color),
-    roughness: obj.kind === 'vehicle' || obj.kind === 'container' ? 0.42 : 0.78,
-    metalness: obj.kind === 'vehicle' || obj.kind === 'tower' || obj.kind === 'sign_gantry' ? 0.45 : 0.14,
-    wireframe,
-    transparent: translucent,
-    opacity,
-  });
-
-  if (obj.kind === 'pillar' || obj.kind === 'tree') {
-    const r = Math.max(0.15, obj.dimensions.x * 0.5);
-    const h = Math.max(0.5, obj.dimensions.z);
-    if (obj.kind === 'tree') {
-      const trunkGeo = new THREE.CylinderGeometry(r * 0.18, r * 0.24, h * 0.55, 8);
-      trunkGeo.rotateX(Math.PI / 2);
-      const trunkMat = new THREE.MeshStandardMaterial({ color: '#4A3628', roughness: 0.92, wireframe, transparent: translucent, opacity });
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.set(0, 0, h * 0.275);
-      group.add(trunk);
-
-      const canopyGeo = new THREE.ConeGeometry(r, h * 0.65, 9);
-      canopyGeo.rotateX(Math.PI / 2);
-      const canopy = new THREE.Mesh(canopyGeo, baseMat);
-      canopy.position.set(0, 0, h * 0.68);
-      group.add(canopy);
-    } else {
-      const geo = new THREE.CylinderGeometry(r, r, h, 14);
-      geo.rotateX(Math.PI / 2);
-      const m = new THREE.Mesh(geo, baseMat);
-      m.position.set(0, 0, h * 0.5);
-      group.add(m);
-    }
-  } else if (obj.kind === 'pedestrian') {
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 1.35, 10).rotateX(Math.PI / 2), baseMat);
-    torso.position.set(0, 0, 0.72);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), baseMat);
-    head.position.set(0, 0, 1.56);
-    group.add(torso, head);
-  } else if (obj.kind === 'drone') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.2), baseMat);
-    const armMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', metalness: 0.6, roughness: 0.35, wireframe, transparent: translucent, opacity });
-    const arm1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.06), armMat);
-    const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.06), armMat);
-    group.add(body, arm1, arm2);
-  } else if (obj.kind === 'vehicle') {
-    const { x: lx, y: ly, z: lz } = obj.dimensions;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz * 0.58), baseMat);
-    body.position.set(0, 0, lz * 0.38);
-    const cabinMat = new THREE.MeshStandardMaterial({ color: '#1E293B', metalness: 0.6, roughness: 0.22, wireframe, transparent: translucent, opacity });
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(lx * 0.55, ly * 0.86, lz * 0.4), cabinMat);
-    cabin.position.set(-lx * 0.05, 0, lz * 0.78);
-    group.add(body, cabin);
-  } else if (obj.kind === 'rock') {
-    const geo = new THREE.DodecahedronGeometry(Math.max(0.5, obj.dimensions.x * 0.5), 0);
-    const m = new THREE.Mesh(geo, baseMat);
-    m.scale.set(1, obj.dimensions.y / Math.max(0.5, obj.dimensions.x), obj.dimensions.z / Math.max(0.5, obj.dimensions.x));
-    m.position.set(0, 0, obj.dimensions.z * 0.45);
-    group.add(m);
-  } else {
-    // Building, wall, container, barrier, tower, arch_segment, sign_gantry
-    const { x: lx, y: ly, z: lz } = obj.dimensions;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, lz), baseMat);
-    body.position.set(0, 0, lz * 0.5);
-    group.add(body);
-
-    // Render physical architectural detailParts (pilasters, window mullions, cornices, steps)
-    if (obj.detailParts && obj.detailParts.length > 0) {
-      for (const part of obj.detailParts) {
-        const pMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(part.color ?? '#475569'),
-          roughness: part.roughness ?? 0.62,
-          metalness: part.metalness ?? 0.25,
-          wireframe,
-          transparent: translucent,
-          opacity,
-        });
-        let pGeo: THREE.BufferGeometry;
-        if (part.kind === 'cylinder') {
-          pGeo = new THREE.CylinderGeometry(part.size.x, part.size.x, part.size.z, 10);
-          pGeo.rotateX(Math.PI / 2);
-        } else {
-          pGeo = new THREE.BoxGeometry(part.size.x, part.size.y, part.size.z);
-        }
-        const pm = new THREE.Mesh(pGeo, pMat);
-        pm.position.set(part.offset.x, part.offset.y, part.offset.z);
-        group.add(pm);
-      }
-    }
-  }
-
-  return group;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.LineBasicMaterial({ color: '#BAE6FD', transparent: true, opacity: 0.42 });
+  const lines = new THREE.LineSegments(geo, mat);
+  lines.frustumCulled = false;
+  lines.visible = false;
+  return lines;
 }
 
 export const Viewport3D: React.FC<Viewport3DProps> = ({
   locale,
   scenePreset,
   worldDims,
+  environment,
+  carrierType,
+  drivingMode,
   staticObjects,
   dynamicObjects,
   dynamicStates,
@@ -231,6 +164,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   gtTrajectory,
   estTrajectory,
   plannedWaypoints,
+  physicsDebugColliders = [],
+  physicsContactPoints = [],
   layers,
   onUpdateLayers,
   importedMeshes,
@@ -243,8 +178,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const anisotropyRef = useRef<number>(4);
   const requestRenderRef = useRef<() => void>(() => {});
   const afterDrawRef = useRef<() => void>(() => {});
+
+  // Lighting & Sky refs
+  const skyDomeRef = useRef<THREE.Mesh | null>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
+  const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const rainLinesRef = useRef<THREE.LineSegments | null>(null);
 
   // Scene sub-groups
   const worldRootRef = useRef<THREE.Group | null>(null);
@@ -252,7 +195,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const dynamicGroupRef = useRef<THREE.Group | null>(null);
   const terrainMeshRef = useRef<THREE.Mesh | null>(null);
   const groundGridRef = useRef<THREE.Group | null>(null);
+  const roadNetworkRef = useRef<THREE.Group | null>(null);
   const egoGroupRef = useRef<THREE.Group | null>(null);
+  const egoWheelsRef = useRef<THREE.Object3D[]>([]);
+  const egoLidarTurretRef = useRef<THREE.Object3D | null>(null);
   const scanPointsRef = useRef<THREE.Points | null>(null);
   const mapPointsRef = useRef<THREE.Points | null>(null);
   const surfelMeshRef = useRef<THREE.InstancedMesh | null>(null);
@@ -264,18 +210,29 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const planLineRef = useRef<THREE.Line | null>(null);
   const measureLineRef = useRef<THREE.Line | null>(null);
   const selectionBoxRef = useRef<THREE.BoxHelper | null>(null);
+  const physicsDebugGroupRef = useRef<THREE.Group | null>(null);
+
+  // Independent mouse free-look offset (decoupled from vehicle steering in driving mode!)
+  const freeLookRef = useRef<{ active: boolean; yaw: number; pitch: number; lastX: number; lastY: number }>({
+    active: false,
+    yaw: 0,
+    pitch: 0,
+    lastX: 0,
+    lastY: 0,
+  });
 
   // Floating-origin quantized offset (keeps float32 precision crisp at 10–30 km!)
   const originRef = useRef<{ x: number; y: number; z: number }>({ x: 0, y: 0, z: 0 });
   const prevTerrainKeyRef = useRef<string>('');
   const prevCameraModeRef = useRef<CameraMode>('god');
   const prevFrameContextRef = useRef<string>('');
+  const wheelSpinAngleRef = useRef<number>(0);
 
   // Interactive 3D measurement tool state
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePts, setMeasurePts] = useState<Vec3[]>([]);
 
-  // Initialize Three.js WebGLRenderer, RoomEnvironment, OrbitControls, and coalesced render scheduler
+  // Initialize Three.js WebGLRenderer, RoomEnvironment, Sky Dome, Lights, OrbitControls
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -285,7 +242,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: true, // enables instant PNG screenshot capture
+      preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
     const gl = renderer.getContext();
@@ -293,45 +250,64 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const glRendererStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     const isSoftwareGl = /SwiftShader|llvmpipe|Software/i.test(glRendererStr);
 
+    anisotropyRef.current = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
     renderer.setSize(el.clientWidth || 900, el.clientHeight || 600);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = !isSoftwareGl;
+    if (!isSoftwareGl) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#080B12');
-    scene.fog = new THREE.FogExp2('#080B12', 0.0018);
+    scene.background = new THREE.Color('#B6CEE3');
+    scene.fog = new THREE.FogExp2('#B6CEE3', 0.0014);
     sceneRef.current = scene;
 
-    // RoomEnvironment IBL for realistic metallic/dielectric vehicle & building materials
+    // RoomEnvironment IBL for realistic clearcoat paint, glass & brushed metal reflections
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
 
-    // Key + fill + hemisphere lighting (Z-up)
-    const hemi = new THREE.HemisphereLight('#CBD5E1', '#1E293B', 0.72);
-    hemi.position.set(0, 0, 100);
-    scene.add(hemi);
+    // Procedural Atmospheric Sky Dome (Z-up)
+    const skyDome = createSkyDomeMesh('#3B74B8', '#BFD7EC');
+    scene.add(skyDome);
+    skyDomeRef.current = skyDome;
 
-    const dirLight = new THREE.DirectionalLight('#F8FAFC', 1.35);
-    dirLight.position.set(85, -65, 130);
+    // Key Sun + Hemisphere + Rim lighting (Z-up)
+    const hemi = new THREE.HemisphereLight('#C7E2FA', '#46505C', 0.92);
+    hemi.position.set(0, 0, 120);
+    scene.add(hemi);
+    hemiLightRef.current = hemi;
+
+    const dirLight = new THREE.DirectionalLight('#FFF6E3', 2.1);
+    dirLight.position.set(140, -95, 165);
     if (!isSoftwareGl) {
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.set(1024, 1024);
+      dirLight.shadow.camera.near = 10;
+      dirLight.shadow.camera.far = 480;
+      dirLight.shadow.camera.left = -140;
+      dirLight.shadow.camera.right = 140;
+      dirLight.shadow.camera.top = 140;
+      dirLight.shadow.camera.bottom = -140;
+      dirLight.shadow.bias = -0.0005;
     }
     scene.add(dirLight);
+    sunLightRef.current = dirLight;
 
-    const rimLight = new THREE.DirectionalLight('#38BDF8', 0.42);
-    rimLight.position.set(-90, 80, 60);
+    const rimLight = new THREE.DirectionalLight('#93C5FD', 0.35);
+    rimLight.position.set(-110, 90, 75);
     scene.add(rimLight);
+    rimLightRef.current = rimLight;
 
-    const camera = new THREE.PerspectiveCamera(54, (el.clientWidth || 900) / Math.max(1, el.clientHeight || 600), 0.2, 2200);
+    const camera = new THREE.PerspectiveCamera(56, (el.clientWidth || 900) / Math.max(1, el.clientHeight || 600), 0.2, 2400);
     camera.up.set(0, 0, 1);
-    camera.position.set(-34, -26, 24);
+    camera.position.set(-34, -26, 22);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -339,7 +315,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     controls.dampingFactor = 0.08;
     controls.maxDistance = 850;
     controls.minDistance = 2.0;
-    controls.target.set(8, 0, 2);
+    controls.target.set(10, 0, 2);
     controls.update();
     controlsRef.current = controls;
 
@@ -348,15 +324,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     scene.add(worldRoot);
     worldRootRef.current = worldRoot;
 
-    // Ground plane + crisp metric reference grid (Z-up)
+    // Fallback metric ground plane + grid (used for non-city flat scenes like airport/garage)
     const groundGroup = new THREE.Group();
     const groundGeo = new THREE.PlaneGeometry(1400, 1400);
-    const groundMat = new THREE.MeshStandardMaterial({ color: '#0C121E', roughness: 0.94, metalness: 0.05 });
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#1F2937', roughness: 0.92, metalness: 0.05 });
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
-    groundMesh.position.set(0, 0, -0.02);
+    groundMesh.position.set(0, 0, -0.03);
+    groundMesh.receiveShadow = true;
     groundGroup.add(groundMesh);
 
-    const grid = new THREE.GridHelper(600, 60, '#1E3A5F', '#142033');
+    const grid = new THREE.GridHelper(600, 60, '#334155', '#1E293B');
     grid.rotation.x = Math.PI / 2;
     grid.position.set(0, 0, 0.01);
     groundGroup.add(grid);
@@ -365,33 +342,25 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     const staticGroup = new THREE.Group();
     const dynamicGroup = new THREE.Group();
-    worldRoot.add(staticGroup, dynamicGroup);
+    const physDebugGroup = new THREE.Group();
+    worldRoot.add(staticGroup, dynamicGroup, physDebugGroup);
     staticGroupRef.current = staticGroup;
     dynamicGroupRef.current = dynamicGroup;
+    physicsDebugGroupRef.current = physDebugGroup;
 
-    // Ego carrier + LiDAR optical head + RGB axes triad
+    // Ego carrier root container (populated dynamically by buildHighFidelityEgoMesh)
     const egoGroup = new THREE.Group();
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 1.9, 1.35),
-      new THREE.MeshStandardMaterial({ color: '#0EA5E9', metalness: 0.52, roughness: 0.32 })
-    );
-    chassis.position.set(0, 0, -0.85);
-    const lidarHead = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.22, 0.26, 16).rotateX(Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#F8FAFC', metalness: 0.8, roughness: 0.18 })
-    );
-    const lidarBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.20, 0.20, 0.07, 16).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#22D3EE' })
-    );
-    const axes = new THREE.AxesHelper(2.6);
-    egoGroup.add(chassis, lidarHead, lidarBand, axes);
     worldRoot.add(egoGroup);
     egoGroupRef.current = egoGroup;
 
+    // 3D rain streaks
+    const rainLines = buildRainStreaks();
+    worldRoot.add(rainLines);
+    rainLinesRef.current = rainLines;
+
     // Live scan point cloud
     const scanGeo = new THREE.BufferGeometry();
-    const scanMat = new THREE.PointsMaterial({ size: 0.22, vertexColors: true, sizeAttenuation: true });
+    const scanMat = new THREE.PointsMaterial({ size: 0.28, vertexColors: true, sizeAttenuation: true });
     const scanPoints = new THREE.Points(scanGeo, scanMat);
     scanPoints.frustumCulled = false;
     worldRoot.add(scanPoints);
@@ -399,7 +368,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Accumulated map point cloud
     const mapGeo = new THREE.BufferGeometry();
-    const mapMat = new THREE.PointsMaterial({ size: 0.14, vertexColors: true, transparent: true, opacity: 0.72, sizeAttenuation: true });
+    const mapMat = new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, opacity: 0.72, sizeAttenuation: true });
     const mapPoints = new THREE.Points(mapGeo, mapMat);
     mapPoints.frustumCulled = false;
     worldRoot.add(mapPoints);
@@ -407,7 +376,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Scan rays overlay
     const raysGeo = new THREE.BufferGeometry();
-    const raysMat = new THREE.LineBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.28 });
+    const raysMat = new THREE.LineBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.34 });
     const raysLine = new THREE.LineSegments(raysGeo, raysMat);
     raysLine.frustumCulled = false;
     worldRoot.add(raysLine);
@@ -415,7 +384,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     // Doppler velocity vector field overlay
     const dopGeo = new THREE.BufferGeometry();
-    const dopMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 });
+    const dopMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.88 });
     const dopLine = new THREE.LineSegments(dopGeo, dopMat);
     dopLine.frustumCulled = false;
     worldRoot.add(dopLine);
@@ -429,14 +398,14 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     worldRoot.add(dynLine);
     dynVelLineRef.current = dynLine;
 
-    // Trajectories: GT (emerald), Est (rose/amber), Planned path (muted cyan)
+    // Trajectories
     const gtLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#10B981' }));
     gtLine.frustumCulled = false;
     const estLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#F43F5E' }));
     estLine.frustumCulled = false;
     const planLine = new THREE.Line(
       new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.35 })
+      new THREE.LineBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.42 })
     );
     planLine.frustumCulled = false;
     const measureLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#FACC15' }));
@@ -448,7 +417,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     planLineRef.current = planLine;
     measureLineRef.current = measureLine;
 
-    // Coalesced demand-driven renderer (never spins a continuous rAF on SwiftShader!)
+    // Coalesced demand-driven renderer (never spins idle rAF on SwiftShader!)
     let rafId = 0;
     let dirty = false;
     const draw = () => {
@@ -491,28 +460,84 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     };
   }, []);
 
-  // Update floating origin with Math.round so near-zero negative coordinates stay centered at [0, 0]
+  // Build / rebuild high-fidelity Ego carrier mesh when carrierType or lighting preset changes
+  useEffect(() => {
+    const egoGroup = egoGroupRef.current;
+    if (!egoGroup) return;
+    while (egoGroup.children.length > 0) {
+      egoGroup.remove(egoGroup.children.pop()!);
+    }
+    const built = buildHighFidelityEgoMesh(carrierType, environment, anisotropyRef.current);
+    egoGroup.add(built.group);
+    egoWheelsRef.current = built.wheels;
+    egoLidarTurretRef.current = built.lidarTurret;
+    requestRenderRef.current();
+  }, [carrierType, environment.timeOfDay, environment.weather]);
+
+  // Quantized floating origin (keeps float32 crisp at 10–30 km)
   const ox = Math.round(egoTruth.pose.position.x / 256) * 256;
   const oy = Math.round(egoTruth.pose.position.y / 256) * 256;
   originRef.current = { x: ox, y: oy, z: 0 };
 
-  // Update sky/fog + continuous analytical terrain heightfield mesh
+  // Update Day/Dusk/Night sky, sun, fog, rain, textured urban road network & analytical terrain heightfield
   useEffect(() => {
     const scene = sceneRef.current;
+    const renderer = rendererRef.current;
     const worldRoot = worldRootRef.current;
     const groundGrid = groundGridRef.current;
     if (!scene || !worldRoot) return;
 
     const meta = WORLD_PRESET_META[scenePreset];
-    scene.background = new THREE.Color(meta.skyColorHex);
-    scene.fog = new THREE.FogExp2(meta.skyColorHex, meta.fogDensity);
+    const lightSpec = getEnvironmentLightingSpec(environment, meta.isEnclosed);
+
+    scene.background = new THREE.Color(lightSpec.fogHex);
+    scene.fog = new THREE.FogExp2(lightSpec.fogHex, lightSpec.fogDensity);
+    if (renderer) renderer.toneMappingExposure = lightSpec.exposure;
+
+    if (skyDomeRef.current) {
+      const mat = skyDomeRef.current.material as THREE.ShaderMaterial;
+      mat.uniforms.uTopColor.value.set(lightSpec.skyTopHex);
+      mat.uniforms.uHorizonColor.value.set(lightSpec.skyHorizonHex);
+      skyDomeRef.current.visible = !meta.isEnclosed;
+    }
+    if (hemiLightRef.current) {
+      hemiLightRef.current.color.set(lightSpec.hemiSkyHex);
+      hemiLightRef.current.groundColor.set(lightSpec.hemiGroundHex);
+      hemiLightRef.current.intensity = lightSpec.hemiIntensity;
+    }
+    if (sunLightRef.current) {
+      sunLightRef.current.color.set(lightSpec.sunColorHex);
+      sunLightRef.current.intensity = lightSpec.sunIntensity;
+      sunLightRef.current.position.set(...lightSpec.sunPosition);
+    }
+    if (rimLightRef.current) {
+      rimLightRef.current.color.set(lightSpec.rimColorHex);
+      rimLightRef.current.intensity = lightSpec.rimIntensity;
+    }
+    if (rainLinesRef.current) {
+      rainLinesRef.current.visible = lightSpec.rainActive && !meta.isEnclosed;
+    }
 
     const hasTerrain = !hideTerrain && meta.hasTerrain && worldDims.terrainAmplitudeM > 0.1;
-    if (groundGrid) groundGrid.visible = !hideTerrain && !hasTerrain && layers.sceneMode !== 'hidden';
+    const useUrbanRoadNet = !hideTerrain && !hasTerrain && scenePreset === 'large_city' && layers.sceneMode !== 'hidden';
+    if (groundGrid) {
+      groundGrid.visible = !hideTerrain && !hasTerrain && !useUrbanRoadNet && layers.sceneMode !== 'hidden';
+    }
 
-    const terrainKey = `${scenePreset}_${worldDims.terrainAmplitudeM}_${ox}_${oy}_${layers.sceneMode}_${hideTerrain}`;
+    const terrainKey = `${scenePreset}_${worldDims.terrainAmplitudeM}_${worldDims.chunkSizeM}_${ox}_${oy}_${layers.sceneMode}_${hideTerrain}_${environment.timeOfDay}_${environment.weather}`;
     if (terrainKey !== prevTerrainKeyRef.current) {
       prevTerrainKeyRef.current = terrainKey;
+
+      if (roadNetworkRef.current) {
+        worldRoot.remove(roadNetworkRef.current);
+        roadNetworkRef.current = null;
+      }
+      if (useUrbanRoadNet) {
+        const roadNet = buildUrbanRoadNetworkMesh(ox, oy, worldDims.chunkSizeM, environment, anisotropyRef.current);
+        worldRoot.add(roadNet);
+        roadNetworkRef.current = roadNet;
+      }
+
       if (terrainMeshRef.current) {
         worldRoot.remove(terrainMeshRef.current);
         terrainMeshRef.current.geometry.dispose();
@@ -522,7 +547,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
       if (hasTerrain && layers.sceneMode !== 'hidden') {
         const size = 480;
-        const segs = 68;
+        const segs = 72;
         const geo = new THREE.PlaneGeometry(size, size, segs, segs);
         const posAttr = geo.attributes.position as THREE.BufferAttribute;
         const colors = new Float32Array(posAttr.count * 3);
@@ -536,13 +561,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           const wz = evaluateTerrainHeight(scenePreset, wx, wy, worldDims.terrainAmplitudeM);
           posAttr.setZ(i, wz);
 
-          // High-contrast dark topographic elevation bands + contour cue so bright Doppler points pop cleanly
           const hNorm = Math.max(0, Math.min(1, (wz + worldDims.terrainAmplitudeM * 0.4) / (worldDims.terrainAmplitudeM * 1.4 + 1)));
-          const contour = Math.abs((wz % 4 + 4) % 4) < 0.22 ? 0.035 : 0;
+          const contour = Math.abs(((wz % 5) + 5) % 5) < 0.2 ? 0.04 : 0;
           if (scenePreset === 'forest') {
-            c.setRGB(0.03 + hNorm * 0.04 + contour, 0.06 + hNorm * 0.08 + contour, 0.04 + hNorm * 0.04 + contour);
+            c.setRGB(0.14 + hNorm * 0.14 + contour, 0.25 + hNorm * 0.18 + contour, 0.14 + hNorm * 0.1);
           } else {
-            c.setRGB(0.04 + hNorm * 0.08 + contour, 0.05 + hNorm * 0.09 + contour, 0.08 + hNorm * 0.11 + contour);
+            // Mountain rock & alpine grass shading
+            c.setRGB(0.24 + hNorm * 0.26 + contour, 0.26 + hNorm * 0.22 + contour, 0.24 + hNorm * 0.2);
           }
           colors[i * 3] = c.r;
           colors[i * 3 + 1] = c.g;
@@ -553,29 +578,28 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
         const mat = new THREE.MeshStandardMaterial({
           vertexColors: true,
-          roughness: 0.96,
-          metalness: 0.02,
-          envMapIntensity: 0.18,
+          roughness: 0.92 * lightSpec.roadRoughnessScale,
+          metalness: 0.04,
           wireframe: layers.sceneMode === 'wireframe',
           transparent: layers.sceneMode === 'translucent',
           opacity: layers.sceneMode === 'translucent' ? 0.45 : 1.0,
         });
         const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
         worldRoot.add(mesh);
         terrainMeshRef.current = mesh;
       }
     }
 
     requestRenderRef.current();
-  }, [scenePreset, worldDims.terrainAmplitudeM, ox, oy, layers.sceneMode, hideTerrain]);
+  }, [scenePreset, worldDims.terrainAmplitudeM, worldDims.chunkSizeM, ox, oy, layers.sceneMode, hideTerrain, environment]);
 
-  // Rebuild static scene objects (chunked + detailed architectural sub-parts)
+  // Rebuild static scene objects using high-fidelity PBR composite builders
   useEffect(() => {
     const group = staticGroupRef.current;
     if (!group) return;
     while (group.children.length > 0) {
-      const ch = group.children.pop()!;
-      group.remove(ch);
+      group.remove(group.children.pop()!);
     }
     group.visible = layers.sceneMode !== 'hidden';
     if (layers.sceneMode === 'hidden') {
@@ -583,19 +607,23 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       return;
     }
 
-    const wireframe = layers.sceneMode === 'wireframe';
-    const translucent = layers.sceneMode === 'translucent';
+    const opts = {
+      wireframe: layers.sceneMode === 'wireframe',
+      translucent: layers.sceneMode === 'translucent',
+      env: environment,
+      anisotropy: anisotropyRef.current,
+    };
 
     for (const obj of staticObjects) {
-      const m = buildObjectMesh(obj, importedMeshes, wireframe, translucent);
+      const m = buildHighFidelityObjectMesh(obj, importedMeshes, opts);
       m.position.set(obj.position.x - ox, obj.position.y - oy, obj.position.z);
       m.rotation.set(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z, 'ZYX');
       group.add(m);
     }
     requestRenderRef.current();
-  }, [staticObjects, layers.sceneMode, ox, oy, importedMeshes]);
+  }, [staticObjects, layers.sceneMode, ox, oy, importedMeshes, environment]);
 
-  // Rebuild dynamic object meshes & update real-time transforms + velocity vectors
+  // Rebuild dynamic object meshes & update real-time physics/kinematic transforms + velocity arrows
   useEffect(() => {
     const group = dynamicGroupRef.current;
     const dynLine = dynVelLineRef.current;
@@ -605,13 +633,17 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       group.remove(group.children.pop()!);
     }
 
-    const wireframe = layers.sceneMode === 'wireframe';
-    const translucent = layers.sceneMode === 'translucent';
+    const opts = {
+      wireframe: layers.sceneMode === 'wireframe',
+      translucent: layers.sceneMode === 'translucent',
+      env: environment,
+      anisotropy: anisotropyRef.current,
+    };
     const stateMap = new Map(dynamicStates.map((s) => [s.id, s]));
     const velCoords: number[] = [];
 
     for (const obj of dynamicObjects) {
-      const m = buildObjectMesh(obj, importedMeshes, wireframe, translucent);
+      const m = buildHighFidelityObjectMesh(obj, importedMeshes, opts);
       const st = stateMap.get(obj.id);
       if (st) {
         m.position.set(st.pose.position.x - ox, st.pose.position.y - oy, st.pose.position.z);
@@ -620,7 +652,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         if (layers.showDynamicVectors && spd > 0.25) {
           const sx = st.pose.position.x - ox;
           const sy = st.pose.position.y - oy;
-          const sz = st.pose.position.z + obj.dimensions.z * 0.75;
+          const sz = st.pose.position.z + obj.dimensions.z * 0.85;
           velCoords.push(sx, sy, sz, sx + st.linearVelocityWorld.x * 0.65, sy + st.linearVelocityWorld.y * 0.65, sz + st.linearVelocityWorld.z * 0.65);
         }
       } else {
@@ -635,7 +667,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       dynLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(velCoords, 3));
     }
 
-    // Highlight selected object with wireframe BoxHelper
+    // Selection wireframe highlight
     const worldRoot = worldRootRef.current;
     if (worldRoot) {
       if (selectionBoxRef.current) {
@@ -656,9 +688,50 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
 
     requestRenderRef.current();
-  }, [dynamicObjects, dynamicStates, selectedObjectId, layers.sceneMode, layers.showDynamicVectors, ox, oy, importedMeshes]);
+  }, [dynamicObjects, dynamicStates, selectedObjectId, layers.sceneMode, layers.showDynamicVectors, ox, oy, importedMeshes, environment]);
 
-  // Render Mode C/D Reconstructed Surfels (explicitly color-coded by observed / inferred / completed)
+  // Physics Debug Overlay (Collider wireframes & collision contact points)
+  useEffect(() => {
+    const group = physicsDebugGroupRef.current;
+    if (!group) return;
+    while (group.children.length > 0) {
+      group.remove(group.children.pop()!);
+    }
+
+    if (layers.showPhysicsColliders && physicsDebugColliders.length > 0) {
+      const egoMat = new THREE.LineBasicMaterial({ color: '#22D3EE' });
+      const dynMat = new THREE.LineBasicMaterial({ color: '#F59E0B' });
+      const statMat = new THREE.LineBasicMaterial({ color: '#4ADE80' });
+      for (const item of physicsDebugColliders) {
+        const boxGeo = new THREE.BoxGeometry(
+          Math.max(0.08, item.halfExtents.x * 2),
+          Math.max(0.08, item.halfExtents.y * 2),
+          Math.max(0.08, item.halfExtents.z * 2)
+        );
+        const edges = new THREE.EdgesGeometry(boxGeo);
+        boxGeo.dispose();
+        const mat = item.kind === 'ego' ? egoMat : item.kind === 'dynamic' ? dynMat : statMat;
+        const wire = new THREE.LineSegments(edges, mat);
+        wire.position.set(item.position.x - ox, item.position.y - oy, item.position.z);
+        wire.quaternion.set(item.quaternion.x, item.quaternion.y, item.quaternion.z, item.quaternion.w);
+        group.add(wire);
+      }
+    }
+
+    if (layers.showContactPoints && physicsContactPoints.length > 0) {
+      const spGeo = new THREE.SphereGeometry(0.18, 8, 8);
+      const spMat = new THREE.MeshBasicMaterial({ color: '#FB7185' });
+      for (const pt of physicsContactPoints) {
+        const m = new THREE.Mesh(spGeo, spMat);
+        m.position.set(pt.x - ox, pt.y - oy, pt.z);
+        group.add(m);
+      }
+    }
+
+    requestRenderRef.current();
+  }, [physicsDebugColliders, physicsContactPoints, layers.showPhysicsColliders, layers.showContactPoints, ox, oy]);
+
+  // Render Mode C/D Reconstructed Surfels
   useEffect(() => {
     const worldRoot = worldRootRef.current;
     if (!worldRoot) return;
@@ -706,7 +779,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     requestRenderRef.current();
   }, [reconstructedSurfels, layers.showReconstructedSurfels, ox, oy]);
 
-  // Update Ego pose, Live Scan Points, Scan Rays, Doppler Vector Field, Accumulated Map, Trajectories & Camera
+  // Update Ego pose, wheel/turret rotation, rain position, 4D scan cloud, map, trajectories & Camera (with free-look!)
   useEffect(() => {
     const egoGroup = egoGroupRef.current;
     const scanPoints = scanPointsRef.current;
@@ -727,6 +800,28 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     if (egoGroup) {
       egoGroup.position.set(ex, ey, ez);
       egoGroup.quaternion.set(q.x, q.y, q.z, q.w);
+
+      // Animate wheel roll & spinning FMCW LiDAR turret
+      const speed = Math.hypot(egoTruth.velocityBody.x, egoTruth.velocityBody.y);
+      wheelSpinAngleRef.current += speed * 0.25;
+      for (const w of egoWheelsRef.current) {
+        if (carrierType === 'uav') {
+          w.rotation.z += 0.9;
+        } else {
+          w.rotation.y = wheelSpinAngleRef.current;
+        }
+      }
+      if (egoLidarTurretRef.current) {
+        egoLidarTurretRef.current.rotation.z += 0.55;
+      }
+    }
+
+    // Keep rain streaks & sky dome centered on Ego
+    if (skyDomeRef.current) {
+      skyDomeRef.current.position.set(ex, ey, 0);
+    }
+    if (rainLinesRef.current && rainLinesRef.current.visible) {
+      rainLinesRef.current.position.set(ex, ey, Math.max(0, ez - 2) - ((egoTruth.frameIndex * 1.1) % 6));
     }
 
     // Live FMCW point cloud + Doppler velocity vector field
@@ -828,7 +923,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         for (let i = 0; i < gtTrajectory.length; i++) {
           arr[i * 3] = gtTrajectory[i].position.x - ox;
           arr[i * 3 + 1] = gtTrajectory[i].position.y - oy;
-          arr[i * 3 + 2] = gtTrajectory[i].position.z + 0.12;
+          arr[i * 3 + 2] = gtTrajectory[i].position.z + 0.14;
         }
         gtLine.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       }
@@ -840,13 +935,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         for (let i = 0; i < estTrajectory.length; i++) {
           arr[i * 3] = estTrajectory[i].position.x - ox;
           arr[i * 3 + 1] = estTrajectory[i].position.y - oy;
-          arr[i * 3 + 2] = estTrajectory[i].position.z + 0.18;
+          arr[i * 3 + 2] = estTrajectory[i].position.z + 0.2;
         }
         estLine.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       }
     }
     if (planLine) {
-      planLine.visible = plannedWaypoints.length >= 2;
+      planLine.visible = plannedWaypoints.length >= 2 && !drivingMode;
       if (planLine.visible) {
         const arr = new Float32Array(plannedWaypoints.length * 3);
         for (let i = 0; i < plannedWaypoints.length; i++) {
@@ -858,7 +953,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       }
     }
 
-    // Camera modes (6 research perspectives)
+    // Camera modes (6 perspectives + decoupled mouse free-look during Driving Mode!)
     if (camera && controls) {
       const qEgo = new THREE.Quaternion(q.x, q.y, q.z, q.w);
       const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(qEgo);
@@ -869,27 +964,76 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       prevCameraModeRef.current = camMode;
       prevFrameContextRef.current = frameCtx;
 
+      // Disable OrbitControls drag when driving in chase/cockpit/lidar views so pointer drag performs smooth free-look!
+      const isFollowCam = camMode === 'third_person' || camMode === 'first_person' || camMode === 'lidar_view';
+      controls.enabled = !(drivingMode && isFollowCam);
+
+      const lookYaw = drivingMode ? freeLookRef.current.yaw : 0;
+      const lookPitch = drivingMode ? freeLookRef.current.pitch : 0;
+      const qLook = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lookYaw);
+      const lookFwd = fwd.clone().applyQuaternion(qLook);
+
       if (camMode === 'first_person') {
-        camera.position.set(ex + fwd.x * 0.4, ey + fwd.y * 0.4, ez + 0.35);
-        controls.target.set(ex + fwd.x * 24, ey + fwd.y * 24, ez + fwd.z * 24);
+        // Driver's cockpit / hood view just behind windshield
+        const eyeX = ex + fwd.x * 0.55;
+        const eyeY = ey + fwd.y * 0.55;
+        const eyeZ = ez - 0.18;
+        camera.position.set(eyeX, eyeY, eyeZ);
+        controls.target.set(
+          eyeX + lookFwd.x * 26,
+          eyeY + lookFwd.y * 26,
+          eyeZ + lookFwd.z * 26 + lookPitch * 14
+        );
       } else if (camMode === 'third_person') {
-        camera.position.set(ex - fwd.x * 16, ey - fwd.y * 16, ez + 8.5);
-        controls.target.set(ex + fwd.x * 10, ey + fwd.y * 10, ez + 0.5);
+        const dist = carrierType === 'uav' ? 8.5 : 13.5;
+        const height = carrierType === 'uav' ? 3.8 : 5.4 + lookPitch * 4.5;
+        const desiredPos = new THREE.Vector3(
+          ex - lookFwd.x * dist,
+          ey - lookFwd.y * dist,
+          ez + Math.max(1.4, height)
+        );
+        const desiredTarget = new THREE.Vector3(
+          ex + lookFwd.x * 11,
+          ey + lookFwd.y * 11,
+          ez + 0.4
+        );
+        if (modeChanged || ctxChanged) {
+          camera.position.copy(desiredPos);
+          controls.target.copy(desiredTarget);
+        } else {
+          camera.position.lerp(desiredPos, 0.35);
+          controls.target.lerp(desiredTarget, 0.45);
+        }
       } else if (camMode === 'lidar_view') {
-        camera.position.set(ex - fwd.x * 2.8, ey - fwd.y * 2.8, ez + 1.6);
-        controls.target.set(ex + fwd.x * 18, ey + fwd.y * 18, ez);
+        camera.position.set(ex - lookFwd.x * 3.0, ey - lookFwd.y * 3.0, ez + 1.45 + lookPitch * 2);
+        controls.target.set(ex + lookFwd.x * 20, ey + lookFwd.y * 20, ez + 0.1);
       } else if (camMode === 'top_down') {
-        camera.position.set(ex, ey - 0.1, ez + 140);
+        camera.position.set(ex, ey - 0.1, ez + 135);
         controls.target.set(ex, ey, ez);
       } else if (camMode === 'god' && (modeChanged || ctxChanged)) {
         camera.position.set(ex - 28, ey - 22, ez + 20);
-        controls.target.set(ex + 14, ey, ez + 1.5);
+        controls.target.set(ex + 16, ey, ez + 1.5);
       }
-      // free_fly: user owns full OrbitControls freely!
     }
 
     afterDrawRef.current();
-  }, [egoTruth, latestScan, latestSlamOutput, sampledRaysWorld, accumulatedMapPoints, gtTrajectory, estTrajectory, plannedWaypoints, layers, ox, oy, scenePreset, hideTerrain]);
+  }, [
+    egoTruth,
+    latestScan,
+    latestSlamOutput,
+    sampledRaysWorld,
+    accumulatedMapPoints,
+    gtTrajectory,
+    estTrajectory,
+    plannedWaypoints,
+    layers,
+    ox,
+    oy,
+    scenePreset,
+    hideTerrain,
+    drivingMode,
+    carrierType,
+  ]);
 
   // Update measurement line overlay
   useEffect(() => {
@@ -906,8 +1050,43 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     requestRenderRef.current();
   }, [measurePts, ox, oy]);
 
+  // Pointer handlers for independent free-look during Driving Mode
+  const handlePointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const isFollowCam =
+      layers.cameraMode === 'third_person' ||
+      layers.cameraMode === 'first_person' ||
+      layers.cameraMode === 'lidar_view';
+    if (drivingMode && isFollowCam && ev.button === 0) {
+      freeLookRef.current.active = true;
+      freeLookRef.current.lastX = ev.clientX;
+      freeLookRef.current.lastY = ev.clientY;
+    }
+  };
+
+  const handlePointerMove = (ev: React.PointerEvent<HTMLDivElement>) => {
+    if (!freeLookRef.current.active) return;
+    const dx = ev.clientX - freeLookRef.current.lastX;
+    const dy = ev.clientY - freeLookRef.current.lastY;
+    freeLookRef.current.lastX = ev.clientX;
+    freeLookRef.current.lastY = ev.clientY;
+    freeLookRef.current.yaw -= dx * 0.0055;
+    freeLookRef.current.pitch = Math.max(-0.55, Math.min(0.65, freeLookRef.current.pitch + dy * 0.004));
+    requestRenderRef.current();
+  };
+
+  const handlePointerUp = () => {
+    freeLookRef.current.active = false;
+  };
+
+  const handleDoubleClick = () => {
+    freeLookRef.current.yaw = 0;
+    freeLookRef.current.pitch = 0;
+    requestRenderRef.current();
+  };
+
   // Click handler for object selection OR 3D measurement tool
   const handleCanvasClick = (ev: React.MouseEvent<HTMLDivElement>) => {
+    if (drivingMode) return;
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
     if (!renderer || !camera) return;
@@ -1000,18 +1179,27 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#080B12] select-none">
       {/* Three.js WebGL Mount */}
-      <div ref={containerRef} onClick={handleCanvasClick} className="h-full w-full cursor-crosshair" />
+      <div
+        ref={containerRef}
+        onClick={handleCanvasClick}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        onDoubleClick={handleDoubleClick}
+        className={`h-full w-full ${drivingMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
+      />
 
-      {/* Unified Non-Overlapping Top Viewport Toolbar */}
-      <div className="pointer-events-none absolute top-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded border border-slate-800/90 bg-[#0D131F]/95 px-2 py-1 text-[11px] text-slate-200 shadow-lg">
+      {/* Unified Non-Overlapping Single-Row Top Viewport Toolbar */}
+      <div className="pointer-events-none absolute top-2 left-2 right-2 z-20 flex items-center justify-between gap-1 overflow-x-auto">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border border-slate-800/90 bg-[#0D131F]/95 px-1.5 py-0.5 text-[10px] text-slate-200 shadow-lg">
           <div className="flex items-center gap-1 pr-1 border-r border-slate-800">
-            <Eye className="h-3.5 w-3.5 text-cyan-400" />
+            <Eye className="h-3 w-3 text-cyan-400" />
             <select
               aria-label="Camera Mode"
               value={layers.cameraMode}
               onChange={(e) => onUpdateLayers({ cameraMode: e.target.value as CameraMode })}
-              className="bg-slate-900 text-slate-100 rounded border border-slate-700 px-1 py-0.5 text-[11px] focus:outline-none focus:border-cyan-500"
+              className="bg-slate-900 text-slate-100 rounded border border-slate-700 px-1 py-0.5 text-[10px] focus:outline-none focus:border-cyan-500"
             >
               {camModes.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -1025,9 +1213,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             aria-label="Scene Display Mode"
             value={layers.sceneMode}
             onChange={(e) => onUpdateLayers({ sceneMode: e.target.value as ViewportLayers['sceneMode'] })}
-            className="bg-slate-900 text-slate-200 rounded border border-slate-700 px-1 py-0.5 text-[11px]"
+            className="bg-slate-900 text-slate-200 rounded border border-slate-700 px-1 py-0.5 text-[10px]"
           >
-            <option value="solid">Solid</option>
+            <option value="solid">PBR</option>
             <option value="translucent">X-Ray</option>
             <option value="wireframe">Wire</option>
             <option value="hidden">Off</option>
@@ -1037,7 +1225,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             aria-label="Point Color Mode"
             value={layers.colorMode}
             onChange={(e) => onUpdateLayers({ colorMode: e.target.value as PointColorMode })}
-            className="bg-slate-900 text-cyan-300 rounded border border-slate-700 px-1 py-0.5 text-[11px]"
+            className="bg-slate-900 text-cyan-300 rounded border border-slate-700 px-1 py-0.5 text-[10px]"
           >
             {colorModes.map((cm) => (
               <option key={cm.id} value={cm.id}>
@@ -1047,19 +1235,18 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           </select>
 
           {[
-            { key: 'showLiveScan' as const, label: t(locale, 'layerScan') },
-            { key: 'showAccumulatedMap' as const, label: t(locale, 'layerMap') },
-            { key: 'showReconstructedSurfels' as const, label: t(locale, 'layerSurfels') },
-            { key: 'showScanRays' as const, label: t(locale, 'layerRays') },
-            { key: 'showDopplerField' as const, label: t(locale, 'layerDoppler') },
-            { key: 'showGtTrajectory' as const, label: t(locale, 'layerGt') },
-            { key: 'showEstTrajectory' as const, label: t(locale, 'layerEst') },
+            { key: 'showLiveScan' as const, label: locale === 'zh' ? '点云' : 'Scan' },
+            { key: 'showAccumulatedMap' as const, label: locale === 'zh' ? '地图' : 'Map' },
+            { key: 'showScanRays' as const, label: locale === 'zh' ? '射线' : 'Rays' },
+            { key: 'showDopplerField' as const, label: locale === 'zh' ? '多普勒' : 'Dop' },
+            { key: 'showGtTrajectory' as const, label: 'GT' },
+            { key: 'showEstTrajectory' as const, label: 'EST' },
           ].map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={() => onUpdateLayers({ [item.key]: !layers[item.key] })}
-              className={`px-1.5 py-0.5 rounded border text-[10px] transition-colors ${
+              className={`whitespace-nowrap px-1.5 py-0.5 rounded border text-[10px] transition-colors ${
                 layers[item.key]
                   ? 'border-cyan-500/70 bg-cyan-950/80 text-cyan-200'
                   : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
@@ -1070,14 +1257,46 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           ))}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1 rounded border border-slate-800/90 bg-[#0D131F]/95 px-1.5 py-1 text-[11px] shadow-lg">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border border-slate-800/90 bg-[#0D131F]/95 px-1.5 py-0.5 text-[10px] shadow-lg">
+          <button
+            type="button"
+            onClick={() => onUpdateLayers({ showPhysicsColliders: !layers.showPhysicsColliders })}
+            className={`flex items-center gap-0.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] ${
+              layers.showPhysicsColliders
+                ? 'border-emerald-500 bg-emerald-950/80 text-emerald-200'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
+            }`}
+            title={locale === 'zh' ? '显示 Rapier3D 物理碰撞体调试线框' : 'Toggle Rapier3D Physics Colliders'}
+          >
+            <Box className="h-3 w-3" />
+            <span>Phys</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateLayers({
+                multiViewportMode: layers.multiViewportMode === 'triple_split' ? 'single' : 'triple_split',
+              })
+            }
+            className={`flex items-center gap-0.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] ${
+              layers.multiViewportMode === 'triple_split'
+                ? 'border-cyan-500 bg-cyan-950/80 text-cyan-200'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
+            }`}
+            title={locale === 'zh' ? '切换多视口分屏 (3D世界 + 4D点云 + SLAM地图)' : 'Toggle Triple-Viewport Split'}
+          >
+            <Columns3 className="h-3 w-3" />
+            <span>3-View</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setMeasureMode((v) => !v);
               setMeasurePts([]);
             }}
-            className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${
+            className={`flex items-center gap-0.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] ${
               measureMode
                 ? 'border-amber-400 bg-amber-950/80 text-amber-200'
                 : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
@@ -1085,13 +1304,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             title={t(locale, 'measureTool')}
           >
             <Ruler className="h-3 w-3" />
-            <span>{t(locale, 'measureTool')}</span>
+            <span>{locale === 'zh' ? '测距' : 'Dist'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleScreenshot}
-            className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300 hover:text-white"
+            className="flex items-center gap-0.5 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300 hover:text-white"
             title={t(locale, 'screenshotBtn')}
           >
             <Camera className="h-3 w-3" />
@@ -1101,18 +1320,18 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           <button
             type="button"
             onClick={onToggleZenMode}
-            className="flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300 hover:text-white"
+            className="flex items-center gap-0.5 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300 hover:text-white"
             title={zenMode ? t(locale, 'exitZen') : t(locale, 'zenMode')}
           >
             {zenMode ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
-            <span>{zenMode ? t(locale, 'exitZen') : t(locale, 'zenMode')}</span>
+            <span>{zenMode ? (locale === 'zh' ? '退出' : 'Exit') : locale === 'zh' ? '全屏' : 'Zen'}</span>
           </button>
         </div>
       </div>
 
       {/* Measurement Result Banner */}
       {measureMode && (
-        <div className="pointer-events-auto absolute top-16 right-2.5 rounded border border-amber-500/70 bg-[#14110A]/95 px-3 py-1.5 font-mono text-[11px] text-amber-200 shadow-lg">
+        <div className="pointer-events-auto absolute top-20 right-2.5 rounded border border-amber-500/70 bg-[#14110A]/95 px-3 py-1.5 font-mono text-[11px] text-amber-200 shadow-lg">
           <div className="flex items-center justify-between gap-4">
             <span>
               {measurePts.length === 0
@@ -1139,50 +1358,52 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         </div>
       )}
 
-      {/* Unified Non-Overlapping Bottom HUD Bar */}
-      <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-2.5 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] tabular-nums text-slate-300">
-          <span>
-            EGO <strong className="text-cyan-300">{egoTruth.pose.position.x.toFixed(1)}</strong>,{' '}
-            <strong className="text-cyan-300">{egoTruth.pose.position.y.toFixed(1)}</strong>,{' '}
-            <strong className="text-cyan-300">{egoTruth.pose.position.z.toFixed(2)}</strong>m
-          </span>
-          <span className="text-slate-600">|</span>
-          <span>
-            |v| <strong className="text-emerald-300">{Math.hypot(egoTruth.velocityWorld.x, egoTruth.velocityWorld.y, egoTruth.velocityWorld.z).toFixed(2)}</strong> m/s
-          </span>
-          <span className="text-slate-600">|</span>
-          <span>
-            PTS <strong className="text-slate-100">{latestScan.length}</strong>
-          </span>
-          <span className="text-slate-600">|</span>
-          <span className="text-slate-400">
-            {(worldDims.widthM / 1000).toFixed(1)}×{(worldDims.lengthM / 1000).toFixed(1)} km
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] text-slate-300">
-          {layers.colorMode === 'doppler' ? (
-            <>
-              <span className="text-cyan-300">-12</span>
-              <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#149EF8] via-[#F1F5F9] to-[#F44729]" />
-              <span className="text-rose-400">+12 m/s</span>
-            </>
-          ) : (
-            <>
-              <span>LOW</span>
-              <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#30123B] via-[#1AE4B6] to-[#7A0403]" />
-              <span>{layers.colorMode.toUpperCase()}</span>
-            </>
-          )}
-          {layers.showReconstructedSurfels && reconstructedSurfels.length > 0 && (
-            <span className="ml-1 border-l border-slate-700 pl-2 text-[10px]">
-              <span className="text-cyan-300">■观测</span> <span className="text-amber-400">■推估</span>{' '}
-              <span className="text-violet-400">■补全</span>
+      {/* Unified Non-Overlapping Bottom HUD Bar (hidden during Driving Mode so DrivingHudOverlay owns bottom anchors) */}
+      {!drivingMode && (
+        <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-2.5 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] tabular-nums text-slate-300">
+            <span>
+              EGO <strong className="text-cyan-300">{egoTruth.pose.position.x.toFixed(1)}</strong>,{' '}
+              <strong className="text-cyan-300">{egoTruth.pose.position.y.toFixed(1)}</strong>,{' '}
+              <strong className="text-cyan-300">{egoTruth.pose.position.z.toFixed(2)}</strong>m
             </span>
-          )}
+            <span className="text-slate-600">|</span>
+            <span>
+              |v| <strong className="text-emerald-300">{Math.hypot(egoTruth.velocityWorld.x, egoTruth.velocityWorld.y, egoTruth.velocityWorld.z).toFixed(2)}</strong> m/s
+            </span>
+            <span className="text-slate-600">|</span>
+            <span>
+              PTS <strong className="text-slate-100">{latestScan.length}</strong>
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-400">
+              {(worldDims.widthM / 1000).toFixed(1)}×{(worldDims.lengthM / 1000).toFixed(1)} km
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] text-slate-300">
+            {layers.colorMode === 'doppler' ? (
+              <>
+                <span className="text-cyan-300">-12</span>
+                <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#149EF8] via-[#F1F5F9] to-[#F44729]" />
+                <span className="text-rose-400">+12 m/s</span>
+              </>
+            ) : (
+              <>
+                <span>LOW</span>
+                <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#30123B] via-[#1AE4B6] to-[#7A0403]" />
+                <span>{layers.colorMode.toUpperCase()}</span>
+              </>
+            )}
+            {layers.showReconstructedSurfels && reconstructedSurfels.length > 0 && (
+              <span className="ml-1 border-l border-slate-700 pl-2 text-[10px]">
+                <span className="text-cyan-300">■观测</span> <span className="text-amber-400">■推估</span>{' '}
+                <span className="text-violet-400">■补全</span>
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

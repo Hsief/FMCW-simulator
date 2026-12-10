@@ -30,6 +30,7 @@ import {
   vecSub,
 } from './math';
 import { EgoTrajectoryController, evaluateObjectStateAtTime } from './scenes';
+import { MeshBvhRegistry, raycastMeshBvhFirst, type CachedMeshBvhEntry } from './meshBvh';
 import { SpatialRayBVH, computeObjectWorldAabb, evaluateTerrainHeight, evaluateTerrainNormal, type BvhItem } from './world';
 import type {
   ColliderPrimitive,
@@ -242,6 +243,7 @@ function intersectRayTerrain(
 export interface PreparedRayObject {
   state: ObjectStateAtTime;
   qInv: { x: number; y: number; z: number; w: number };
+  meshBvh: CachedMeshBvhEntry | null;
 }
 
 export interface RayWorldAccel {
@@ -250,6 +252,21 @@ export interface RayWorldAccel {
   terrainPreset?: ScenePresetId;
   terrainAmpM: number;
   disableFlatGround?: boolean;
+}
+
+function resolveMeshBvhForState(st: ObjectStateAtTime): CachedMeshBvhEntry | null {
+  if (st.meshCacheKey) {
+    const existing = MeshBvhRegistry.getByKey(st.meshCacheKey);
+    if (existing) return existing;
+  }
+  if (st.triMeshData && st.triMeshData.vertices.length >= 9 && st.triMeshData.indices.length >= 3) {
+    const key = st.meshCacheKey ?? `trimesh_${st.id}`;
+    return MeshBvhRegistry.getOrBuildFromTriMesh(key, st.triMeshData);
+  }
+  if (st.assetPreset && st.dimensions) {
+    return MeshBvhRegistry.getForPreset(st.assetPreset, st.dimensions);
+  }
+  return null;
 }
 
 export function buildRayWorldAccel(
@@ -262,13 +279,14 @@ export function buildRayWorldAccel(
   const items: BvhItem<PreparedRayObject>[] = new Array(states.length);
   for (let i = 0; i < states.length; i++) {
     const st = states[i];
-    const aabb = computeObjectWorldAabb(st.pose.position, st.pose.quaternion, st.colliders);
+    const meshBvh = resolveMeshBvhForState(st);
+    const aabb = computeObjectWorldAabb(st.pose.position, st.pose.quaternion, st.colliders, st.triMeshData);
     items[i] = {
       ...aabb,
       cx: 0.5 * (aabb.minX + aabb.maxX),
       cy: 0.5 * (aabb.minY + aabb.maxY),
       cz: 0.5 * (aabb.minZ + aabb.maxZ),
-      payload: { state: st, qInv: quatConjugate(st.pose.quaternion) },
+      payload: { state: st, qInv: quatConjugate(st.pose.quaternion), meshBvh },
     };
   }
 
@@ -334,7 +352,7 @@ export function intersectRayWorldAccel(
   const invDy = Math.abs(dirWorld.y) > 1e-12 ? 1 / dirWorld.y : 1e12;
   const invDz = Math.abs(dirWorld.z) > 1e-12 ? 1 / dirWorld.z : 1e12;
 
-  // 2. BVH traversal over static & dynamic scene objects
+  // 2. BVH traversal over static & dynamic scene objects (exact three-mesh-bvh triangle raycast when available!)
   accel.bvh.traverseRay(originWorld.x, originWorld.y, originWorld.z, invDx, invDy, invDz, bestT, (pObj) => {
     const st = pObj.state;
     const relOrigin = {
@@ -344,6 +362,37 @@ export function intersectRayWorldAccel(
     };
     const oObj = quatRotateVec(pObj.qInv, relOrigin);
     const dObj = quatRotateVec(pObj.qInv, dirWorld);
+
+    if (pObj.meshBvh) {
+      const mHit = raycastMeshBvhFirst(
+        pObj.meshBvh,
+        oObj.x,
+        oObj.y,
+        oObj.z,
+        dObj.x,
+        dObj.y,
+        dObj.z,
+        minRange,
+        bestT
+      );
+      if (mHit && mHit.t < bestT) {
+        bestT = mHit.t;
+        hitNormal = quatRotateVec(st.pose.quaternion, { x: mHit.nx, y: mHit.ny, z: mHit.nz });
+        hitReflectivity = mHit.reflectivity;
+        hitObjectId = st.id;
+        hitIsDynamic = st.isDynamic;
+        hitRegion = 'synthetic';
+        if (st.isDynamic) {
+          const pHitWorld = vecAdd(originWorld, vecScale(dirWorld, bestT));
+          const lever = vecSub(pHitWorld, st.pose.position);
+          hitObjVelWorld = vecAdd(st.linearVelocityWorld, vecCross(st.angularVelocityWorld, lever));
+        } else {
+          hitObjVelWorld = { x: 0, y: 0, z: 0 };
+        }
+        hasHit = true;
+      }
+      return bestT;
+    }
 
     for (let c = 0; c < st.colliders.length; c++) {
       const col: ColliderPrimitive = st.colliders[c];
@@ -444,7 +493,7 @@ export function simulateFmcwScan(params: {
   frameIndex: number;
   frameTimestamp: number;
   egoTruthAtStart: GroundTruthState;
-  trajectoryController: EgoTrajectoryController;
+  trajectoryController?: EgoTrajectoryController;
   egoConfig: EgoMotionConfig;
   sceneObjects: SceneObject[];
   lidarConfig: FmcwLidarConfig;
@@ -453,6 +502,10 @@ export function simulateFmcwScan(params: {
   terrainAmpM?: number;
   reconstructedSurfels?: ReconstructedSurfel[];
   disableFlatGround?: boolean;
+  /** Optional physics-solved dynamic states (used in Rapier3D driving mode!) */
+  physicsDynamicStates?: ObjectStateAtTime[];
+  /** When true, extrude ego slice poses from egoTruthAtStart physics velocity instead of spline controller */
+  usePhysicsEgoKinematics?: boolean;
 }): FmcwScanSimulationResult {
   const {
     frameIndex,
@@ -467,6 +520,8 @@ export function simulateFmcwScan(params: {
     terrainAmpM = 0,
     reconstructedSurfels,
     disableFlatGround = false,
+    physicsDynamicStates,
+    usePhysicsEgoKinematics = false,
   } = params;
 
   if (!lidarConfig.enabled) {
@@ -492,7 +547,9 @@ export function simulateFmcwScan(params: {
   const staticObjs = sceneObjects.filter((o) => !o.isDynamic);
   const dynamicObjs = sceneObjects.filter((o) => o.isDynamic);
   const staticStates = staticObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
-  const dynamicStatesAtFrame = dynamicObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
+  const dynamicStatesAtFrame =
+    physicsDynamicStates ??
+    dynamicObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
 
   // Precompute continuous time slices for motion distortion & dynamic target evolution
   const numSlices = lidarConfig.enableMotionDistortion ? 10 : 1;
@@ -503,14 +560,42 @@ export function simulateFmcwScan(params: {
     const frac = numSlices === 1 ? 0 : s / (numSlices - 1);
     const dtSlice = frac * scanPeriod;
     const tSlice = frameTimestamp + dtSlice;
-    const egoState =
-      numSlices === 1
-        ? egoTruthAtStart
-        : trajectoryController.evaluateState(tSlice, frameIndex, egoConfig, dtSlice);
+    let egoState: GroundTruthState;
+    if (numSlices === 1 || usePhysicsEgoKinematics || !trajectoryController) {
+      egoState =
+        dtSlice <= 1e-6
+          ? egoTruthAtStart
+          : {
+              ...egoTruthAtStart,
+              timestamp: tSlice,
+              pose: {
+                position: {
+                  x: egoTruthAtStart.pose.position.x + egoTruthAtStart.velocityWorld.x * dtSlice,
+                  y: egoTruthAtStart.pose.position.y + egoTruthAtStart.velocityWorld.y * dtSlice,
+                  z: egoTruthAtStart.pose.position.z + egoTruthAtStart.velocityWorld.z * dtSlice,
+                },
+                quaternion: egoTruthAtStart.pose.quaternion,
+              },
+            };
+    } else {
+      egoState = trajectoryController.evaluateState(tSlice, frameIndex, egoConfig, dtSlice);
+    }
     sliceSensorStates[s] = egoState;
     const dynStates =
       numSlices === 1
         ? dynamicStatesAtFrame
+        : physicsDynamicStates
+        ? physicsDynamicStates.map((ds) => ({
+            ...ds,
+            pose: {
+              position: {
+                x: ds.pose.position.x + ds.linearVelocityWorld.x * dtSlice,
+                y: ds.pose.position.y + ds.linearVelocityWorld.y * dtSlice,
+                z: ds.pose.position.z + ds.linearVelocityWorld.z * dtSlice,
+              },
+              quaternion: ds.pose.quaternion,
+            },
+          }))
         : dynamicObjs.map((o) => evaluateObjectStateAtTime(o, tSlice, terrainPreset, terrainAmpM));
     sliceAccels[s] = buildRayWorldAccel(
       [...staticStates, ...dynStates],
@@ -837,6 +922,71 @@ export class ImuSimulator {
       }
     }
 
+    return samples;
+  }
+
+  /**
+   * Generate physically consistent IMU samples directly from Rapier3D rigid-body solved state
+   * (captures real collision deceleration spikes, emergency braking, and ramp pitch gravity projection!).
+   */
+  generateSamplesFromPhysicsState(
+    tStart: number,
+    tEnd: number,
+    egoPhysicsTruth: GroundTruthState,
+    rng: SeededRandom
+  ): ImuSample[] {
+    if (!this.config.enabled) return [];
+
+    const dtImu = 1 / Math.max(20, this.config.rateHz);
+    const numSamples = Math.max(1, Math.round((tEnd - tStart) / dtImu));
+    const actualDt = (tEnd - tStart) / numSamples;
+    const sqrtDt = Math.sqrt(Math.max(1e-6, actualDt));
+
+    const qIL = quatFromEulerZYX(
+      this.config.extrinsicRotationDeg.x * DEG2RAD,
+      this.config.extrinsicRotationDeg.y * DEG2RAD,
+      this.config.extrinsicRotationDeg.z * DEG2RAD
+    );
+    const rIL = this.config.extrinsicTranslation;
+    const accScale = 1 + (this.config.accelScaleErrorPpm ?? 0) * 1e-6;
+    const gyrScale = 1 + (this.config.gyroScaleErrorPpm ?? 0) * 1e-6;
+
+    const qWLInv = quatConjugate(egoPhysicsTruth.pose.quaternion);
+    const gravInLidar = quatRotateVec(qWLInv, { x: 0, y: 0, z: this.gravity });
+    const omegaL = egoPhysicsTruth.angularVelocityBody;
+    const leverInL = vecScale(quatRotateVec(quatConjugate(qIL), rIL), -1);
+    const centripetalL = vecCross(omegaL, vecCross(omegaL, leverInL));
+
+    const specForceL = vecAdd(vecAdd(egoPhysicsTruth.accelBody, gravInLidar), centripetalL);
+    const specForceI = quatRotateVec(qIL, specForceL);
+    const omegaI = quatRotateVec(qIL, omegaL);
+
+    const samples: ImuSample[] = [];
+    for (let i = 1; i <= numSamples; i++) {
+      const tMeas = tStart + i * actualDt;
+      this.accelBias.x += rng.gaussian(0, this.config.accelBiasWalkStd * sqrtDt);
+      this.accelBias.y += rng.gaussian(0, this.config.accelBiasWalkStd * sqrtDt);
+      this.accelBias.z += rng.gaussian(0, this.config.accelBiasWalkStd * sqrtDt);
+      this.gyroBias.x += rng.gaussian(0, this.config.gyroBiasWalkStd * sqrtDt);
+      this.gyroBias.y += rng.gaussian(0, this.config.gyroBiasWalkStd * sqrtDt);
+      this.gyroBias.z += rng.gaussian(0, this.config.gyroBiasWalkStd * sqrtDt);
+      const tsNs = BigInt(Math.round(tMeas * 1e9)).toString();
+      samples.push({
+        timestamp: tMeas,
+        timestampNs: tsNs,
+        sensorId: 'imu_main',
+        accel: {
+          x: specForceI.x * accScale + this.accelBias.x + rng.gaussian(0, this.config.accelNoiseStd),
+          y: specForceI.y * accScale + this.accelBias.y + rng.gaussian(0, this.config.accelNoiseStd),
+          z: specForceI.z * accScale + this.accelBias.z + rng.gaussian(0, this.config.accelNoiseStd),
+        },
+        gyro: {
+          x: omegaI.x * gyrScale + this.gyroBias.x + rng.gaussian(0, this.config.gyroNoiseStd),
+          y: omegaI.y * gyrScale + this.gyroBias.y + rng.gaussian(0, this.config.gyroNoiseStd),
+          z: omegaI.z * gyrScale + this.gyroBias.z + rng.gaussian(0, this.config.gyroNoiseStd),
+        },
+      });
+    }
     return samples;
   }
 }

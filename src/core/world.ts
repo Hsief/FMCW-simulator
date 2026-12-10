@@ -11,11 +11,14 @@
  */
 
 import { SeededRandom, quatRotateVec } from './math';
+import { buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import type {
+  AssetPresetId,
   ColliderPrimitive,
   DetailedGeometryPart,
   SceneObject,
   ScenePresetId,
+  TriMeshData,
   Vec3,
   WorldDimensionsConfig,
 } from './types';
@@ -316,7 +319,8 @@ export function createDetailedBuilding(
   dims: Vec3,
   yaw: number,
   color: string,
-  chunkKey?: string
+  chunkKey?: string,
+  assetPreset?: AssetPresetId
 ): SceneObject {
   const hx = dims.x * 0.5;
   const hy = dims.y * 0.5;
@@ -333,7 +337,6 @@ export function createDetailedBuilding(
     { kind: 'obb', offset: { x: -hx - 0.12, y: -hy - 0.12, z: hz }, size: { x: 0.32, y: 0.32, z: hz }, reflectivity: 0.82 },
   ];
 
-  // Ground-floor podium / entrance step ledge
   if (dims.x >= 8 && dims.z >= 8) {
     colliders.push({
       kind: 'obb',
@@ -343,7 +346,6 @@ export function createDetailedBuilding(
     });
   }
 
-  // Horizontal window mullion ledges as real protruding geometry
   const detailParts: DetailedGeometryPart[] = [];
   const floorCount = Math.max(1, Math.min(7, Math.floor(dims.z / 3.8)));
   for (let f = 1; f <= floorCount; f++) {
@@ -357,7 +359,6 @@ export function createDetailedBuilding(
       metalness: 0.55,
     });
     if (f <= 3) {
-      // Lower floors have physical cornice colliders within LiDAR vertical FOV!
       colliders.push({
         kind: 'obb',
         offset: { x: 0, y: 0, z: fz },
@@ -367,6 +368,9 @@ export function createDetailedBuilding(
     }
   }
 
+  const resolvedPreset: AssetPresetId =
+    assetPreset ?? (dims.z > 24 ? 'glass_skyscraper' : dims.z > 14 ? 'office_tower' : 'residential_brick');
+
   return {
     id,
     name,
@@ -374,11 +378,12 @@ export function createDetailedBuilding(
     layer: 'architecture',
     isDynamic: false,
     chunkKey,
+    assetPreset: resolvedPreset,
     position: { ...pos },
     rotationEuler: { x: 0, y: 0, z: yaw },
     dimensions: { ...dims },
     color,
-    reflectivity: 0.74,
+    reflectivity: resolvedPreset === 'glass_skyscraper' ? 0.82 : 0.74,
     motionPattern: 'static',
     velocity: { x: 0, y: 0, z: 0 },
     angularVelocity: { x: 0, y: 0, z: 0 },
@@ -581,27 +586,34 @@ export class WorldChunkManager {
 
     if (this.preset === 'large_city') {
       // Every 120m chunk has an orthogonal 16m wide urban avenue along x=ox and y=oy!
-      // Curbs (real 0.25m high geometric curb colliders!)
+      // Curbs (real 0.28m high geometric curb colliders!)
       objs.push(
-        makeSimpleBoxObj(`${key}_curb_s`, '道路路缘石 S', 'barrier', { x: ox + cs * 0.5, y: oy + 8.5, z: 0 }, { x: cs - 18, y: 0.45, z: 0.28 }, 0, '#475569', 0.65, key),
-        makeSimpleBoxObj(`${key}_curb_n`, '道路路缘石 N', 'barrier', { x: ox + cs * 0.5, y: oy + cs - 8.5, z: 0 }, { x: cs - 18, y: 0.45, z: 0.28 }, 0, '#475569', 0.65, key)
+        makeSimpleBoxObj(`${key}_curb_s`, '道路路缘石 S', 'barrier', { x: ox + cs * 0.5, y: oy + 8.6, z: 0 }, { x: cs - 20, y: 0.45, z: 0.28 }, 0, '#64748B', 0.65, key),
+        makeSimpleBoxObj(`${key}_curb_n`, '道路路缘石 N', 'barrier', { x: ox + cs * 0.5, y: oy + cs - 8.6, z: 0 }, { x: cs - 20, y: 0.45, z: 0.28 }, 0, '#64748B', 0.65, key)
       );
 
-      // Streetlights along avenues
+      // Streetlights & broadleaf oak street trees along avenues
       const lampCount = Math.max(2, Math.round(4 * density));
       for (let i = 0; i < lampCount; i++) {
         const lx = ox + 18 + (i * (cs - 36)) / Math.max(1, lampCount - 1);
-        objs.push(makePillarObj(`${key}_lamp_s_${i}`, `路灯杆 ${cx},${cy}-${i}`, { x: lx, y: oy + 9.2, z: 0 }, 0.18, 6.4, '#64748B', key));
+        const lamp = makePillarObj(`${key}_lamp_s_${i}`, `路灯杆 ${cx},${cy}-${i}`, { x: lx, y: oy + 9.4, z: 0 }, 0.18, 6.6, '#64748B', key);
+        lamp.assetPreset = 'streetlight';
+        objs.push(lamp);
         if (i % 2 === 0) {
-          objs.push(makeTreeObj(`${key}_stree_${i}`, `行道树 ${i}`, { x: lx + 6, y: oy + 10.5, z: 0 }, 0.22, 5.2, 1.8, key));
+          const stree = makeTreeObj(`${key}_stree_${i}`, `行道树 ${i}`, { x: lx + 6, y: oy + 11.2, z: 0 }, 0.24, 6.2, 2.2, key);
+          stree.assetPreset = 'oak_tree';
+          objs.push(stree);
         }
       }
 
-      // 4 City Block Architectural Buildings per 120m×120m quadrant (leaving road corridor clear around x=ox, y=oy)
-      const isCommercialCore = Math.abs(cx) <= 2 && Math.abs(cy) <= 2;
+      // 4 City Block Architectural Buildings per 120m×120m quadrant with distinct commercial / residential / civic presets
+      const isCommercialCore = Math.abs(cx) <= 1 && Math.abs(cy) <= 1;
+      const presets: AssetPresetId[] = isCommercialCore
+        ? ['glass_skyscraper', 'office_tower', 'glass_skyscraper', 'residential_brick']
+        : ['residential_brick', 'office_tower', 'industrial_hall', 'residential_brick'];
       const palette = isCommercialCore
-        ? ['#293548', '#334155', '#1F2C40', '#3A4B63']
-        : ['#343E4F', '#2E3A4B', '#3E4A5C', '#2B3444'];
+        ? ['#33485E', '#8E99A6', '#2B4058', '#8B5A47']
+        : ['#8B5A47', '#7F8B99', '#5B6878', '#7C5343'];
       const slots: [number, number][] = [
         [ox + 34, oy + 34],
         [ox + cs - 34, oy + 34],
@@ -609,34 +621,87 @@ export class WorldChunkManager {
         [ox + cs - 34, oy + cs - 34],
       ];
       slots.forEach(([bx, by], idx) => {
-        if (rng.next() > 0.92 && !isCommercialCore) {
-          // Open urban parking lot with bollards
-          objs.push(makeSimpleBoxObj(`${key}_park_wall_${idx}`, '停车场围栏', 'barrier', { x: bx, y: by - 14, z: 0 }, { x: 24, y: 0.5, z: 1.0 }, 0, '#475569', 0.7, key));
+        if (rng.next() > 0.9 && !isCommercialCore) {
+          objs.push(makeSimpleBoxObj(`${key}_park_wall_${idx}`, '城市广场矮墙', 'barrier', { x: bx, y: by - 14, z: 0 }, { x: 22, y: 0.5, z: 0.9 }, 0, '#64748B', 0.7, key));
           return;
         }
+        const presetKind = presets[(idx + Math.abs(cx * 3 + cy)) % presets.length];
         const bw = rng.range(18, 28);
         const bd = rng.range(16, 26);
-        const bh = isCommercialCore ? rng.range(18, 42) : rng.range(9, 20);
+        const bh =
+          presetKind === 'glass_skyscraper'
+            ? rng.range(28, 48)
+            : presetKind === 'office_tower'
+            ? rng.range(16, 26)
+            : rng.range(9, 17);
         objs.push(
           createDetailedBuilding(
             `${key}_bld_${idx}`,
-            isCommercialCore ? `商业大厦 C${cx}_${cy}_${idx}` : `住宅楼 R${cx}_${cy}_${idx}`,
+            presetKind === 'glass_skyscraper'
+              ? `玻璃幕墙大厦 G${cx}_${cy}_${idx}`
+              : presetKind === 'office_tower'
+              ? `商业办公楼 O${cx}_${cy}_${idx}`
+              : `砖石住宅楼 R${cx}_${cy}_${idx}`,
             { x: bx, y: by, z: 0 },
             { x: bw, y: bd, z: bh },
             0,
             palette[(idx + Math.abs(cx + cy)) % palette.length],
-            key
+            key,
+            presetKind
           )
         );
       });
 
-      // Elevated Overpass Bridge at chunk (1, 0) crossing the avenue
+      // Synchronized Passable Overpass Bridge (drivable OVER via ramps AND UNDER along cross-road!) at chunk (1, 0)
       if (cx === 1 && cy === 0) {
-        objs.push(
-          makeSimpleBoxObj(`${key}_overpass_deck`, '城市立交桥面', 'wall', { x: ox + 60, y: oy, z: 6.4 }, { x: 11, y: 42, z: 1.1 }, 0, '#334155', 0.75, key),
-          makePillarObj(`${key}_overpass_p1`, '立交桥墩 P1', { x: ox + 60, y: oy - 11, z: 0 }, 0.95, 6.5, '#475569', key),
-          makePillarObj(`${key}_overpass_p2`, '立交桥墩 P2', { x: ox + 60, y: oy + 11, z: 0 }, 0.95, 6.5, '#475569', key)
-        );
+        const bridgeMesh = buildOverpassBridgeTriMesh(5.4, 24, 28, 12);
+        objs.push({
+          id: `${key}_overpass_bridge`,
+          name: '城市双层立交桥 (可上桥/可下穿)',
+          kind: 'wall',
+          layer: 'road_infra',
+          isDynamic: false,
+          chunkKey: key,
+          assetPreset: 'overpass_bridge',
+          triMeshData: bridgeMesh,
+          position: { x: ox + 60, y: oy, z: 0 },
+          rotationEuler: { x: 0, y: 0, z: Math.PI / 2 }, // spans Y with ramps along Y, cross-avenue passes cleanly underneath along X!
+          dimensions: { x: 80, y: 12, z: 6.5 },
+          color: '#6D7682',
+          reflectivity: 0.76,
+          motionPattern: 'static',
+          velocity: { x: 0, y: 0, z: 0 },
+          angularVelocity: { x: 0, y: 0, z: 0 },
+          colliders: [
+            { kind: 'obb', offset: { x: 0, y: 0, z: 3.25 }, size: { x: 40, y: 6, z: 3.25 }, reflectivity: 0.76 },
+          ],
+        });
+      }
+
+      // Synchronized Passable Hollow Urban Underpass Tunnel at chunk (0, 2) along north avenue
+      if (cx === 0 && cy === 2) {
+        const tunMesh = buildHollowTunnelTriMesh(48, 7.2, 5.4);
+        objs.push({
+          id: `${key}_urban_tunnel`,
+          name: '城市下穿中空隧道 (带衬砌加强肋)',
+          kind: 'wall',
+          layer: 'road_infra',
+          isDynamic: false,
+          chunkKey: key,
+          assetPreset: 'hollow_tunnel',
+          triMeshData: tunMesh,
+          position: { x: ox + 60, y: oy, z: 0 },
+          rotationEuler: { x: 0, y: 0, z: 0 },
+          dimensions: { x: 48, y: 16, z: 6.2 },
+          color: '#525D6B',
+          reflectivity: 0.7,
+          motionPattern: 'static',
+          velocity: { x: 0, y: 0, z: 0 },
+          angularVelocity: { x: 0, y: 0, z: 0 },
+          colliders: [
+            { kind: 'obb', offset: { x: 0, y: 0, z: 3.1 }, size: { x: 24, y: 8, z: 3.1 }, reflectivity: 0.7 },
+          ],
+        });
       }
       return objs;
     }
@@ -1034,21 +1099,60 @@ export class SpatialRayBVH<T> {
   }
 }
 
-/** Helper to compute world AABB of an object's colliders for BVH indexing */
+/** Helper to compute world AABB of an object's colliders or TriMeshData for BVH indexing */
 export function computeObjectWorldAabb(
   pos: Vec3,
   quat: { x: number; y: number; z: number; w: number },
-  colliders: ColliderPrimitive[]
+  colliders: ColliderPrimitive[],
+  triMeshData?: TriMeshData
 ): { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number } {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+  if (triMeshData && triMeshData.vertices.length >= 9) {
+    let lMinX = Infinity, lMinY = Infinity, lMinZ = Infinity;
+    let lMaxX = -Infinity, lMaxY = -Infinity, lMaxZ = -Infinity;
+    const v = triMeshData.vertices;
+    for (let i = 0; i < v.length; i += 3) {
+      if (v[i] < lMinX) lMinX = v[i];
+      if (v[i + 1] < lMinY) lMinY = v[i + 1];
+      if (v[i + 2] < lMinZ) lMinZ = v[i + 2];
+      if (v[i] > lMaxX) lMaxX = v[i];
+      if (v[i + 1] > lMaxY) lMaxY = v[i + 1];
+      if (v[i + 2] > lMaxZ) lMaxZ = v[i + 2];
+    }
+    const corners: Vec3[] = [
+      { x: lMinX, y: lMinY, z: lMinZ },
+      { x: lMaxX, y: lMinY, z: lMinZ },
+      { x: lMinX, y: lMaxY, z: lMinZ },
+      { x: lMaxX, y: lMaxY, z: lMinZ },
+      { x: lMinX, y: lMinY, z: lMaxZ },
+      { x: lMaxX, y: lMinY, z: lMaxZ },
+      { x: lMinX, y: lMaxY, z: lMaxZ },
+      { x: lMaxX, y: lMaxY, z: lMaxZ },
+    ];
+    for (const c of corners) {
+      const r = quatRotateVec(quat, c);
+      const wx = pos.x + r.x;
+      const wy = pos.y + r.y;
+      const wz = pos.z + r.z;
+      if (wx < minX) minX = wx;
+      if (wy < minY) minY = wy;
+      if (wz < minZ) minZ = wz;
+      if (wx > maxX) maxX = wx;
+      if (wy > maxY) maxY = wy;
+      if (wz > maxZ) maxZ = wz;
+    }
+    return { minX: minX - 0.1, minY: minY - 0.1, minZ: minZ - 0.1, maxX: maxX + 0.1, maxY: maxY + 0.1, maxZ: maxZ + 0.1 };
+  }
+
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
     const centerOff = quatRotateVec(quat, c.offset);
     const cx = pos.x + centerOff.x;
     const cy = pos.y + centerOff.y;
     const cz = pos.z + centerOff.z;
-    const r = Math.hypot(c.size.x, c.size.y, c.size.z) + 0.1;
+    const r = Math.hypot(c.size.x, c.size.y, c.size.z) + 0.15;
     if (cx - r < minX) minX = cx - r;
     if (cy - r < minY) minY = cy - r;
     if (cz - r < minZ) minZ = cz - r;

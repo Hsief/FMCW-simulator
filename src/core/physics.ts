@@ -1,0 +1,1180 @@
+/**
+ * Independent 3D Rigid-Body Physics Engine powered by `@dimforge/rapier3d-compat` (WASM).
+ *
+ * Architecture guarantees:
+ * 1. ROS REP-103 Z-up coordinate system (gravity = [0, 0, -9.81] m/s²), matching Three.js & LiDAR/SLAM.
+ * 2. Fixed-timestep simulation (120 Hz default) completely decoupled from render FPS and LiDAR scan rate.
+ * 3. Continuous Collision Detection (CCD) enabled on ego vehicle, ego UAV, and dynamic traffic vehicles
+ *    to prevent high-speed tunneling through thin walls or guardrails.
+ * 4. Exact Rapier Trimesh colliders for complex passable geometry (overpass bridges with ramps & underpasses,
+ *    hollow tunnels, imported GLTF/OBJ models) and compound colliders for multi-part structures.
+ * 5. Ego vehicle and dynamic traffic vehicles are driven purely by physical forces/torques solved by Rapier —
+ *    NEVER by directly teleporting coordinates!
+ * 6. Velocity-lookahead static chunk streaming so high-speed vehicles never cross chunk boundaries into
+ *    unloaded colliders.
+ */
+
+import RAPIER from '@dimforge/rapier3d-compat';
+import {
+  quatConjugate,
+  quatFromEulerZYX,
+  quatMultiply,
+  quatNormalize,
+  quatRotateVec,
+  vecCross,
+  vecDot,
+  vecNorm,
+  vecNormalize,
+  vecSub,
+} from './math';
+import type {
+  CarrierType,
+  DrivingInputState,
+  GroundTruthState,
+  ObjectStateAtTime,
+  PhysicsColliderDebugItem,
+  PhysicsCollisionEvent,
+  PhysicsTelemetry,
+  Pose6D,
+  Quat,
+  SceneObject,
+  ScenePresetId,
+  UavCollisionMode,
+  Vec3,
+} from './types';
+import { evaluateTerrainHeight, type WorldChunkManager } from './world';
+
+let rapierInitPromise: Promise<void> | null = null;
+let rapierReady = false;
+
+/** Initialize `@dimforge/rapier3d-compat` WASM module once (works in both Node.js & Browser). */
+export async function initRapierPhysics(): Promise<void> {
+  if (rapierReady) return;
+  if (!rapierInitPromise) {
+    rapierInitPromise = RAPIER.init().then(() => {
+      rapierReady = true;
+    });
+  }
+  await rapierInitPromise;
+}
+
+export function isRapierPhysicsReady(): boolean {
+  return rapierReady;
+}
+
+export function createZeroDrivingInput(): DrivingInputState {
+  return {
+    throttle: 0,
+    brake: 0,
+    reverse: 0,
+    steer: 0,
+    handbrake: false,
+    ascend: 0,
+    descend: 0,
+  };
+}
+
+interface StaticBodyRecord {
+  id: string;
+  body: RAPIER.RigidBody;
+  colliders: RAPIER.Collider[];
+  debugItems: PhysicsColliderDebugItem[];
+  chunkKey?: string;
+}
+
+interface DynamicActorRecord {
+  obj: SceneObject;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  halfExtents: Vec3;
+  baseSpeed: number;
+  startPos: Vec3;
+  dirVec: Vec3;
+  patrolRange: number;
+}
+
+export interface PhysicsWorldOptions {
+  fixedDt?: number; // default 1 / 120 s
+  carrierType?: CarrierType;
+  uavCollisionMode?: UavCollisionMode;
+  sensorMountOffset?: Vec3; // LiDAR optical center offset in carrier frame (default [0, 0, +0.92] above vehicle CoM -> z~1.78m)
+  terrainPreset?: ScenePresetId;
+  terrainAmpM?: number;
+  enableGroundPlane?: boolean;
+}
+
+/**
+ * Full 3D Rigid-Body Physics World Manager (Rapier3D).
+ */
+export class PhysicsWorldManager {
+  public readonly fixedDt: number;
+  private world: RAPIER.World;
+  private carrierType: CarrierType;
+  private uavCollisionMode: UavCollisionMode;
+  private sensorMountOffset: Vec3;
+  private terrainPreset: ScenePresetId;
+  private terrainAmpM: number;
+
+  private groundBody: RAPIER.RigidBody | null = null;
+  private terrainPatchBody: RAPIER.RigidBody | null = null;
+  private lastTerrainCenter: { x: number; y: number } | null = null;
+
+  private egoBody!: RAPIER.RigidBody;
+  private egoCollider!: RAPIER.Collider;
+  private egoHalfExtents: Vec3 = { x: 2.2, y: 0.95, z: 0.62 };
+  private egoMassKg = 1650;
+
+  private staticBodies = new Map<string, StaticBodyRecord>();
+  private dynamicActors = new Map<string, DynamicActorRecord>();
+  private colliderHandleToId = new Map<number, string>();
+
+  // Runtime state & telemetry
+  private simTime = 0;
+  private accumulator = 0;
+  private steeringAngleRad = 0;
+  private grounded = true;
+  private uavCrashed = false;
+  private uavAborted = false;
+  private collisionEventSeq = 1;
+  private totalCollisions = 0;
+  private maxPenetrationM = 0;
+  private recentCollisions: PhysicsCollisionEvent[] = [];
+  private latestContactPoints: Vec3[] = [];
+  private lastStepTimeMs = 0;
+  private loadedChunkCount = 0;
+
+  // Acceleration tracking across substeps (captures true collision / hard braking IMU spikes!)
+  private prevLinVelWorld: Vec3 = { x: 0, y: 0, z: 0 };
+  private lastAccelWorld: Vec3 = { x: 0, y: 0, z: 0 };
+  private peakFrameAccelWorld: Vec3 = { x: 0, y: 0, z: 0 };
+  private peakFrameAccelMag = 0;
+
+  constructor(options: PhysicsWorldOptions = {}) {
+    if (!rapierReady) {
+      throw new Error('Rapier3D WASM not initialized. Call await initRapierPhysics() before constructing PhysicsWorldManager.');
+    }
+    this.fixedDt = options.fixedDt ?? 1 / 120;
+    this.carrierType = options.carrierType ?? 'vehicle';
+    this.uavCollisionMode = options.uavCollisionMode ?? 'stop';
+    this.terrainPreset = options.terrainPreset ?? 'large_city';
+    this.terrainAmpM = options.terrainAmpM ?? 0;
+    this.sensorMountOffset = options.sensorMountOffset ?? (
+      this.carrierType === 'uav'
+        ? { x: 0, y: 0, z: 0 }
+        : { x: 0, y: 0, z: 0.94 } // CoM at z=0.84 -> LiDAR optical center at z=1.78m
+    );
+
+    this.world = new RAPIER.World({ x: 0.0, y: 0.0, z: -9.81 });
+    this.world.timestep = this.fixedDt;
+
+    if (options.enableGroundPlane !== false) {
+      this.createFlatGroundPlane();
+    }
+
+    this.spawnEgo({ x: 0, y: 0, z: this.carrierType === 'uav' ? 12.0 : 0.85 }, 0);
+  }
+
+  dispose(): void {
+    this.staticBodies.clear();
+    this.dynamicActors.clear();
+    this.colliderHandleToId.clear();
+    this.world.free();
+  }
+
+  private createFlatGroundPlane(): void {
+    if (this.groundBody) {
+      this.world.removeRigidBody(this.groundBody);
+      this.groundBody = null;
+    }
+    // Thick static ground slab whose top surface lies cleanly at z = 0.0 m
+    const bodyDesc = RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0, -1.0);
+    const body = this.world.createRigidBody(bodyDesc);
+    const colDesc = RAPIER.ColliderDesc.cuboid(25000, 25000, 1.0)
+      .setFriction(0.75)
+      .setRestitution(0.02);
+    const col = this.world.createCollider(colDesc, body);
+    this.colliderHandleToId.set(col.handle, 'ground_plane');
+    this.groundBody = body;
+  }
+
+  /** Build/update local terrain trimesh patch for mountain/forest/uav scenes so vehicles & UAVs collide with real hills */
+  public syncTerrainPatch(center: Vec3): void {
+    if (this.terrainAmpM <= 0.05) return;
+    if (
+      this.lastTerrainCenter &&
+      Math.hypot(center.x - this.lastTerrainCenter.x, center.y - this.lastTerrainCenter.y) < 35
+    ) {
+      return;
+    }
+    this.lastTerrainCenter = { x: center.x, y: center.y };
+
+    if (this.groundBody) {
+      this.world.removeRigidBody(this.groundBody);
+      this.groundBody = null;
+    }
+    if (this.terrainPatchBody) {
+      this.world.removeRigidBody(this.terrainPatchBody);
+      this.terrainPatchBody = null;
+    }
+
+    const halfSize = 140;
+    const segs = 36;
+    const step = (halfSize * 2) / segs;
+    const ox = Math.round(center.x / 20) * 20;
+    const oy = Math.round(center.y / 20) * 20;
+    const verts = new Float32Array((segs + 1) * (segs + 1) * 3);
+    const indices = new Uint32Array(segs * segs * 6);
+
+    let vi = 0;
+    for (let iy = 0; iy <= segs; iy++) {
+      for (let ix = 0; ix <= segs; ix++) {
+        const wx = ox - halfSize + ix * step;
+        const wy = oy - halfSize + iy * step;
+        const wz = evaluateTerrainHeight(this.terrainPreset, wx, wy, this.terrainAmpM);
+        verts[vi++] = wx;
+        verts[vi++] = wy;
+        verts[vi++] = wz;
+      }
+    }
+    let ii = 0;
+    const stride = segs + 1;
+    for (let iy = 0; iy < segs; iy++) {
+      for (let ix = 0; ix < segs; ix++) {
+        const a = iy * stride + ix;
+        const b = a + 1;
+        const c = (iy + 1) * stride + ix;
+        const d = c + 1;
+        indices[ii++] = a;
+        indices[ii++] = b;
+        indices[ii++] = d;
+        indices[ii++] = a;
+        indices[ii++] = d;
+        indices[ii++] = c;
+      }
+    }
+
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const col = this.world.createCollider(
+      RAPIER.ColliderDesc.trimesh(verts, indices).setFriction(0.75).setRestitution(0.02),
+      body
+    );
+    this.colliderHandleToId.set(col.handle, 'terrain_heightfield');
+    this.terrainPatchBody = body;
+  }
+
+  public setCarrierType(carrierType: CarrierType, uavCollisionMode?: UavCollisionMode): void {
+    const pos = this.egoBody ? this.getEgoBodyPose().position : { x: 0, y: 0, z: 1.0 };
+    const q = this.egoBody ? this.getEgoBodyPose().quaternion : { x: 0, y: 0, z: 0, w: 1 };
+    const yaw = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
+    this.carrierType = carrierType;
+    if (uavCollisionMode) this.uavCollisionMode = uavCollisionMode;
+    this.sensorMountOffset =
+      carrierType === 'uav' ? { x: 0, y: 0, z: 0 } : { x: 0, y: 0, z: 0.94 };
+    const spawnZ =
+      carrierType === 'uav'
+        ? Math.max(pos.z, 8.0)
+        : evaluateTerrainHeight(this.terrainPreset, pos.x, pos.y, this.terrainAmpM) + 0.85;
+    this.spawnEgo({ x: pos.x, y: pos.y, z: spawnZ }, yaw);
+  }
+
+  public setUavCollisionMode(mode: UavCollisionMode): void {
+    this.uavCollisionMode = mode;
+    if (this.carrierType === 'uav' && this.egoCollider) {
+      this.egoCollider.setRestitution(mode === 'bounce' ? 0.62 : 0.08);
+    }
+  }
+
+  /** Spawn or reset the dynamic Ego carrier rigid body with CCD enabled */
+  public spawnEgo(position: Vec3, yawRad = 0, initialLinVel: Vec3 = { x: 0, y: 0, z: 0 }): void {
+    if (this.egoBody) {
+      this.colliderHandleToId.delete(this.egoCollider.handle);
+      this.world.removeRigidBody(this.egoBody);
+    }
+
+    const q = quatFromEulerZYX(0, 0, yawRad);
+    if (this.carrierType === 'uav') {
+      this.egoHalfExtents = { x: 0.48, y: 0.48, z: 0.22 };
+      this.egoMassKg = 4.5;
+      const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(position.x, position.y, position.z)
+        .setRotation(q)
+        .setLinvel(initialLinVel.x, initialLinVel.y, initialLinVel.z)
+        .setLinearDamping(0.45)
+        .setAngularDamping(3.5)
+        .setCcdEnabled(true);
+      this.egoBody = this.world.createRigidBody(bodyDesc);
+      const colDesc = RAPIER.ColliderDesc.roundCuboid(0.43, 0.43, 0.17, 0.05)
+        .setMass(this.egoMassKg)
+        .setFriction(0.35)
+        .setRestitution(this.uavCollisionMode === 'bounce' ? 0.62 : 0.08);
+      this.egoCollider = this.world.createCollider(colDesc, this.egoBody);
+    } else {
+      // Autonomous test vehicle: 4.4m x 1.9m x 1.24m chassis, roundCuboid for smooth ramp climbing + crisp wall/guardrail impact!
+      this.egoHalfExtents = { x: 2.2, y: 0.95, z: 0.62 };
+      this.egoMassKg = 1650;
+      const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(position.x, position.y, position.z)
+        .setRotation(q)
+        .setLinvel(initialLinVel.x, initialLinVel.y, initialLinVel.z)
+        .setLinearDamping(0.12)
+        .setAngularDamping(2.6)
+        .setCcdEnabled(true);
+      this.egoBody = this.world.createRigidBody(bodyDesc);
+      const rBorder = 0.14;
+      const colDesc = RAPIER.ColliderDesc.roundCuboid(
+        this.egoHalfExtents.x - rBorder,
+        this.egoHalfExtents.y - rBorder,
+        this.egoHalfExtents.z - rBorder,
+        rBorder
+      )
+        .setMass(this.egoMassKg)
+        .setFriction(0.02) // Low belly sliding friction; real tire traction/braking/cornering come from wheel-ray forces!
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0.08);
+      this.egoCollider = this.world.createCollider(colDesc, this.egoBody);
+    }
+
+    this.colliderHandleToId.set(this.egoCollider.handle, 'ego_carrier');
+    this.steeringAngleRad = 0;
+    this.uavCrashed = false;
+    this.uavAborted = false;
+    this.prevLinVelWorld = { ...initialLinVel };
+    this.lastAccelWorld = { x: 0, y: 0, z: 0 };
+    this.peakFrameAccelWorld = { x: 0, y: 0, z: 0 };
+    this.peakFrameAccelMag = 0;
+  }
+
+  /** Set Ego velocity directly ONLY for initial test setup (never used for locomotion!) */
+  public setEgoInitialVelocity(v: Vec3): void {
+    this.egoBody.setLinvel(v, true);
+    this.prevLinVelWorld = { ...v };
+  }
+
+  /** Register a static SceneObject (uses exact Rapier Trimesh when `triMeshData` is present, else compound primitives) */
+  public addStaticObject(obj: SceneObject): void {
+    if (this.staticBodies.has(obj.id)) return;
+    const q = quatFromEulerZYX(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z);
+    const bodyDesc = RAPIER.RigidBodyDesc.fixed()
+      .setTranslation(obj.position.x, obj.position.y, obj.position.z)
+      .setRotation(q);
+    const body = this.world.createRigidBody(bodyDesc);
+    const colliders: RAPIER.Collider[] = [];
+    const debugItems: PhysicsColliderDebugItem[] = [];
+
+    if (obj.triMeshData && obj.triMeshData.vertices.length >= 9 && obj.triMeshData.indices.length >= 3) {
+      const colDesc = RAPIER.ColliderDesc.trimesh(obj.triMeshData.vertices, obj.triMeshData.indices)
+        .setFriction(0.65)
+        .setRestitution(0.05);
+      const col = this.world.createCollider(colDesc, body);
+      colliders.push(col);
+      this.colliderHandleToId.set(col.handle, obj.id);
+      debugItems.push({
+        id: obj.id,
+        kind: 'static',
+        position: { x: obj.position.x, y: obj.position.y, z: obj.position.z + obj.dimensions.z * 0.5 },
+        quaternion: q,
+        halfExtents: { x: obj.dimensions.x * 0.5, y: obj.dimensions.y * 0.5, z: obj.dimensions.z * 0.5 },
+        isTrimesh: true,
+      });
+    } else {
+      for (let i = 0; i < obj.colliders.length; i++) {
+        const c = obj.colliders[i];
+        let colDesc: RAPIER.ColliderDesc;
+        if (c.kind === 'cylinder') {
+          // Rapier cylinder is Y-up by default -> rotate +90° around X so it becomes Z-up!
+          const qCyl = quatFromEulerZYX(Math.PI / 2, 0, 0);
+          colDesc = RAPIER.ColliderDesc.cylinder(Math.max(0.05, c.size.z), Math.max(0.05, c.size.x))
+            .setTranslation(c.offset.x, c.offset.y, c.offset.z)
+            .setRotation(qCyl);
+        } else if (c.kind === 'sphere') {
+          colDesc = RAPIER.ColliderDesc.ball(Math.max(0.05, c.size.x)).setTranslation(
+            c.offset.x,
+            c.offset.y,
+            c.offset.z
+          );
+        } else {
+          colDesc = RAPIER.ColliderDesc.cuboid(
+            Math.max(0.03, c.size.x),
+            Math.max(0.03, c.size.y),
+            Math.max(0.03, c.size.z)
+          ).setTranslation(c.offset.x, c.offset.y, c.offset.z);
+        }
+        colDesc.setFriction(obj.kind === 'barrier' ? 0.12 : 0.45).setRestitution(0.06);
+        const col = this.world.createCollider(colDesc, body);
+        colliders.push(col);
+        this.colliderHandleToId.set(col.handle, obj.id);
+
+        if (i === 0) {
+          const wOff = quatRotateVec(q, c.offset);
+          debugItems.push({
+            id: obj.id,
+            kind: 'static',
+            position: {
+              x: obj.position.x + wOff.x,
+              y: obj.position.y + wOff.y,
+              z: obj.position.z + wOff.z,
+            },
+            quaternion: q,
+            halfExtents: { ...c.size },
+          });
+        }
+      }
+    }
+
+    this.staticBodies.set(obj.id, {
+      id: obj.id,
+      body,
+      colliders,
+      debugItems,
+      chunkKey: obj.chunkKey,
+    });
+  }
+
+  public removeStaticObject(id: string): void {
+    const rec = this.staticBodies.get(id);
+    if (!rec) return;
+    for (const c of rec.colliders) {
+      this.colliderHandleToId.delete(c.handle);
+    }
+    this.world.removeRigidBody(rec.body);
+    this.staticBodies.delete(id);
+  }
+
+  /**
+   * Stream static world colliders around Ego PLUS velocity-lookahead region so fast vehicles
+   * never cross a chunk boundary into unloaded geometry!
+   */
+  public syncStaticWorld(
+    chunkManager: WorldChunkManager | null,
+    extraStaticObjects: SceneObject[],
+    baseRadiusM = 135,
+    lookaheadSec = 1.6
+  ): SceneObject[] {
+    const egoPos = this.getEgoBodyPose().position;
+    const egoVel = this.egoBody.linvel();
+    this.syncTerrainPatch(egoPos);
+
+    const desiredMap = new Map<string, SceneObject>();
+    const chunkKeys = new Set<string>();
+
+    if (chunkManager) {
+      const r1 = chunkManager.getObjectsInRadius(egoPos, baseRadiusM);
+      for (const k of r1.activeChunkKeys) chunkKeys.add(k);
+      for (const o of r1.objects) desiredMap.set(o.id, o);
+
+      // Velocity lookahead preload ahead of ego motion direction
+      const speed = Math.hypot(egoVel.x, egoVel.y, egoVel.z);
+      if (speed > 2.0) {
+        const aheadPos: Vec3 = {
+          x: egoPos.x + egoVel.x * lookaheadSec,
+          y: egoPos.y + egoVel.y * lookaheadSec,
+          z: egoPos.z + egoVel.z * lookaheadSec,
+        };
+        const r2 = chunkManager.getObjectsInRadius(aheadPos, Math.max(baseRadiusM * 0.75, speed * lookaheadSec + 40));
+        for (const k of r2.activeChunkKeys) chunkKeys.add(k);
+        for (const o of r2.objects) desiredMap.set(o.id, o);
+      }
+    }
+
+    for (const o of extraStaticObjects) {
+      if (!o.isDynamic) desiredMap.set(o.id, o);
+    }
+
+    // Unload stale static bodies
+    for (const id of Array.from(this.staticBodies.keys())) {
+      if (!desiredMap.has(id)) {
+        this.removeStaticObject(id);
+      }
+    }
+    // Load newly active static bodies
+    for (const obj of desiredMap.values()) {
+      if (!this.staticBodies.has(obj.id)) {
+        this.addStaticObject(obj);
+      }
+    }
+
+    this.loadedChunkCount = chunkKeys.size;
+    return Array.from(desiredMap.values());
+  }
+
+  /** Sync dynamic traffic vehicles as real Rapier dynamic rigid bodies with CCD */
+  public syncDynamicActors(objects: SceneObject[]): void {
+    const wantedIds = new Set(objects.filter((o) => o.isDynamic).map((o) => o.id));
+    for (const id of Array.from(this.dynamicActors.keys())) {
+      if (!wantedIds.has(id)) {
+        const rec = this.dynamicActors.get(id)!;
+        this.colliderHandleToId.delete(rec.collider.handle);
+        this.world.removeRigidBody(rec.body);
+        this.dynamicActors.delete(id);
+      }
+    }
+
+    for (const obj of objects) {
+      if (!obj.isDynamic || this.dynamicActors.has(obj.id)) continue;
+      this.addDynamicActor(obj);
+    }
+  }
+
+  public addDynamicActor(obj: SceneObject): void {
+    if (this.dynamicActors.has(obj.id)) return;
+    const hx = Math.max(0.25, obj.dimensions.x * 0.5);
+    const hy = Math.max(0.25, obj.dimensions.y * 0.5);
+    const hz = Math.max(0.25, obj.dimensions.z * 0.5);
+    const zCenter = obj.kind === 'drone' ? obj.position.z : obj.position.z + hz + 0.05;
+    const q = quatFromEulerZYX(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z);
+    const mass =
+      obj.massKg ??
+      (obj.kind === 'vehicle'
+        ? obj.dimensions.x > 6.5
+          ? 6500
+          : 1650
+        : obj.kind === 'pedestrian'
+        ? 75
+        : 5);
+
+    const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(obj.position.x, obj.position.y, zCenter)
+      .setRotation(q)
+      .setLinvel(obj.velocity.x, obj.velocity.y, obj.velocity.z)
+      .setLinearDamping(0.25)
+      .setAngularDamping(2.2)
+      .setCcdEnabled(true);
+    if (obj.kind === 'drone') {
+      bodyDesc.setGravityScale(0);
+    }
+
+    const body = this.world.createRigidBody(bodyDesc);
+    const rB = Math.min(0.12, hx * 0.25, hy * 0.25, hz * 0.25);
+    const colDesc = RAPIER.ColliderDesc.roundCuboid(hx - rB, hy - rB, hz - rB, rB)
+      .setMass(mass)
+      .setFriction(0.15)
+      .setRestitution(0.18);
+    const collider = this.world.createCollider(colDesc, body);
+    this.colliderHandleToId.set(collider.handle, obj.id);
+
+    const baseSpeed = Math.hypot(obj.velocity.x, obj.velocity.y, obj.velocity.z);
+    const dirVec =
+      baseSpeed > 1e-4
+        ? { x: obj.velocity.x / baseSpeed, y: obj.velocity.y / baseSpeed, z: obj.velocity.z / baseSpeed }
+        : { x: Math.cos(obj.rotationEuler.z), y: Math.sin(obj.rotationEuler.z), z: 0 };
+
+    this.dynamicActors.set(obj.id, {
+      obj,
+      body,
+      collider,
+      halfExtents: { x: hx, y: hy, z: hz },
+      baseSpeed,
+      startPos: { ...obj.position },
+      dirVec,
+      patrolRange: obj.patrolRange ?? 160,
+    });
+  }
+
+  /** Reset peak acceleration accumulator before stepping a LiDAR/IMU frame window */
+  public beginFrameWindow(): void {
+    this.peakFrameAccelMag = 0;
+    this.peakFrameAccelWorld = { ...this.lastAccelWorld };
+  }
+
+  /** Step physics by `frameDt` seconds using fixed-timestep accumulator */
+  public stepAccumulated(frameDt: number, input: DrivingInputState): number {
+    const clampedDt = Math.min(0.12, Math.max(0, frameDt));
+    this.accumulator += clampedDt;
+    let steps = 0;
+    const maxSubsteps = 16;
+    while (this.accumulator >= this.fixedDt - 1e-9 && steps < maxSubsteps) {
+      this.stepSingleSubstep(input);
+      this.accumulator -= this.fixedDt;
+      steps++;
+    }
+    return steps;
+  }
+
+  /** Step an exact integer number of fixed substeps (ideal for deterministic unit tests & fixed-rate scans!) */
+  public stepFixedSubsteps(substepCount: number, input: DrivingInputState): void {
+    for (let i = 0; i < substepCount; i++) {
+      this.stepSingleSubstep(input);
+    }
+  }
+
+  private stepSingleSubstep(input: DrivingInputState): void {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dt = this.fixedDt;
+
+    const vBefore = this.egoBody.linvel();
+    const prevV: Vec3 = { x: vBefore.x, y: vBefore.y, z: vBefore.z };
+
+    // 1. Apply Ego Vehicle or UAV physical forces & torques
+    if (this.carrierType === 'uav') {
+      this.applyUavControls(input, dt);
+    } else {
+      this.applyVehicleControls(input, dt);
+    }
+
+    // 2. Apply mild closed-loop cruise forces to dynamic traffic vehicles (allows real collision knockback!)
+    this.applyDynamicTrafficForces();
+
+    // 3. Step Rapier3D rigid-body & CCD solver
+    this.world.step();
+    this.simTime += dt;
+
+    // 4. Inspect real Rapier contact manifolds & penetration depths
+    this.collectEgoCollisions();
+
+    // 5. Compute true physics-solved acceleration (captures braking & collision impulse spikes!)
+    const vAfter = this.egoBody.linvel();
+    const ax = (vAfter.x - prevV.x) / dt;
+    const ay = (vAfter.y - prevV.y) / dt;
+    const az = (vAfter.z - prevV.z) / dt;
+    this.lastAccelWorld = { x: ax, y: ay, z: az };
+    const aMag = Math.hypot(ax, ay, az);
+    if (aMag > this.peakFrameAccelMag) {
+      this.peakFrameAccelMag = aMag;
+      this.peakFrameAccelWorld = { x: ax, y: ay, z: az };
+    }
+    this.prevLinVelWorld = { x: vAfter.x, y: vAfter.y, z: vAfter.z };
+
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this.lastStepTimeMs = t1 - t0;
+  }
+
+  private applyVehicleControls(input: DrivingInputState, dt: number): void {
+    const body = this.egoBody;
+    body.resetForces(true);
+    body.resetTorques(true);
+
+    const pos = body.translation();
+    const qRaw = body.rotation();
+    const q = quatNormalize({ x: qRaw.x, y: qRaw.y, z: qRaw.z, w: qRaw.w });
+    const linVel = body.linvel();
+    const angVel = body.angvel();
+
+    const fwd = quatRotateVec(q, { x: 1, y: 0, z: 0 });
+    const left = quatRotateVec(q, { x: 0, y: 1, z: 0 });
+    const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
+
+    // Cast 4 downward wheel support rays to detect ground / ramp / bridge deck normal
+    const wheelOffsets: [number, number][] = [
+      [1.45, 0.78],
+      [1.45, -0.78],
+      [-1.45, 0.78],
+      [-1.45, -0.78],
+    ];
+    let hitCount = 0;
+    let avgNx = 0,
+      avgNy = 0,
+      avgNz = 0;
+    const maxRayDist = this.egoHalfExtents.z + 0.55;
+
+    for (const [wx, wy] of wheelOffsets) {
+      const wOff = quatRotateVec(q, { x: wx, y: wy, z: 0 });
+      const ray = new RAPIER.Ray(
+        { x: pos.x + wOff.x, y: pos.y + wOff.y, z: pos.z + wOff.z },
+        { x: -up.x, y: -up.y, z: -up.z }
+      );
+      const hit = this.world.castRayAndGetNormal(
+        ray,
+        maxRayDist,
+        true,
+        undefined,
+        undefined,
+        this.egoCollider,
+        this.egoBody
+      );
+      if (hit) {
+        hitCount++;
+        avgNx += hit.normal.x;
+        avgNy += hit.normal.y;
+        avgNz += hit.normal.z;
+      }
+    }
+
+    this.grounded = hitCount >= 1;
+    const groundNormal: Vec3 =
+      hitCount > 0 ? vecNormalize({ x: avgNx, y: avgNy, z: avgNz }) : { x: 0, y: 0, z: 1 };
+
+    // Smooth steering angle response
+    const maxSteerRad = 0.52;
+    const targetSteer = Math.max(-1, Math.min(1, input.steer)) * maxSteerRad;
+    const steerRate = 3.8;
+    const steerDelta = targetSteer - this.steeringAngleRad;
+    this.steeringAngleRad += Math.sign(steerDelta) * Math.min(Math.abs(steerDelta), steerRate * dt);
+
+    if (!this.grounded) {
+      // Mild aerodynamic damping in air
+      body.addForce({ x: -linVel.x * 45, y: -linVel.y * 45, z: 0 }, true);
+      return;
+    }
+
+    // Project forward direction onto ground/ramp tangent plane so ramps climb cleanly!
+    const fwdDotN = vecDot(fwd, groundNormal);
+    const fwdTangent = vecNormalize({
+      x: fwd.x - fwdDotN * groundNormal.x,
+      y: fwd.y - fwdDotN * groundNormal.y,
+      z: fwd.z - fwdDotN * groundNormal.z,
+    });
+    const leftTangent = vecNormalize(vecCross(groundNormal, fwdTangent));
+
+    const vFwd = linVel.x * fwdTangent.x + linVel.y * fwdTangent.y + linVel.z * fwdTangent.z;
+    const vLat = linVel.x * leftTangent.x + linVel.y * leftTangent.y + linVel.z * leftTangent.z;
+
+    const mass = this.egoMassKg;
+    const maxForwardSpeed = 34.0;
+    const maxReverseSpeed = 11.0;
+
+    // Longitudinal forces: drive, brake, reverse, slope compensation, drag
+    let fLong = 0;
+    if (input.handbrake || input.brake > 0.05) {
+      const brakeStrength = input.handbrake ? 32000 : 22000 * input.brake;
+      if (Math.abs(vFwd) > 0.08) {
+        fLong -= Math.sign(vFwd) * Math.min(brakeStrength, (Math.abs(vFwd) * mass) / (dt * 2.5));
+      } else {
+        // Hold stationary on slopes when braking
+        fLong -= vFwd * mass * 12;
+      }
+    } else if (input.throttle > 0.02) {
+      if (vFwd < maxForwardSpeed) {
+        const taper = Math.max(0.15, 1 - Math.max(0, vFwd) / (maxForwardSpeed + 4));
+        fLong += input.throttle * 18500 * taper;
+      }
+    } else if (input.reverse > 0.02) {
+      if (vFwd > 0.35) {
+        // S acts as brake while still moving forward
+        fLong -= Math.min(22000 * input.reverse, (vFwd * mass) / (dt * 2.5));
+      } else if (vFwd > -maxReverseSpeed) {
+        fLong -= input.reverse * 11500;
+      }
+    } else {
+      // Gentle engine braking / coasting resistance
+      fLong -= vFwd * 520;
+    }
+
+    // Aerodynamic drag + rolling resistance
+    fLong -= vFwd * (140 + 14 * Math.abs(vFwd));
+
+    // Lateral tire cornering grip force (resists lateral slip while allowing physical collision knockback)
+    const maxLatForce = input.handbrake ? 7500 : 24000;
+    const fLat = Math.max(-maxLatForce, Math.min(maxLatForce, -vLat * 14500));
+
+    // Subtle downforce on ramps/slopes to keep wheels planted cleanly
+    const downForce = -mass * 1.4;
+    const fx = fwdTangent.x * fLong + leftTangent.x * fLat + groundNormal.x * downForce;
+    const fy = fwdTangent.y * fLong + leftTangent.y * fLat + groundNormal.y * downForce;
+    const fz = fwdTangent.z * fLong + leftTangent.z * fLat + groundNormal.z * downForce;
+    body.addForce({ x: fx, y: fy, z: fz }, true);
+
+    // Ackermann steering yaw torque (proportional to speed & steering angle; zero turn when stopped!)
+    const wheelbase = 2.75;
+    const effectiveSpeed = Math.max(-12, Math.min(26, vFwd));
+    const speedSteerScale = 1 / (1 + Math.abs(vFwd) * 0.035);
+    const targetYawRate = (effectiveSpeed / wheelbase) * Math.tan(this.steeringAngleRad * speedSteerScale);
+    const yawRateErr = targetYawRate - angVel.z;
+    const tauZ = Math.max(-9500, Math.min(9500, yawRateErr * 4800));
+
+    // Pitch & roll alignment torque toward groundNormal (lets vehicle pitch up ramps cleanly without tipping over!)
+    const alignAxis = vecCross(up, groundNormal);
+    const kAlign = 9500;
+    const kDamp = 1800;
+    const tauX = alignAxis.x * kAlign - angVel.x * kDamp;
+    const tauY = alignAxis.y * kAlign - angVel.y * kDamp;
+    body.addTorque({ x: tauX, y: tauY, z: tauZ }, true);
+  }
+
+  private applyUavControls(input: DrivingInputState, _dt: number): void {
+    const body = this.egoBody;
+    body.resetForces(true);
+    body.resetTorques(true);
+
+    const linVel = body.linvel();
+    const angVel = body.angvel();
+    const qRaw = body.rotation();
+    const q = quatNormalize({ x: qRaw.x, y: qRaw.y, z: qRaw.z, w: qRaw.w });
+    const pos = body.translation();
+
+    // Check ground contact via short downward ray
+    const downRay = new RAPIER.Ray(pos, { x: 0, y: 0, z: -1 });
+    const gHit = this.world.castRay(downRay, this.egoHalfExtents.z + 0.14, true, undefined, undefined, this.egoCollider, this.egoBody);
+    this.grounded = !!gHit;
+
+    // If UAV crashed in crash_fall mode, rotor thrust is cut — gravity pulls it to the ground!
+    if (this.uavCrashed) {
+      return;
+    }
+
+    const mass = this.egoMassKg;
+    const fwd = quatRotateVec(q, { x: 1, y: 0, z: 0 });
+    const fwdHoriz = vecNormalize({ x: fwd.x, y: fwd.y, z: 0 });
+    const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
+
+    // Gravity compensation + vertical climb/descend thrust (E = ascend, Q = descend)
+    const verticalCmd = input.ascend - input.descend;
+    const targetVz = verticalCmd * 5.5;
+    const fzHover = mass * 9.81;
+    const fzCtrl = (targetVz - linVel.z) * mass * 4.5;
+
+    // Horizontal forward/reverse flight thrust (W/S)
+    const horizCmd = input.throttle - input.reverse;
+    const targetVHoriz = horizCmd * 11.0;
+    const vCurFwd = linVel.x * fwdHoriz.x + linVel.y * fwdHoriz.y;
+    const fFwd = (targetVHoriz - vCurFwd) * mass * 2.8;
+
+    // Lateral velocity damping
+    const leftHoriz = { x: -fwdHoriz.y, y: fwdHoriz.x, z: 0 };
+    const vCurLat = linVel.x * leftHoriz.x + linVel.y * leftHoriz.y;
+    const fLat = -vCurLat * mass * 3.0;
+
+    // Emergency hover brake (Space)
+    if (input.handbrake) {
+      body.addForce(
+        { x: -linVel.x * mass * 6.0, y: -linVel.y * mass * 6.0, z: fzHover - linVel.z * mass * 6.0 },
+        true
+      );
+    } else {
+      body.addForce(
+        {
+          x: fwdHoriz.x * fFwd + leftHoriz.x * fLat,
+          y: fwdHoriz.y * fFwd + leftHoriz.y * fLat,
+          z: fzHover + fzCtrl,
+        },
+        true
+      );
+    }
+
+    // Yaw rate from A/D + self-leveling roll/pitch stabilization
+    const targetYawRate = input.steer * 1.45;
+    const alignAxis = vecCross(up, { x: 0, y: 0, z: 1 });
+    body.addTorque(
+      {
+        x: alignAxis.x * 16.0 - angVel.x * 4.5,
+        y: alignAxis.y * 16.0 - angVel.y * 4.5,
+        z: (targetYawRate - angVel.z) * 5.5,
+      },
+      true
+    );
+  }
+
+  private applyDynamicTrafficForces(): void {
+    for (const rec of this.dynamicActors.values()) {
+      const { body, obj, baseSpeed, startPos, patrolRange } = rec;
+      body.resetForces(true);
+      body.resetTorques(true);
+
+      if (baseSpeed < 0.05 || obj.motionPattern === 'static') continue;
+
+      const pos = body.translation();
+      const linVel = body.linvel();
+      const angVel = body.angvel();
+      const mass = body.mass();
+
+      // Patrol reversal when exceeding patrolRange (for ping_pong)
+      if (obj.motionPattern === 'ping_pong') {
+        const dx = pos.x - startPos.x;
+        const dy = pos.y - startPos.y;
+        const proj = dx * rec.dirVec.x + dy * rec.dirVec.y;
+        if (proj > patrolRange) {
+          rec.dirVec = { x: -rec.dirVec.x, y: -rec.dirVec.y, z: 0 };
+        } else if (proj < -patrolRange) {
+          rec.dirVec = { x: -rec.dirVec.x, y: -rec.dirVec.y, z: 0 };
+        }
+      }
+
+      // Bounded cruise-control force (gentle enough that collisions with Ego produce genuine velocity changes!)
+      const desVx = rec.dirVec.x * baseSpeed;
+      const desVy = rec.dirVec.y * baseSpeed;
+      const maxCruiseF = Math.min(9000, mass * 4.2);
+      const fx = Math.max(-maxCruiseF, Math.min(maxCruiseF, (desVx - linVel.x) * mass * 1.2));
+      const fy = Math.max(-maxCruiseF, Math.min(maxCruiseF, (desVy - linVel.y) * mass * 1.2));
+      body.addForce({ x: fx, y: fy, z: 0 }, true);
+
+      // Keep traffic upright on roll/pitch
+      const qRaw = body.rotation();
+      const q = quatNormalize({ x: qRaw.x, y: qRaw.y, z: qRaw.z, w: qRaw.w });
+      const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
+      const align = vecCross(up, { x: 0, y: 0, z: 1 });
+      body.addTorque(
+        {
+          x: align.x * mass * 4.0 - angVel.x * mass * 0.9,
+          y: align.y * mass * 4.0 - angVel.y * mass * 0.9,
+          z: -angVel.z * mass * 0.8,
+        },
+        true
+      );
+    }
+  }
+
+  /** Extract true contact manifolds, penetration depths & collision impulses on Ego rigid body */
+  private collectEgoCollisions(): void {
+    const contacts: Vec3[] = [];
+    const egoHandle = this.egoCollider.handle;
+
+    this.world.contactPairsWith(this.egoCollider, (otherCollider) => {
+      const otherId = this.colliderHandleToId.get(otherCollider.handle) ?? `col_${otherCollider.handle}`;
+      this.world.contactPair(this.egoCollider, otherCollider, (manifold, flipped) => {
+        const n = manifold.normal();
+        const nx = flipped ? -n.x : n.x;
+        const ny = flipped ? -n.y : n.y;
+        const nz = flipped ? -n.z : n.z;
+
+        // Ignore normal flat-ground wheel support contacts unless it's a vertical crash impact
+        const isGroundSupport =
+          (otherId === 'ground_plane' || otherId === 'terrain_heightfield') && Math.abs(nz) > 0.72;
+
+        const numPts = manifold.numContacts();
+        let maxPen = 0;
+        let maxImp = 0;
+        let repPt: Vec3 | null = null;
+
+        for (let j = 0; j < numPts; j++) {
+          const dist = manifold.contactDist(j);
+          const pen = Math.max(0, -dist);
+          const imp = manifold.contactImpulse(j);
+          if (pen > maxPen) maxPen = pen;
+          if (imp > maxImp) maxImp = imp;
+
+          const localPt = flipped ? manifold.localContactPoint2(j) : manifold.localContactPoint1(j);
+          if (localPt) {
+            const egoPos = this.egoBody.translation();
+            const egoRot = this.egoBody.rotation();
+            const wOff = quatRotateVec(egoRot, localPt);
+            const wp = { x: egoPos.x + wOff.x, y: egoPos.y + wOff.y, z: egoPos.z + wOff.z };
+            if (!isGroundSupport) {
+              contacts.push(wp);
+              repPt = wp;
+            }
+          }
+        }
+
+        if (maxPen > this.maxPenetrationM) {
+          this.maxPenetrationM = maxPen;
+        }
+
+        // Record non-ground obstacle/wall/vehicle/building collisions (or UAV hitting ground hard)
+        const isSignificant =
+          (!isGroundSupport && (maxImp > 0.05 || maxPen > 0.001)) ||
+          (this.carrierType === 'uav' && isGroundSupport && maxImp > 0.25);
+
+        if (isSignificant) {
+          const ev: PhysicsCollisionEvent = {
+            id: this.collisionEventSeq++,
+            timestamp: this.simTime,
+            bodyA: 'ego_carrier',
+            bodyB: otherId,
+            contactPoint: repPt ?? this.getEgoBodyPose().position,
+            normal: { x: nx, y: ny, z: nz },
+            impulse: maxImp,
+            penetrationDepth: maxPen,
+          };
+          this.totalCollisions++;
+          this.recentCollisions.push(ev);
+          if (this.recentCollisions.length > 40) this.recentCollisions.shift();
+
+          // Handle UAV collision response modes on obstacle impact
+          if (this.carrierType === 'uav' && !isGroundSupport) {
+            if (this.uavCollisionMode === 'crash_fall' && maxImp > 1.2) {
+              this.uavCrashed = true;
+            } else if (this.uavCollisionMode === 'abort_experiment') {
+              this.uavAborted = true;
+            } else if (this.uavCollisionMode === 'stop') {
+              const v = this.egoBody.linvel();
+              this.egoBody.setLinvel({ x: v.x * 0.25, y: v.y * 0.25, z: v.z * 0.25 }, true);
+            }
+          }
+        }
+      });
+    });
+
+    void egoHandle;
+    this.latestContactPoints = contacts;
+  }
+
+  public getEgoBodyPose(): Pose6D {
+    const p = this.egoBody.translation();
+    const r = this.egoBody.rotation();
+    return {
+      position: { x: p.x, y: p.y, z: p.z },
+      quaternion: quatNormalize({ x: r.x, y: r.y, z: r.z, w: r.w }),
+    };
+  }
+
+  public getEgoLinearVelocityWorld(): Vec3 {
+    const v = this.egoBody.linvel();
+    return { x: v.x, y: v.y, z: v.z };
+  }
+
+  public getEgoAngularVelocityWorld(): Vec3 {
+    const w = this.egoBody.angvel();
+    return { x: w.x, y: w.y, z: w.z };
+  }
+
+  /**
+   * Build exact physics-derived GroundTruthState for FMCW LiDAR & IMU simulation.
+   * Sensor optical center includes true lever arm offset + tangential lever velocity (omega x r)!
+   */
+  public getEgoGroundTruthState(
+    frameIndex: number,
+    timestamp: number,
+    usePeakFrameAccel = false
+  ): GroundTruthState {
+    const bodyPose = this.getEgoBodyPose();
+    const vBodyWorld = this.getEgoLinearVelocityWorld();
+    const omegaWorld = this.getEgoAngularVelocityWorld();
+    const qInv = quatConjugate(bodyPose.quaternion);
+
+    const leverWorld = quatRotateVec(bodyPose.quaternion, this.sensorMountOffset);
+    const sensorPosWorld: Vec3 = {
+      x: bodyPose.position.x + leverWorld.x,
+      y: bodyPose.position.y + leverWorld.y,
+      z: bodyPose.position.z + leverWorld.z,
+    };
+    const leverVelWorld = vecCross(omegaWorld, leverWorld);
+    const sensorVelWorld: Vec3 = {
+      x: vBodyWorld.x + leverVelWorld.x,
+      y: vBodyWorld.y + leverVelWorld.y,
+      z: vBodyWorld.z + leverVelWorld.z,
+    };
+
+    const velocityBody = quatRotateVec(qInv, sensorVelWorld);
+    const angularVelocityBody = quatRotateVec(qInv, omegaWorld);
+    const accelWorld = usePeakFrameAccel && this.peakFrameAccelMag > vecNorm(this.lastAccelWorld)
+      ? this.peakFrameAccelWorld
+      : this.lastAccelWorld;
+    const accelBody = quatRotateVec(qInv, accelWorld);
+
+    return {
+      frameIndex,
+      timestamp,
+      pose: {
+        position: sensorPosWorld,
+        quaternion: bodyPose.quaternion,
+      },
+      carrierPose: bodyPose,
+      velocityWorld: sensorVelWorld,
+      velocityBody,
+      angularVelocityBody,
+      accelBody,
+      trueImuAccelBias: { x: 0, y: 0, z: 0 },
+      trueImuGyroBias: { x: 0, y: 0, z: 0 },
+    };
+  }
+
+  /** Extract exact physics-solved states of all dynamic traffic actors for rendering & LiDAR BVH raycasting */
+  public getDynamicObjectStates(): ObjectStateAtTime[] {
+    const out: ObjectStateAtTime[] = [];
+    for (const rec of this.dynamicActors.values()) {
+      const p = rec.body.translation();
+      const r = rec.body.rotation();
+      const v = rec.body.linvel();
+      const w = rec.body.angvel();
+      const q = quatNormalize({ x: r.x, y: r.y, z: r.z, w: r.w });
+      // SceneObject pivot is grounded bottom-center; body CoM is at +halfHeight
+      const bottomOffset = rec.obj.kind === 'drone' ? 0 : rec.halfExtents.z;
+      const upVec = quatRotateVec(q, { x: 0, y: 0, z: bottomOffset });
+      out.push({
+        id: rec.obj.id,
+        isDynamic: true,
+        pose: {
+          position: { x: p.x - upVec.x, y: p.y - upVec.y, z: p.z - upVec.z },
+          quaternion: q,
+        },
+        linearVelocityWorld: { x: v.x, y: v.y, z: v.z },
+        angularVelocityWorld: { x: w.x, y: w.y, z: w.z },
+        colliders: rec.obj.colliders,
+        assetPreset: rec.obj.assetPreset,
+        dimensions: rec.obj.dimensions,
+        triMeshData: rec.obj.triMeshData,
+      });
+    }
+    return out;
+  }
+
+  /** Inspect dynamic actor state by ID (used by acceptance tests) */
+  public getDynamicActorVelocity(id: string): Vec3 | null {
+    const rec = this.dynamicActors.get(id);
+    if (!rec) return null;
+    const v = rec.body.linvel();
+    return { x: v.x, y: v.y, z: v.z };
+  }
+
+  public getDynamicActorPosition(id: string): Vec3 | null {
+    const rec = this.dynamicActors.get(id);
+    if (!rec) return null;
+    const p = rec.body.translation();
+    return { x: p.x, y: p.y, z: p.z };
+  }
+
+  public getTelemetry(): PhysicsTelemetry {
+    const v = this.egoBody.linvel();
+    return {
+      initialized: true,
+      stepHz: Math.round(1 / this.fixedDt),
+      stepTimeMs: this.lastStepTimeMs,
+      activeStaticBodies: this.staticBodies.size,
+      activeDynamicBodies: this.dynamicActors.size + 1,
+      loadedChunks: this.loadedChunkCount,
+      collisionCount: this.totalCollisions,
+      maxPenetrationM: this.maxPenetrationM,
+      lastCollision: this.recentCollisions.length > 0 ? this.recentCollisions[this.recentCollisions.length - 1] : null,
+      recentCollisions: this.recentCollisions.slice(-12),
+      grounded: this.grounded,
+      speedMps: Math.hypot(v.x, v.y, v.z),
+      steeringAngleRad: this.steeringAngleRad,
+      uavCrashed: this.uavCrashed,
+      uavAborted: this.uavAborted,
+      contactPoints: this.latestContactPoints.slice(0, 24),
+    };
+  }
+
+  /** Get active collider debug wireframes for 3D physics debug visualization */
+  public getColliderDebugItems(maxItems = 120): PhysicsColliderDebugItem[] {
+    const items: PhysicsColliderDebugItem[] = [];
+    const egoPose = this.getEgoBodyPose();
+    items.push({
+      id: 'ego_carrier',
+      kind: 'ego',
+      position: egoPose.position,
+      quaternion: egoPose.quaternion,
+      halfExtents: { ...this.egoHalfExtents },
+    });
+
+    for (const rec of this.dynamicActors.values()) {
+      const p = rec.body.translation();
+      const r = rec.body.rotation();
+      items.push({
+        id: rec.obj.id,
+        kind: 'dynamic',
+        position: { x: p.x, y: p.y, z: p.z },
+        quaternion: quatNormalize({ x: r.x, y: r.y, z: r.z, w: r.w }),
+        halfExtents: { ...rec.halfExtents },
+      });
+    }
+
+    // Sort static colliders by proximity to Ego so nearby colliders always display
+    const egoP = egoPose.position;
+    const staticDebug: { d2: number; item: PhysicsColliderDebugItem }[] = [];
+    for (const rec of this.staticBodies.values()) {
+      for (const d of rec.debugItems) {
+        const dx = d.position.x - egoP.x;
+        const dy = d.position.y - egoP.y;
+        staticDebug.push({ d2: dx * dx + dy * dy, item: d });
+      }
+    }
+    staticDebug.sort((a, b) => a.d2 - b.d2);
+    for (let i = 0; i < Math.min(maxItems - items.length, staticDebug.length); i++) {
+      items.push(staticDebug[i].item);
+    }
+    return items;
+  }
+
+  public getSimTime(): number {
+    return this.simTime;
+  }
+
+  public clearCollisionCounters(): void {
+    this.totalCollisions = 0;
+    this.maxPenetrationM = 0;
+    this.recentCollisions = [];
+    this.latestContactPoints = [];
+  }
+}
+
+export { quatMultiply, vecSub };

@@ -14,9 +14,13 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { WORLD_BACKEND_CATALOG } from '../core/backends';
 import { parseTumTrajectory } from '../core/dataset';
+import { MeshBvhRegistry } from '../core/meshBvh';
+import { ASSET_LIBRARY_CATALOG } from '../core/pbrAssets';
 import {
   CARRIER_PRESETS,
+  createAssetLibraryObject,
   createBuildingObject,
   createDroneObject,
   createPedestrianObject,
@@ -28,6 +32,7 @@ import {
 } from '../core/scenes';
 import { WORLD_PRESET_META } from '../core/world';
 import type {
+  AssetPresetId,
   CarrierType,
   DopplerSignConvention,
   EgoMotionConfig,
@@ -38,6 +43,8 @@ import type {
   SceneObject,
   ScenePresetId,
   TrajectoryMode,
+  UavCollisionMode,
+  WorldBackendId,
   WorldDimensionsConfig,
 } from '../core/types';
 import { t, type Locale } from '../i18n';
@@ -68,6 +75,11 @@ interface LeftConfigPanelProps {
   onSaveProject: () => void;
   onLoadProjectFile: (file: File) => void;
   onLog: (level: 'info' | 'warn' | 'error', msg: string) => void;
+  worldBackendId: WorldBackendId;
+  onChangeWorldBackendId: (id: WorldBackendId) => void;
+  bridgeConnected: boolean;
+  uavCollisionMode: UavCollisionMode;
+  onChangeUavCollisionMode: (mode: UavCollisionMode) => void;
 }
 
 type LeftTab = 'world' | 'editor' | 'carrier' | 'sensors';
@@ -98,6 +110,11 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
   onSaveProject,
   onLoadProjectFile,
   onLog,
+  worldBackendId,
+  onChangeWorldBackendId,
+  bridgeConnected,
+  uavCollisionMode,
+  onChangeUavCollisionMode,
 }) => {
   const [tab, setTab] = useState<LeftTab>('world');
   const presetIds = Object.keys(WORLD_PRESET_META) as ScenePresetId[];
@@ -122,13 +139,16 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
         onLog('warn', `不支持的模型格式 .${ext}，请导入 .glb / .gltf / .obj`);
         return;
       }
-      // Compute bounding box for physical OBB collider so FMCW LiDAR raycasts the imported model!
+      // Extract synchronized triangle mesh for both Rapier3D Trimesh collisions AND three-mesh-bvh LiDAR raycasting!
       const box = new THREE.Box3().setFromObject(loadedObj);
       const size = new THREE.Vector3();
       box.getSize(size);
       const lx = Math.max(0.5, size.x || 4);
       const ly = Math.max(0.5, size.y || 4);
       const lz = Math.max(0.5, size.z || 3);
+
+      const { triMesh } = MeshBvhRegistry.registerImportedObject3D(assetId, loadedObj, 0.78);
+      const triCount = Math.floor(triMesh.indices.length / 3);
 
       onRegisterImportedMesh(assetId, loadedObj, file.name);
       const newObj: SceneObject = {
@@ -137,28 +157,32 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
         kind: 'custom_mesh',
         layer: 'imported',
         isDynamic: false,
-        position: { x: 18, y: 6, z: 0 },
+        position: { x: 24, y: 8, z: 0 },
         rotationEuler: { x: 0, y: 0, z: 0 },
         dimensions: { x: lx, y: ly, z: lz },
         scale: { x: 1, y: 1, z: 1 },
         color: '#94A3B8',
-        reflectivity: 0.75,
+        reflectivity: 0.78,
         motionPattern: 'static',
         velocity: { x: 0, y: 0, z: 0 },
         angularVelocity: { x: 0, y: 0, z: 0 },
         importedAssetId: assetId,
+        triMeshData: triMesh,
         colliders: [
           {
             kind: 'obb',
             offset: { x: 0, y: 0, z: lz * 0.5 },
             size: { x: lx * 0.5, y: ly * 0.5, z: lz * 0.5 },
-            reflectivity: 0.75,
+            reflectivity: 0.78,
           },
         ],
       };
       onAddObject(newObj);
       onSelectObject(newObj.id);
-      onLog('info', `已导入三维模型 ${file.name} (${lx.toFixed(1)}×${ly.toFixed(1)}×${lz.toFixed(1)}m) 并生成物理 OBB 碰撞体`);
+      onLog(
+        'info',
+        `已导入三维模型 ${file.name} (${lx.toFixed(1)}×${ly.toFixed(1)}×${lz.toFixed(1)}m，${triCount} 三角面)，已同步构建 three-mesh-bvh 雷达网格与 Rapier3D Trimesh 碰撞体`
+      );
     } catch (err) {
       onLog('error', `3D 模型导入失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -259,6 +283,48 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                 <option value="reconstruct_rescan">{t(locale, 'modeC')}</option>
                 <option value="mixed_reality">{t(locale, 'modeD')}</option>
               </select>
+            </div>
+
+            {/* World & Sensor Backend Architecture Selector (Local PBR+Rapier3D vs External CARLA/Isaac Sim) */}
+            <div className="rounded border border-slate-800 bg-slate-950/60 p-2 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {locale === 'zh' ? '世界与传感器后端 (WorldBackend)' : 'World & Sensor Backend'}
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[9px] ${
+                    worldBackendId === 'carla_bridge' || worldBackendId === 'isaac_sim_bridge'
+                      ? bridgeConnected
+                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
+                        : 'bg-amber-950 text-amber-300 border border-amber-700'
+                      : 'bg-cyan-950 text-cyan-300 border border-cyan-800'
+                  }`}
+                >
+                  {worldBackendId === 'carla_bridge' || worldBackendId === 'isaac_sim_bridge'
+                    ? bridgeConnected
+                      ? 'BRIDGE ONLINE'
+                      : 'REQUIRES BRIDGE'
+                    : 'LOCAL READY'}
+                </span>
+              </div>
+              <select
+                value={worldBackendId}
+                onChange={(e) => onChangeWorldBackendId(e.target.value as WorldBackendId)}
+                className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100"
+              >
+                {WORLD_BACKEND_CATALOG.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {locale === 'zh' ? b.nameZh : b.nameEn}
+                  </option>
+                ))}
+              </select>
+              {(worldBackendId === 'carla_bridge' || worldBackendId === 'isaac_sim_bridge') && !bridgeConnected && (
+                <div className="rounded border border-amber-700/60 bg-amber-950/40 px-2 py-1 text-[10px] leading-snug text-amber-200">
+                  {locale === 'zh'
+                    ? '外部仿真桥接未连接（离线）：请在本地启动 bridge_server.py 并连接真实 CARLA / Isaac Sim，当前未伪造外部连接。'
+                    : 'External simulator bridge disconnected. Start local bridge_server.py to stream real CARLA / Isaac Sim data.'}
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -410,6 +476,43 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
               </div>
             </div>
 
+            {/* High-Detail PBR Built-in Asset Library */}
+            <div className="space-y-1.5 rounded border border-slate-800 bg-slate-950/60 p-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-cyan-300">
+                  {locale === 'zh' ? '高精度 PBR 资产库 (含可通行桥/隧道)' : 'High-Detail PBR Asset Library'}
+                </span>
+                <span className="font-mono text-[9px] text-slate-500">MeshBVH+Rapier</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1 text-[10px]">
+                {ASSET_LIBRARY_CATALOG.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      const idx = customObjects.length;
+                      const pos = {
+                        x: 28 + (idx % 3) * 26,
+                        y: item.id === 'overpass_bridge' || item.id === 'hollow_tunnel' ? 0 : (idx % 2 === 0 ? 1 : -1) * 14,
+                        z: 0,
+                      };
+                      const obj = createAssetLibraryObject(item.id as AssetPresetId, pos);
+                      onAddObject(obj);
+                      onSelectObject(obj.id);
+                      onLog('info', `已从资产库放置 [${item.nameZh}]（渲染网格=物理碰撞体=雷达BVH）`);
+                    }}
+                    className="rounded border border-slate-700/80 bg-slate-900/90 px-1.5 py-1 text-left text-slate-200 hover:border-cyan-500 hover:text-cyan-200 truncate"
+                    title={`${item.nameZh} · ${item.licenseNote}`}
+                  >
+                    + {locale === 'zh' ? item.nameZh.split(' ')[0] : item.nameEn.split(' ')[0]}
+                  </button>
+                ))}
+              </div>
+              <div className="text-[9px] text-slate-500">
+                支持直接导入 Poly Haven / ambientCG CC0 授权的 GLB/GLTF/OBJ 模型与 PBR 资产。
+              </div>
+            </div>
+
             {/* GLTF / GLB / OBJ Importer */}
             <div className="rounded border border-slate-800 bg-slate-950/70 p-2.5">
               <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-cyan-800 bg-cyan-950/40 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-900/50">
@@ -418,7 +521,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                 <input type="file" accept=".glb,.gltf,.obj" onChange={handleImportModel} className="hidden" />
               </label>
               <p className="mt-1.5 text-[10px] text-slate-500">
-                导入后自动提取三维包围盒并生成物理碰撞体，可被 FMCW LiDAR 真实射线求交。
+                导入后自动提取真实三角网格，同步构建 three-mesh-bvh 激光求交加速结构与 Rapier3D Trimesh 刚体碰撞体。
               </p>
             </div>
 
@@ -559,6 +662,22 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                   checked={egoConfig.enable6DofPitchRoll}
                   onChange={(e) => onChangeEgoConfig({ ...egoConfig, enable6DofPitchRoll: e.target.checked })}
                 />
+              </label>
+
+              <label className="block space-y-1 rounded border border-slate-800 bg-slate-950/60 p-2">
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {locale === 'zh' ? '无人机 (UAV) 物理碰撞响应策略' : 'UAV Physics Collision Policy'}
+                </span>
+                <select
+                  value={uavCollisionMode}
+                  onChange={(e) => onChangeUavCollisionMode(e.target.value as UavCollisionMode)}
+                  className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                >
+                  <option value="stop">受阻减速悬停 (Stop / Damp)</option>
+                  <option value="bounce">弹性碰撞反弹 (Elastic Bounce)</option>
+                  <option value="crash_fall">失控坠落 (Crash & Fall)</option>
+                  <option value="abort_experiment">碰撞中止实验 (Abort Experiment)</option>
+                </select>
               </label>
             </div>
 
