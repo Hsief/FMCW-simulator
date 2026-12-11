@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { encodeLidarFrameBinary } from './bridgeClient';
-import { parseBinaryLidar, parseFmcwBinary, parseImuCsv } from './dataset';
+import { replayReference } from './replayReference';
+import { createDefaultPerturbationConfig, createPerturbedDataset, parseBinaryLidar, parseFmcwBinary, parseImuCsv } from './dataset';
 import { exportImuToCsv } from './export';
 import { createDefaultEgoConfig, createDefaultImuConfig, createDefaultLidarConfig } from './scenes';
 import { computeDatasetSha256, createRecordedDataset, datasetArchiveParts, parseSequenceArchive, serializeDatasetArchive, writeDatasetArchive } from './sequenceArchive';
@@ -122,4 +123,37 @@ test('chunk writer emits the same valid sequence without building one full JSON 
   assert.equal(parts.join(''), serializeDatasetArchive(ds));
   assert.deepEqual([...datasetArchiveParts(ds)], parts);
   assert.equal((await parseSequenceArchive(parts.join(''))).accumulatedPointsWorld!.length, 65538);
+});
+
+test('replay never promotes a display pose or missing reference velocity to ground truth', () => {
+  const frame = archiveTestFrame();
+  const pose = frame.estimatedPose!;
+  const missing = replayReference({ ...frame, referencePose: undefined }, 0, pose, 'exact_gt');
+  assert.equal(missing.gtQuality, 'no_gt');
+  assert.equal(missing.velocityGroundTruthAvailable, false);
+  assert.equal(replayReference(frame, 0, pose, 'no_gt').gtQuality, 'no_gt');
+  const reference = replayReference({ ...frame, referenceVelocityWorld: undefined, gtQuality: 'reference_traj' }, 0, pose, 'exact_gt');
+  assert.equal(reference.gtQuality, 'reference_traj');
+  assert.equal(reference.velocityGroundTruthAvailable, false);
+  assert.deepEqual(reference.truth.pose, frame.referencePose);
+});
+
+test('point dropout and blackout preserve one-to-one dynamic labels without changing the source', () => {
+  const ds = archiveTestDataset(2);
+  for (const frame of ds.frames) {
+    frame.points = Array.from({length: 50}, (_, ring) => ({...frame.points[0], ring}));
+    frame.truthLabels = frame.points.map(p => ({
+      objectId: String(p.ring), isDynamic: !!(p.ring % 2), isOutlier: false, trueRange: p.range, trueDoppler: p.doppler,
+    }));
+  }
+  const perturbed = createPerturbedDataset(ds, {
+    ...createDefaultPerturbationConfig(), extraDropoutRate: 0.5, extraOutlierRate: 1, blackoutStartFrame: 1, blackoutEndFrame: 1,
+  });
+  const [first, second] = perturbed.frames;
+  assert.ok(first.points.length > 0 && first.points.length < 50);
+  assert.deepEqual(first.truthLabels?.map(t => t.objectId), first.points.map(p => String(p.ring)));
+  assert.ok(first.truthLabels?.every(t => t.isOutlier));
+  assert.deepEqual(second.truthLabels, []);
+  assert.equal(ds.frames[0].points.length, 50);
+  assert.ok(ds.frames[0].truthLabels?.every(t => !t.isOutlier));
 });

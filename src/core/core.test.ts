@@ -548,13 +548,21 @@ test('9. SE(3) Umeyama alignment, no_gt strict null guard, and Locked-Observatio
     assert.equal(r.summary.frameCount, 12);
   }
 
-  // FMCW-LIO should outperform pure P2P-ICP in degenerate tunnel
+  // Sanity bound for this project's reference solver on the synthetic tunnel.
   const p2p = results.find((r) => r.algorithmId === 'p2p_icp')!;
   const lio = results.find((r) => r.algorithmId === 'lidar_imu_fusion')!;
-  assert.ok(lio.summary.ateRmse! < p2p.summary.ateRmse! + 1.5, 'FMCW-LIO should remain bounded in tunnel');
+  assert.ok(lio.summary.ateRmse! < p2p.summary.ateRmse! + 1.5, 'Reference solver should remain bounded in tunnel');
 
   const csv = exportBatchResultsCsv(results);
   assert.ok(csv.includes(firstHash));
+  const [header, row] = csv.trim().split('\n').map(l => l.split(','));
+  assert.equal(header.length, row.length);
+  assert.equal(row[header.indexOf('alignment_mode')], results[0].summary.alignmentMode);
+  assert.equal(row[header.indexOf('rpe_10m_pairs')], String(results[0].summary.rpe10mPairs));
+  const failed = exportBatchResultsCsv([{...results[0], status: 'failed', errorMessage: 'solver "failed"'}]);
+  const cells = failed.trim().split('\n')[1].split(',');
+  assert.equal(cells[header.indexOf('mean_runtime_ms')], 'N/A');
+  assert.equal(cells.at(-1), '"solver ""failed"""');
 });
 
 test('10. Multi-IMU scale-factor error & dual-IMU stream generation', () => {

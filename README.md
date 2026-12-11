@@ -27,7 +27,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Three.js-PBR%20%2B%20CC0-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
   <img src="https://img.shields.io/badge/Rapier3D-120Hz%20CCD-F97316?style=flat-square" alt="Rapier3D" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
 
 <p>
@@ -44,6 +44,16 @@
 </p>
 
 </div>
+
+## Research branch preview
+
+[Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
+
+This branch starts in the Bistro street scene. It adds recoverable local recordings, portable archives, external replay and shared-input benchmarks. The online button above opens the main deployment. Use the branch checkout below for this preview.
+
+[![Bistro driving view](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
+
+The synthetic street is derived from Amazon Lumberyard Bistro under [CC BY 4.0](public/assets/bistro/ATTRIBUTION.md). The screenshot was captured using software rendering. The city demos below use the optional Large City preset.
 
 ---
 
@@ -231,21 +241,23 @@ Open **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-si
 ### Option 2: Run Locally (3 Commands)
 
 ```bash
-git clone https://github.com/Hsief/FMCW-simulator.git
-cd FMCW-simulator
+git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+cd FMCW-preview
 npm install && npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)** (Node.js 18+ required; zero API keys).
+Open **[http://localhost:3000](http://localhost:3000)** (Node.js 22.12+ required; zero API keys).
 
 ### Automated Tests & Builds
 
 ```bash
-npm test                     # 33 unit tests (core math, 10 Rapier3D CCD physics tests, 11 scan patterns, 6 challenges)
+npm test                      # Core, physics, scan, recording and algorithm tests
 npm run lint && npm run build # TypeScript strict check + production bundle
 npm run build:pages          # GitHub Pages base-path build (/FMCW-simulator/)
-npm run assets:verify        # Verify all 11 bundled CC0 Poly Haven assets (SHA-256)
-python3 bridge/test_bridge.py # 5 security & subprocess tests for external SLAM bridge
+npm run assets:verify         # Verify Bistro and Poly Haven assets
+python3 bridge/test_bridge.py # Bridge and subprocess tests
+npm run validate:external
+npm run validate:research
 ```
 
 Optional local external SLAM bridge:
@@ -263,11 +275,11 @@ python3 bridge/bridge_server.py --port 8765
 | [Getting Started](docs/getting-started.md) | Installation, first drive, and keyboard/gamepad shortcuts |
 | [User Guide](docs/user-guide.md) | Dual modes, Modes A–E, multi-viewport layout, and recording |
 | [Physics Simulation](docs/physics-simulation.md) | 120 Hz Rapier3D rigid-body dynamics, CCD anti-tunneling, and all 9 live collision demos |
-| [World Editor](docs/world-editor.md) | 9 worlds, CC0 Poly Haven assets, GLB/OBJ models, and OSM GeoJSON import |
+| [World Editor](docs/world-editor.md) | 9 procedural worlds, CC0 Poly Haven assets, GLB/OBJ models, and OSM GeoJSON import |
 | [Sensor Designer](docs/sensor-designer.md) | 11 scan mechanisms, FOV/noise/reflectivity, and single-echo FMCW FFT |
 | [Scan Pattern Guide](docs/scan-patterns.md) | Mathematical firing schedules and custom CSV format |
 | [Dataset Guide](docs/datasets.md) | Recording, PCD/PLY/CSV/BIN/TUM export & import, and surfel rescan |
-| [Algorithm Integration](docs/algorithm-integration.md) | Hardened local bridge protocol, Bearer auth, and Python/C++/ROS2 adapters |
+| [Algorithm Integration](docs/algorithm-integration.md) | Hardened local bridge protocol, Bearer auth, and Python/C++ adapter protocol |
 | [API Reference](docs/api-reference.md) | 40-byte binary frame spec, JSON contract, and TypeScript interfaces |
 | [Developer Guide](docs/developer-guide.md) | Architecture, asset scripts, CI workflows, and testing |
 | [Troubleshooting](docs/troubleshooting.md) | WebGL performance, WSL2 networking, and bridge troubleshooting |
@@ -292,7 +304,8 @@ python3 bridge/bridge_server.py --port 8765
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 - **Code**: Licensed under the **[MIT License](LICENSE)** — Copyright (c) 2026 Hsief.
-- **Bundled 3D Models, PBR Textures & HDRIs**: Licensed under **CC0-1.0 (Public Domain)** via [Poly Haven](https://polyhaven.com/) (full provenance & SHA-256 manifest in `assets/manifest.json`).
+- **Amazon Lumberyard Bistro** is provided under [CC BY 4.0](public/assets/bistro/ATTRIBUTION.md).
+- **Poly Haven models, PBR textures & HDRIs**: Licensed under **CC0-1.0 (Public Domain)** via [Poly Haven](https://polyhaven.com/) (full provenance & SHA-256 manifest in `assets/manifest.json`).
 
 <div align="center">
   <a href="https://star-history.com/#Hsief/FMCW-simulator&Date">

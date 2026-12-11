@@ -7,6 +7,7 @@ import {
   Square,
 } from 'lucide-react';
 import { buildBatchSpecsFromTemplate, EXPERIMENT_TEMPLATES } from '../core/experimentRunner';
+import { alignTrajectoryPositions } from '../core/evaluation';
 import { loadBistroAsset } from '../core/bistroAsset';
 import { createDefaultEgoConfig } from '../core/scenes';
 import { exportBatchResultsCsv, triggerTextDownload } from '../core/export';
@@ -86,11 +87,30 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
     };
   }, []);
 
+  // A changed setup must never relabel plots or exports from the last run.
+  useEffect(() => {
+    setResults([]);
+    setProgressText('');
+    setErrorMsg(null);
+  }, [templateId, batchScene, batchSeed, batchFrames, alignmentMode, selectedAlgos]);
+
   const toggleAlgo = (id: SlamAlgorithmId) => {
     setSelectedAlgos((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const handleRunBatch = async () => {
+    if (!Number.isInteger(batchFrames) || batchFrames < 15 || batchFrames > 250) {
+      setErrorMsg('序列帧数须为 15 到 250 之间的整数。');
+      return;
+    }
+    if (!Number.isSafeInteger(batchSeed)) {
+      setErrorMsg('请输入有效的整数随机种子。');
+      return;
+    }
+    if (templateId === 'multi_algo_compare' && !selectedAlgos.length) {
+      setErrorMsg('请至少选择一种算法。');
+      return;
+    }
     const generation = ++runGeneration.current;
     workerRef.current?.terminate();
     setErrorMsg(null);
@@ -147,7 +167,8 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
       } else if (msg.type === 'all_complete') {
         setResults(msg.results);
         setProgressPct(100);
-        setProgressText(`批量实验完成：共 ${msg.results.length} 组算法对照`);
+        const succeeded = msg.results.filter(r => r.status === 'completed').length;
+        setProgressText(`批量实验完成 · ${succeeded}/${msg.results.length} 组成功`);
         setRunning(false);
         worker.terminate();
       } else if (msg.type === 'error') {
@@ -190,7 +211,16 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
   };
 
   // Compute bounding box for top-down XY trajectory comparison SVG
-  const completed = results.filter((r) => r.status === 'completed' && r.gtPositions.length >= 2);
+  const completed = results.flatMap((r, i) => {
+    if (r.status !== 'completed' || r.gtPositions.length < 2) return [];
+    const positions = alignTrajectoryPositions(r.gtPositions, r.estPositions, r.summary.alignmentMode).positions!;
+    const errors = positions.map((p, j) => {
+      const gt = r.gtPositions[j];
+      return Math.hypot(p.x - gt.x, p.y - gt.y, p.z - gt.z);
+    });
+    return [{ ...r, estPositions: positions, errors, color: SERIES_COLORS[i % SERIES_COLORS.length] }];
+  });
+  const distinctInputs = new Set(completed.map(r => r.dataHash));
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const r of completed) {
     for (const p of r.gtPositions) {
@@ -206,17 +236,16 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
       if (p.y > maxY) maxY = p.y;
     }
   }
-  const spanX = Math.max(10, maxX - minX);
-  const spanY = Math.max(10, maxY - minY);
+  const scale = Math.min(444 / Math.max(0.1, maxX - minX), 194 / Math.max(0.1, maxY - minY));
   const toSvgPt = (x: number, y: number) => {
-    const px = 28 + ((x - minX) / spanX) * 444;
-    const py = 222 - ((y - minY) / spanY) * 194;
+    const px = 250 + (x - (minX + maxX) / 2) * scale;
+    const py = 125 - (y - (minY + maxY) / 2) * scale;
     return `${px.toFixed(1)},${py.toFixed(1)}`;
   };
 
   const maxAtePlot = Math.max(
     0.5,
-    ...completed.flatMap((r) => r.evaluations.map((e) => e.atePositionError))
+    ...completed.flatMap((r) => r.errors)
   );
 
   return (
@@ -286,6 +315,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
               {EXPERIMENT_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.id}
+                  disabled={running}
                   type="button"
                   onClick={() => setTemplateId(tpl.id)}
                   className={`w-full rounded border px-3 py-2 text-left transition-colors ${
@@ -323,6 +353,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 <span className="text-[11px] text-slate-400">随机种子 (锁定观测)</span>
                 <input
                   type="number"
+                  disabled={running}
                   value={batchSeed}
                   onChange={(e) => setBatchSeed(Number(e.target.value))}
                   className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono"
@@ -332,9 +363,10 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 <span className="text-[11px] text-slate-400">序列帧数</span>
                 <input
                   type="number"
+                  disabled={running}
                   min={15}
                   max={250}
-                  step={10}
+                  step={1}
                   value={batchFrames}
                   onChange={(e) => setBatchFrames(Number(e.target.value))}
                   className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono"
@@ -343,6 +375,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
               <label className="space-y-1">
                 <span className="text-[11px] text-slate-400">轨迹评价对齐方式</span>
                 <select
+                  disabled={running}
                   value={alignmentMode}
                   onChange={(e) => setAlignmentMode(e.target.value as TrajectoryAlignmentMode)}
                   className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5"
@@ -363,6 +396,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                     return (
                       <button
                         key={a.id}
+                        disabled={running}
                         type="button"
                         onClick={() => toggleAlgo(a.id)}
                         className={`rounded border px-2.5 py-1 text-xs ${
@@ -408,7 +442,8 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 </h2>
                 <span className="flex items-center gap-1 font-mono text-[11px] text-emerald-300">
                   <Lock className="h-3.5 w-3.5" />
-                  锁定观测校验哈希: {results[0].dataHash}
+                  {distinctInputs.size === 1 ? `锁定观测 · ${completed[0].dataHash}` :
+                    distinctInputs.size ? `${distinctInputs.size} 组不同观测，校验值见 CSV` : '暂无成功结果'}
                 </span>
               </div>
               <div className="overflow-x-auto">
@@ -425,13 +460,19 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                       <th className="py-2 px-2">航向漂移 (°)</th>
                       <th className="py-2 px-2">Doppler 残差</th>
                       <th className="py-2 px-2">λ_min</th>
-                      <th className="py-2 px-2" title="由有有效点级真值与预测掩码的所有帧汇总 TP/FP/FN 后计算。">动态 F1（微平均）</th>
+                      <th className="py-2 px-2" title="由具备有效点级真值与预测掩码的所有帧汇总 TP/FP/FN 后计算。">动态 F1（微平均）</th>
                       <th className="py-2 px-2">地图几何误差</th>
                       <th className="py-2 pl-2">耗时 (ms)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
                     {results.map((r, i) => {
+                      if (r.status !== 'completed') return (
+                        <tr key={r.specId} className="text-rose-300">
+                          <td className="py-2">{r.label}</td>
+                          <td colSpan={12}>{r.status} · {r.errorMessage || '无可用评估结果'}</td>
+                        </tr>
+                      );
                       const s = r.summary;
                       return (
                         <tr key={r.specId} className="hover:bg-slate-900/50">
@@ -469,20 +510,21 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
               <div className="rounded border border-slate-800 bg-[#0E131D] p-4">
                 <h3 className="mb-2 text-xs font-semibold text-slate-300">俯视 XY 轨迹对比 (绿虚线 = 真值)</h3>
                 <svg ref={trajSvgRef} viewBox="0 0 500 250" className="w-full rounded bg-[#070B12] border border-slate-800/80">
-                  {completed[0] && (
+                  {completed.filter((r, i) => completed.findIndex(t => t.dataHash === r.dataHash) === i).map(r => (
                     <polyline
+                      key={r.dataHash}
                       fill="none"
                       stroke="#10B981"
                       strokeWidth={2.2}
                       strokeDasharray="6 4"
-                      points={completed[0].gtPositions.map((p) => toSvgPt(p.x, p.y)).join(' ')}
+                      points={r.gtPositions.map((p) => toSvgPt(p.x, p.y)).join(' ')}
                     />
-                  )}
-                  {completed.map((r, idx) => (
+                  ))}
+                  {completed.map((r) => (
                     <polyline
                       key={r.specId}
                       fill="none"
-                      stroke={SERIES_COLORS[idx % SERIES_COLORS.length]}
+                      stroke={r.color}
                       strokeWidth={1.8}
                       points={r.estPositions.map((p) => toSvgPt(p.x, p.y)).join(' ')}
                     />
@@ -498,11 +540,11 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                   <text x={36} y={32} fill="#64748B" fontSize={10}>
                     {maxAtePlot.toFixed(2)} m
                   </text>
-                  {completed.map((r, idx) => {
-                    const pts = r.evaluations
+                  {completed.map((r) => {
+                    const pts = r.errors
                       .map((e, fi) => {
                         const x = 32 + (r.evaluations.length > 1 ? (fi / (r.evaluations.length - 1)) * 448 : 0);
-                        const y = 222 - (e.atePositionError / maxAtePlot) * 194;
+                        const y = 222 - (e / maxAtePlot) * 194;
                         return `${x.toFixed(1)},${y.toFixed(1)}`;
                       })
                       .join(' ');
@@ -510,7 +552,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                       <polyline
                         key={r.specId}
                         fill="none"
-                        stroke={SERIES_COLORS[idx % SERIES_COLORS.length]}
+                        stroke={r.color}
                         strokeWidth={1.8}
                         points={pts}
                       />

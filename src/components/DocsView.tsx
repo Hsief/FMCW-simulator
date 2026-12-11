@@ -61,22 +61,22 @@ const FEATURE_MATRIX: StatusRow[] = [
     moduleEn: '7 Built-in SLAM & Odometry Baselines + ATE/RPE Eval',
     moduleZh: '7 类内置 SLAM/里程计基准算法与 ATE/RPE 评估',
     status: 'Implemented',
-    notesEn: 'P2P-ICP, P2Pl-ICP, Doppler-Ego, Joint Geom+Doppler, Dynamic Reject, LiDAR-IMU Fusion, Submap Loop PGO (zero GT leakage).',
-    notesZh: '内置七类纯观测求解器（严禁读取真值），支持 Umeyama 对齐、退化特征值监测与批量消融实验。',
+    notesEn: 'P2P-ICP, P2Pl-ICP, Doppler-Ego, Joint Geom+Doppler, Dynamic Reject, LiDAR-IMU Fusion, Submap Loop PGO (shared initial pose in batch tests).',
+    notesZh: '批量对比为各求解器提供相同的初始真值位姿，此后只传入观测、时间和标定。可选起点或 SE(3) 对齐。',
   },
   {
-    moduleEn: 'Hardened Local Bridge for External Python/C++/ROS2',
-    moduleZh: '本地安全桥接服务（外部 Python/C++/ROS2 子进程）',
+    moduleEn: 'Local bridge for Python and C++ adapters',
+    moduleZh: '本地桥接服务（Python / C++ 子进程）',
     status: 'Implemented',
-    notesEn: 'Loopback-only (127.0.0.1), Bearer token auth, Origin allowlist, isolated subprocess runner (shell=False), 40B binary frames.',
-    notesZh: '仅监听 127.0.0.1、Bearer 令牌认证、Origin 白名单校验、无 shell 子进程隔离执行与 40B 二进制帧传输。',
+    notesEn: 'Loopback-only (127.0.0.1), Bearer token auth, Origin allowlist, subprocess runner (shell=False), 40 bytes per point in binary mode.',
+    notesZh: '仅监听 127.0.0.1、Bearer 令牌认证、Origin 白名单校验、以子进程执行已注册的适配器，二进制模式每点 40 字节。',
   },
   {
     moduleEn: 'Real Dataset Modes A–D & Surfel Reconstruction',
     moduleZh: '真实数据回放/扰动/重建重扫描与虚实融合 (模式 A–D)',
     status: 'Experimental',
-    notesEn: 'PCD/PLY/CSV/BIN/TUM parsing, Mode C surfel meshing & Mode D mixed-reality occlusion; large multi-GB ROS2 bags require local bridge.',
-    notesZh: '支持 PCD/PLY/CSV/BIN/TUM 导入、面元重建与虚实遮挡；GB 级 ROS2 Bag 需通过本地桥接流式读取。',
+    notesEn: 'PCD/PLY/CSV/BIN/TUM parsing, Mode C surfel meshing & Mode D mixed-reality occlusion; ROS 2 bag import is not implemented.',
+    notesZh: '支持 PCD/PLY/CSV/BIN/TUM 导入、面元重建与虚实遮挡；ROS 2 Bag 读取仍在开发中。',
   },
   {
     moduleEn: 'CARLA / NVIDIA Isaac Sim External World Bridges',
@@ -156,8 +156,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
               {locale === 'zh'
-                ? '对比 7 类内置算法，或在本地终端启动带令牌保护的 python3 bridge/bridge_server.py，实时接入您的 Python/C++/ROS2 算法（如 FMCW-LIO、FAST-LIO2、KISS-ICP）。'
-                : 'Compare 7 built-in baselines or launch python3 bridge/bridge_server.py locally with Bearer auth to stream 40B binary frames to external Python/C++/ROS2 solvers.'}
+                ? '在“实验评估”中对比内置算法。接入自有算法时，从“数据集”下载完整序列并运行 bridge/run_dataset.py，或通过本地桥接回放。仓库附 Python 多普勒平移示例，FMCW-LIO 等仍需自行适配。'
+                : 'Compare built-in methods or replay an archive via bridge/run_dataset.py or the local HTTP bridge. A Python Doppler translation example is included. Official FMCW-LIO adapters are not provided.'}
             </p>
           </div>
         </div>

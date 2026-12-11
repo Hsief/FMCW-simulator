@@ -10,7 +10,7 @@
 
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
-*打开网址即可自由驾驶、飞行、碰撞、扫描、建图并采集真实四维激光雷达数据的开源交互式仿真沙盒与 SLAM 科研平台。*
+*打开网址即可自由驾驶、飞行、碰撞、扫描、建图并采集仿真四维激光雷达数据的开源交互式仿真沙盒与 SLAM 科研平台。*
 
 <p>
   <a href="https://hsief.github.io/FMCW-simulator/">
@@ -27,7 +27,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Three.js-PBR%20%2B%20CC0-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
   <img src="https://img.shields.io/badge/Rapier3D-120Hz%20CCD-F97316?style=flat-square" alt="Rapier3D" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
 
 <p>
@@ -45,6 +45,16 @@
 
 </div>
 
+## 功能分支预览
+
+[中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
+
+本分支以 Bistro 写实街区为默认场景，支持完整序列录制、浏览器本地恢复、外部算法回放与同输入对比。上方在线链接指向主分支的部署版本。要复现以下界面，请按运行指南启动功能分支。
+
+[![Bistro 街区驾驶实机截图](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
+
+街区为 Amazon Lumberyard 的三维美术场景，适用 [CC BY 4.0 和衍生作品署名](public/assets/bistro/ATTRIBUTION.md)。截图取自软件渲染环境。后文的城市演示使用可选的大型城市预设。
+
 ---
 
 ## 实机交互沙盒演示
@@ -54,7 +64,7 @@
 <div align="center">
   <img src="docs/media/play-mode-sandbox.png" alt="FMCW-Sim 体验模式全屏四维激光雷达驾驶沙盒" width="100%" />
   <br />
-  <sub><strong>体验模式（Play Mode）：</strong> 默认全屏 5×5 km 开放城市驾驶视角，真实接入 CC0 Poly Haven PBR 沥青/砖墙贴图、glTF 路灯/护栏与 HDRI 光照，配备速度表、24 通道实时多普勒频谱、雷达小地图、一键采集与保存数据，并可随时无缝切换科研模式。</sub>
+  <sub><strong>体验模式（Play Mode）：</strong> 大型城市预设的全屏 5×5 km 驾驶视角，真实接入 CC0 Poly Haven PBR 沥青/砖墙贴图、glTF 路灯/护栏与 HDRI 光照，配备速度表、24 通道实时多普勒频谱、雷达小地图、一键采集与保存数据，并可随时无缝切换科研模式。</sub>
 </div>
 
 <br />
@@ -212,21 +222,23 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 ### 方式二：本地 3 条命令运行
 
 ```bash
-git clone https://github.com/Hsief/FMCW-simulator.git
-cd FMCW-simulator
+git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+cd FMCW-preview
 npm install && npm run dev
 ```
 
-打开 **[http://localhost:3000](http://localhost:3000)** 即可运行（需 Node.js 18+，无需任何 API Key）。
+打开 **[http://localhost:3000](http://localhost:3000)** 即可运行（需 Node.js 22.12+，无需任何 API Key）。
 
 ### 自动化验证与构建
 
 ```bash
-npm test                      # 运行全部 33 项单元测试（数学、10 项 Rapier3D CCD 物理碰撞、11 种扫描机制、6 大挑战）
+npm test                      # 核心、物理、扫描、录制和算法测试
 npm run lint && npm run build # TypeScript 严格类型检查与生产构建
 npm run build:pages           # GitHub Pages 子路径构建（/FMCW-simulator/）
-npm run assets:verify         # 校验全部 11 项 CC0 Poly Haven 资产完整性（SHA-256）
-python3 bridge/test_bridge.py # 本地外部 SLAM 算法桥接 5 项安全与子进程集成测试
+npm run assets:verify         # 校验 Bistro 和 Poly Haven 资产
+python3 bridge/test_bridge.py # 本地桥接与子进程集成测试
+npm run validate:external
+npm run validate:research
 ```
 
 如需接入本地 Python / C++ / ROS2 外部 SLAM 算法：
@@ -244,11 +256,11 @@ python3 bridge/bridge_server.py --port 8765
 | [快速入门（Getting Started）](docs/getting-started.md) | 安装启动、首次驾驶体验与键鼠/手柄快捷键 |
 | [用户指南（User Guide）](docs/user-guide.md) | 双模式切换、模式 A–E、多视口与数据录制 |
 | [物理仿真与防穿模（Physics Simulation）](docs/physics-simulation.md) | 120 Hz Rapier3D 刚体动力学、CCD 防穿模与全部 9 组碰撞实机演示 |
-| [场景编辑器（World Editor）](docs/world-editor.md) | 9 类预设世界、CC0 真实资产、GLB/OBJ 与 OSM GeoJSON 导入 |
+| [场景编辑器（World Editor）](docs/world-editor.md) | 9 类程序生成世界、CC0 资产、GLB/OBJ 与 OSM GeoJSON 导入 |
 | [传感器设计器（Sensor Designer）](docs/sensor-designer.md) | 11 种扫描机制、视场/噪声/反射率与单回波 FMCW FFT |
 | [扫描模式手册（Scan Pattern Guide）](docs/scan-patterns.md) | 扫描时序数学模型与自定义 CSV 格式 |
 | [数据集指南（Dataset Guide）](docs/datasets.md) | 实时采集导出、PCD/PLY/CSV/BIN/TUM 导入与 Surfel 重建 |
-| [算法接入指南（Algorithm Integration）](docs/algorithm-integration.md) | 安全加固本地桥接协议、Bearer 鉴权与 Python/C++/ROS2 适配 |
+| [算法接入指南（Algorithm Integration）](docs/algorithm-integration.md) | 安全加固本地桥接协议、Bearer 鉴权与 Python/C++ 适配协议 |
 | [接口规范（API Reference）](docs/api-reference.md) | 40 字节二进制协议、JSON 契约与核心类型 |
 | [开发者指南（Developer Guide）](docs/developer-guide.md) | 代码架构、资产下载脚本、CI 工作流与测试 |
 | [常见问题（Troubleshooting）](docs/troubleshooting.md) | WebGL 性能优化、WSL2 端口转发与桥接排查 |
@@ -273,7 +285,8 @@ python3 bridge/bridge_server.py --port 8765
 欢迎提交 Issue 与 Pull Request，请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
 - **源代码**：采用 **[MIT License](LICENSE)** 开源协议（Copyright (c) 2026 Hsief）。
-- **内置三维模型、PBR 贴图与 HDRI**：采用 **CC0-1.0（公共领域）** 授权，来源于 [Poly Haven](https://polyhaven.com/)（完整来源与 SHA-256 校验记录见 `assets/manifest.json`）。
+- **Bistro 街区**由 Amazon Lumberyard 提供，适用 [CC BY 4.0](public/assets/bistro/ATTRIBUTION.md)。
+- **Poly Haven 三维模型、PBR 贴图与 HDRI**：采用 **CC0-1.0（公共领域）** 授权，来源于 [Poly Haven](https://polyhaven.com/)（完整来源与 SHA-256 校验记录见 `assets/manifest.json`）。
 
 <div align="center">
   <a href="https://star-history.com/#Hsief/FMCW-simulator&Date">

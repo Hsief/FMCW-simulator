@@ -50,6 +50,23 @@ async function main() {
     await button('运行仿真').waitFor();
     const last = archive.frames.length - 1;
     await page.getByText(`F ${last}/${last}`, {exact: true}).waitFor();
+    await button('实验评估').click();
+    await page.getByLabel('序列帧数').fill('14');
+    await button('运行批量对比实验').click();
+    await page.getByText(/序列帧数须为/).waitFor();
+    await page.getByLabel('序列帧数').fill('15');
+    await page.getByLabel('轨迹评价对齐方式').selectOption('se3_umeyama');
+    await button('运行批量对比实验').click();
+    await page.getByText(/批量实验完成/).first().waitFor({timeout:120000});
+    const [csv] = await Promise.all([page.waitForEvent('download'), button('导出 CSV 汇总表').click()]);
+    const rows = (await readFile(await csv.path(), 'utf8')).trim().split('\n');
+    assert.equal(rows.length, 6);
+    const hashes = rows.slice(1).map(row => row.match(/,completed,(sha256:[0-9a-f]{64}),15,/)?.[1]);
+    assert.ok(hashes[0], rows[1]);
+    assert.equal(new Set(hashes).size, 1, 'All five algorithms must receive identical inputs');
+    assert.ok(rows.slice(1).every(row => row.includes(',se3_umeyama,')));
+    await page.getByLabel('轨迹评价对齐方式').selectOption('none');
+    await button('导出 CSV 汇总表').waitFor({state:'detached'});
     await button('数据集').click();
     await page.locator('input[type=file]').first().setInputFiles({name: 'no-reference.csv', mimeType: 'text/csv', buffer: Buffer.from('x,y,z,intensity,doppler,timestamp\n1,2,3,0.5,-1,0.1\n')});
     await page.getByText(/成功解析 no-reference/).waitFor();
@@ -57,8 +74,13 @@ async function main() {
     await page.getByText(/无真值轨迹/).first().waitFor();
     await button('桥接导出').click();
     assert.ok(await button('无完整参考轨迹').isDisabled());
+    await page.route('**/assets/bistro/bistro.gltf', route => route.abort());
+    await page.goto(url, {waitUntil: 'domcontentloaded'});
+    await page.getByText('街区未能加载').waitFor();
+    await button('打开轻量城市场景').click();
+    await button('科研').waitFor();
     assert.deepEqual(errors, []);
-    console.log('PASS: street, recording, download, refresh, restore, import, replay and no-GT export guard.',
+    console.log('PASS: street, recording, download, refresh, restore, import, replay, identical 5×15 batch CSV, no-GT export guard and missing asset recovery.',
       archive.frames.length, 'frames,', archive.metadata.totalPoints, 'points.');
   } catch (error) {
     console.error(errors, (await page.locator('body').innerText().catch(() => '')).slice(0, 1700));

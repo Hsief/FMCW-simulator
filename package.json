@@ -35,6 +35,9 @@
     "test": "node --import tsx --test src/core/*.test.ts",
     "assets:fetch": "node scripts/fetch_assets.mjs",
     "assets:verify": "node scripts/fetch_assets.mjs --verify-only",
+    "validate:research": "node --import tsx scripts/validate_research.ts",
+    "validate:external": "node --import tsx scripts/validate_external_replay.mjs",
+    "validate:browser": "node scripts/validate_browser.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

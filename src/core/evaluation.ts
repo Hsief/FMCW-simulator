@@ -219,6 +219,16 @@ function applyAlignment(est: Vec3[], alignment: Pose6D): Vec3[] {
   });
 }
 
+/** Scoring and SVG plots must apply the same translation and rotation. */
+export function alignTrajectoryPositions(gt: Vec3[], est: Vec3[] | undefined, mode: TrajectoryAlignmentMode) {
+  const identity = { x: 0, y: 0, z: 0, w: 1 };
+  if (!est?.length || est.length !== gt.length || mode === 'none') return { positions: est, rotation: identity };
+  const alignment = mode === 'se3_umeyama'
+    ? estimateAlignmentSE3(gt, est)
+    : { position: vecSub(gt[0], est[0]), quaternion: identity };
+  return { positions: applyAlignment(est, alignment), rotation: alignment.quaternion };
+}
+
 export interface DistanceIntervalRpe {
   translationRmse: number | null;
   rotationRmseDeg: number | null;
@@ -350,19 +360,9 @@ export function summarizeSequence(params: {
   const hasGt = gtQuality !== 'no_gt' && evaluations.every((e) => e.gtAvailable);
   const posesAvailable = hasGt && gtPoses?.length === n && estPoses?.length === n;
 
-  // Apply trajectory alignment if requested & positions available
-  let alignedEst = estPositions;
-  let alignmentRotation = { x: 0, y: 0, z: 0, w: 1 };
-  if (hasGt && estPositions && estPositions.length === gtPositions.length) {
-    if (alignmentMode === 'se3_umeyama') {
-      const alignment = estimateAlignmentSE3(gtPositions, estPositions);
-      alignedEst = applyAlignment(estPositions, alignment);
-      alignmentRotation = alignment.quaternion;
-    } else if (alignmentMode === 'origin_align' && estPositions.length > 0) {
-      const off = vecSub(gtPositions[0], estPositions[0]);
-      alignedEst = estPositions.map((p) => ({ x: p.x + off.x, y: p.y + off.y, z: p.z + off.z }));
-    }
-  }
+  const { positions: alignedEst, rotation: alignmentRotation } = alignTrajectoryPositions(
+    gtPositions, estPositions, hasGt ? alignmentMode : 'none'
+  );
 
   let ateSqSum = 0, ateHorizSqSum = 0, ateSum = 0, ateMax = 0, ateRotSqSum = 0;
   let rpeTransSqSum = 0, rpeRotSqSum = 0, velSqSum = 0, velCount = 0;

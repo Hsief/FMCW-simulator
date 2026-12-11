@@ -196,7 +196,17 @@ export function exportExperimentReportJson(params: {
         slamParams: params.slamParams,
       },
       summary: params.summary,
-      perFrameMetrics: params.frames.map((f) => f.evaluation),
+      perFrameMetrics: params.frames.map(({ evaluation: e }, i, frames) => {
+        const relative = e.gtAvailable && i > 0 && frames[i - 1].evaluation.gtAvailable;
+        return {
+          ...e,
+          ...(!e.gtAvailable && { atePositionError: null, ateHorizontalError: null, ateRotationErrorDeg: null, headingDriftDeg: null }),
+          ...(!relative && { rpeTransError: null, rpeRotErrorDeg: null }),
+          velocityError: e.gtAvailable && e.velocityGtAvailable ? e.velocityError : null,
+          angularVelocityErrorDeg: relative ? e.angularVelocityVectorErrorDegPerSec ?? null : null,
+          ...(!e.dynamicEvaluationAvailable && { dynamicPrecision: null, dynamicRecall: null }),
+        };
+      }),
     },
     null,
     2
@@ -204,15 +214,28 @@ export function exportExperimentReportJson(params: {
 }
 
 export function exportBatchResultsCsv(results: BatchRunResult[]): string {
-  const lines = [
-    'label,algorithm_id,status,data_hash,frames,distance_m,ate_3d_rmse_m,ate_horiz_rmse_m,ate_max_m,ate_rot_rmse_deg,rpe_trans_rmse_m,rpe_10m_m,rpe_50m_m,endpoint_drift_m,endpoint_drift_pct,vel_rmse_mps,final_heading_drift_deg,mean_doppler_res_mps,min_eigenvalue_mean,cond_num_mean,degenerate_ratio,dynamic_f1_micro,mean_runtime_ms,loop_closures,dynamic_precision_micro,dynamic_recall_micro,map_geom_error_m',
-  ];
-  const f = (v: number | null, d = 4) => (v === null ? 'N/A' : v.toFixed(d));
+  const header = 'label,algorithm_id,status,data_hash,frames,distance_m,ate_3d_rmse_m,ate_horiz_rmse_m,ate_max_m,ate_rot_rmse_deg,rpe_trans_rmse_m,rpe_10m_m,rpe_50m_m,endpoint_drift_m,endpoint_drift_pct,vel_rmse_mps,final_heading_drift_deg,mean_doppler_res_mps,min_eigenvalue_mean,cond_num_mean,degenerate_ratio,dynamic_f1_micro,mean_runtime_ms,loop_closures,dynamic_precision_micro,dynamic_recall_micro,map_geom_error_m,alignment_mode,rpe_10m_pairs,rpe_50m_pairs,dynamic_frames,dynamic_points,dynamic_tp,dynamic_fp,dynamic_fn,dynamic_tn,angular_velocity_rmse_deg_s,error';
+  const lines = [header];
+  const f = (v: number | null | undefined, d = 4) => v == null || !Number.isFinite(v) ? 'N/A' : v.toFixed(d);
+  const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
   for (const r of results) {
     const s = r.summary;
-    lines.push(
-      `"${r.label.replace(/"/g, '""')}",${s.algorithmId},${r.status},${r.dataHash},${s.frameCount},${s.totalDistanceM.toFixed(3)},${f(s.ateRmse, 5)},${f(s.ateHorizontalRmse, 5)},${f(s.ateMax, 5)},${f(s.ateRotRmseDeg, 4)},${f(s.rpeTransRmse, 5)},${f(s.rpe10mTransRmse, 4)},${f(s.rpe50mTransRmse, 4)},${f(s.endpointDriftM, 4)},${f(s.endpointDriftPct, 2)},${f(s.velocityRmse, 5)},${f(s.finalHeadingDriftDeg, 4)},${s.meanDopplerResidual.toFixed(5)},${s.minEigenvalueMean.toFixed(3)},${s.conditionNumberMean.toFixed(2)},${s.degenerateFrameRatio.toFixed(4)},${f(s.dynamicF1, 4)},${s.meanRuntimeMs.toFixed(3)},${s.loopClosuresCount},${f(s.dynamicPrecisionMean, 4)},${f(s.dynamicRecallMean, 4)},${f(s.mapGeomErrorM, 5)}`
-    );
+    const c = s.dynamicConfusion;
+    const metrics = [
+      f(s.totalDistanceM, 3), f(s.ateRmse, 5), f(s.ateHorizontalRmse, 5), f(s.ateMax, 5),
+      f(s.ateRotRmseDeg), f(s.rpeTransRmse, 5), f(s.rpe10mTransRmse), f(s.rpe50mTransRmse),
+      f(s.endpointDriftM), f(s.endpointDriftPct, 2), f(s.velocityRmse, 5), f(s.finalHeadingDriftDeg),
+      f(s.meanDopplerResidual, 5), f(s.minEigenvalueMean, 3), f(s.conditionNumberMean, 2),
+      f(s.degenerateFrameRatio), f(s.dynamicF1), f(s.meanRuntimeMs, 3), s.loopClosuresCount,
+      f(s.dynamicPrecisionMean), f(s.dynamicRecallMean), f(s.mapGeomErrorM, 5), s.alignmentMode,
+      s.rpe10mPairs, s.rpe50mPairs, s.dynamicEvaluatedFrames, s.dynamicEvaluatedPoints,
+      c?.tp, c?.fp, c?.fn, c?.tn, f(s.angularVelocityVectorRmseDegPerSec, 5),
+    ];
+    lines.push([
+      quote(r.label), s.algorithmId, r.status, r.dataHash, s.frameCount,
+      ...metrics.map(v => r.status === 'completed' ? v ?? 'N/A' : 'N/A'),
+      quote(r.errorMessage ?? ''),
+    ].join(','));
   }
   return `${lines.join('\n')}\n`;
 }
