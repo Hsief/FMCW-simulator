@@ -60,7 +60,30 @@ async function fetchPolyHavenGltfBundle(item, destPath) {
   return totalBytes;
 }
 
+/** The bundled street is required for the default scene, including Pages builds. */
+function verifyBistro() {
+  const base = path.join(repoRoot, 'public', 'assets', 'bistro');
+  const manifest = JSON.parse(fs.readFileSync(path.join(base, 'metadata.json'), 'utf8'));
+  const model = JSON.parse(fs.readFileSync(path.join(base, 'bistro.gltf'), 'utf8'));
+  const files = new Map(manifest.files.map(item => [item.filename, item]));
+  if (!model.buffers.length || !files.has('bistro.gltf') || !fs.existsSync(path.join(base, 'ATTRIBUTION.md'))) {
+    throw new Error('Missing Bistro scene, manifest entry or attribution.');
+  }
+  for (const { uri, byteLength } of model.buffers) {
+    if (files.get(uri)?.bytes !== byteLength) throw new Error(`Unlisted or mismatched Bistro buffer: ${uri}`);
+  }
+  for (const { filename, bytes, sha256 } of files.values()) {
+    if (path.basename(filename) !== filename) throw new Error('Expected a plain Bistro filename');
+    const file = path.join(base, filename);
+    if (fs.statSync(file).size !== bytes || sha256File(file) !== sha256) {
+      throw new Error(`Bistro integrity check failed: ${filename}`);
+    }
+  }
+  console.log(`[assets] Bistro verified: ${files.size} files, ${manifest.finalTriangles} triangles, CC BY 4.0`);
+}
+
 async function main() {
+  verifyBistro();
   if (!fs.existsSync(manifestPath)) {
     console.error(`[assets] Missing manifest: ${manifestPath}`);
     process.exit(1);
