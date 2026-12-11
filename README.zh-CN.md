@@ -45,7 +45,9 @@
 
 </div>
 
-## 功能分支预览
+## 6 个载体模型和 13 个场景预设
+
+[载体与场景说明](asset_packs/README.md) · 顶部菜单可以切换测绘车、六旋翼无人机、移动机器人、手持扫描仪、四足机器人和测绘背包。新增地下停车场、物流仓库及集装箱货场，网格参与扫描、碰撞和批量实验。网页仍使用原有仿真引擎，独立 C++ 核心位于另一分支。
 
 [中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
 
@@ -222,7 +224,7 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 ### 方式二：本地 3 条命令运行
 
 ```bash
-git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+git clone --single-branch --branch feat/web-carriers-and-scenes https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
 npm install && npm run dev
 ```

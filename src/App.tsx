@@ -42,7 +42,8 @@ import {
   getBuiltinPluginById,
 } from './core/algorithmRegistry';
 import { globalAssetManager, type LoadedAssetStats } from './core/assetManager';
-import { BISTRO_ASSET_ID, loadBistroAsset } from './core/bistroAsset';
+import { builtInAssetId, isModeledSite, isPackagedSite, loadModeledSite } from './core/modeledSites';
+import { CARRIER_PRESETS, spawnHeight, switchCarrier } from './core/carriers';
 import { LocalBridgeClient, type BridgeConnectionState } from './core/bridgeClient';
 import { associateExternalTrajectory, type ExternalDatasetRun, type ExternalTrajectoryPoint } from './core/externalAlgorithm';
 import {
@@ -139,7 +140,10 @@ import { t, type Locale } from './i18n';
 type TopViewId = 'workbench' | 'sensors' | 'datasets' | 'algorithms' | 'experiments' | 'export' | 'docs';
 type AppMode = 'play' | 'research';
 
-const INITIAL_PRESET: ScenePresetId = 'bistro_exterior';
+const launchParams = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+const requestedSite = launchParams.get('scene') as ScenePresetId | null;
+const INITIAL_PRESET: ScenePresetId = requestedSite && Object.hasOwn(WORLD_PRESET_META, requestedSite)
+  ? requestedSite : 'bistro_exterior';
 
 function resolveInitialAppMode(): AppMode {
   if (typeof window === 'undefined') return 'play';
@@ -163,7 +167,8 @@ export default function App() {
   const [customObjects, setCustomObjects] = useState<SceneObject[]>(() =>
     buildDynamicActorsForPreset(INITIAL_PRESET, WORLD_PRESET_META[INITIAL_PRESET].defaultDims)
   );
-  const [sceneLoading, setSceneLoading] = useState<string | null>('正在准备街区场景…');
+  const [loadingPreset, setLoadingPreset] = useState<ScenePresetId>(INITIAL_PRESET);
+  const [sceneLoading, setSceneLoading] = useState<string | null>('正在准备场景…');
   const [sceneLoadError, setSceneLoadError] = useState<string | null>(null);
   const sceneRequestRef = useRef(0);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -482,13 +487,13 @@ export default function App() {
         uavCollisionMode: useUavMode,
         terrainPreset: usePreset,
         terrainAmpM: meta.hasTerrain ? useDims.terrainAmplitudeM : 0,
-        enableGroundPlane: usePreset !== 'bistro_exterior' && !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
+        enableGroundPlane: !isModeledSite(usePreset) && !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
       });
 
-      const sp = opts?.spawnPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
+      const sp = opts?.spawnPose ?? prevTruthRef.current?.carrierPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
       const yaw = eulerZYXFromQuat(sp.quaternion).z;
       const groundZ = evaluateTerrainHeight(usePreset, sp.position.x, sp.position.y, meta.hasTerrain ? useDims.terrainAmplitudeM : 0);
-      const bodyZ = useCarrier === 'uav' ? Math.max(6.0, sp.position.z) : groundZ + 0.86;
+      const bodyZ = groundZ + spawnHeight(useCarrier, usePreset, sp.position.z - groundZ);
       phys.spawnEgo({ x: sp.position.x, y: sp.position.y, z: bodyZ }, yaw);
       phys.syncStaticWorld(
         chunkMgrRef.current,
@@ -497,6 +502,7 @@ export default function App() {
         1.6
       );
       phys.syncDynamicActors(useObjects.filter((o) => o.isDynamic));
+      physicsMgrRef.current?.dispose();
       physicsMgrRef.current = phys;
       setPhysicsTelemetry(phys.getTelemetry());
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
@@ -517,6 +523,7 @@ export default function App() {
       dims?: WorldDimensionsConfig;
       seedVal?: number;
       ego?: EgoMotionConfig;
+      drivingTruth?: GroundTruthState;
       algo?: SlamAlgorithmId;
       params?: SlamAlgorithmParams;
       mode?: ExperimentMode;
@@ -552,7 +559,7 @@ export default function App() {
       imuSimRef.current = new ImuSimulator(useImu);
       rngRef.current = new SeededRandom(useSeed);
 
-      const initTruth = controllerRef.current.evaluateState(0, 0, useEgo);
+      const initTruth = overrides?.drivingTruth ?? controllerRef.current.evaluateState(0, 0, useEgo);
       const { objects: chunkStatic } =
         useMode === 'reconstruct_rescan' || useMode === 'mixed_reality'
           ? { objects: [] as SceneObject[] }
@@ -633,6 +640,7 @@ export default function App() {
         frameIndex: 0,
         frameTimestamp: 0,
         egoTruthAtStart: initTruth,
+        usePhysicsEgoKinematics: !!overrides?.drivingTruth,
         trajectoryController: controllerRef.current,
         egoConfig: useEgo,
         sceneObjects: simSceneObjs,
@@ -642,7 +650,7 @@ export default function App() {
         terrainAmpM: useDims.terrainAmplitudeM,
         reconstructedSurfels:
           useMode === 'reconstruct_rescan' || useMode === 'mixed_reality' ? reconstructedWorld?.surfels : undefined,
-        disableFlatGround: usePreset === 'bistro_exterior' || useMode === 'reconstruct_rescan' || useMode === 'mixed_reality',
+        disableFlatGround: isModeledSite(usePreset) || useMode === 'reconstruct_rescan' || useMode === 'mixed_reality',
       });
 
       const out0 = solver.processFrame({
@@ -719,26 +727,28 @@ export default function App() {
   const prepareSceneObjects = useCallback(async (preset: ScenePresetId, actors: SceneObject[]) => {
     const request = ++sceneRequestRef.current;
     setIsRunning(false);
+    setLoadingPreset(preset);
     setSceneLoadError(null);
-    if (preset !== 'bistro_exterior') {
+    if (!isModeledSite(preset)) {
       setSceneLoading(null);
       return actors;
     }
-    setSceneLoading('正在载入 Bistro 街区模型与材质…');
+    setSceneLoading(`正在载入 ${WORLD_PRESET_META[preset].nameZh} 的模型与材质…`);
     try {
-      const asset = await loadBistroAsset((label) => {
+      const id = builtInAssetId(preset)!;
+      const asset = await loadModeledSite(preset, (label) => {
         if (request === sceneRequestRef.current) setSceneLoading(label);
       });
       if (request !== sceneRequestRef.current) return null;
-      setImportedMeshes((prev) => ({ ...prev, [BISTRO_ASSET_ID]: asset.root }));
+      setImportedMeshes((prev) => ({ ...prev, [id]: asset.root }));
       setSceneLoading(null);
-      return [asset.object, ...actors.filter((o) => o.importedAssetId !== BISTRO_ASSET_ID)];
+      return [asset.object, ...actors.filter((o) => o.importedAssetId !== id)];
     } catch (err) {
       if (request === sceneRequestRef.current) {
         const message = err instanceof Error ? err.message : String(err);
         setSceneLoading(null);
         setSceneLoadError(message);
-        appendLog('error', `街区加载失败：${message}`);
+        appendLog('error', `场景加载失败：${message}`);
       }
       return null;
     }
@@ -754,10 +764,15 @@ export default function App() {
       const dims = { ...WORLD_PRESET_META[preset].defaultDims };
       const actors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
       if (!actors) return;
+      const requested = shared?.carrier ?? (launchParams.get('carrier') as CarrierType | null);
+      const defaults = createDefaultEgoConfig(preset);
+      const initial = requested && Object.hasOwn(CARRIER_PRESETS, requested) && requested !== defaults.carrierType
+        ? switchCarrier(defaults, requested, preset) : defaults;
       const ego: EgoMotionConfig = shared ? {
-        ...createDefaultEgoConfig(preset), carrierType: shared.carrier,
-        mode: shared.trajMode, targetSpeed: shared.speed,
-      } : createDefaultEgoConfig(preset);
+        ...initial, mode: shared.trajMode, targetSpeed: shared.speed,
+      } : initial;
+      setRouteDefaultAltM(isPackagedSite(preset) ? spawnHeight('uav', preset) : 14);
+      setRouteTargetSpeedMps(ego.targetSpeed);
       const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar };
       const mode = shared?.mode ?? appModeRef.current;
       setScenePreset(preset);
@@ -779,10 +794,10 @@ export default function App() {
         setIsRunning(true);
       }
       setLayers((prev) => ({ ...prev,
-        cameraMode: mode === 'play' ? 'third_person' : prev.cameraMode,
+        cameraMode: mode === 'play' || isPackagedSite(preset) ? 'third_person' : prev.cameraMode,
         sceneMode: shared?.blindDriving ? 'hidden' : prev.sceneMode,
-        showLiveScan: shared?.blindDriving || mode !== 'play' || preset !== 'bistro_exterior',
-        showAccumulatedMap: mode !== 'play' || preset !== 'bistro_exterior',
+        showLiveScan: shared?.blindDriving || mode !== 'play' || !isModeledSite(preset),
+        showAccumulatedMap: mode !== 'play' || !isModeledSite(preset),
       }));
     })().catch((err) => {
       setSceneLoading(null);
@@ -811,7 +826,7 @@ export default function App() {
       }));
       appendLog(
         'info',
-        `已进入 Rapier3D 120Hz 刚体物理驾驶模式 (${egoConfig.carrierType === 'uav' ? '6-DOF UAV' : '自动驾驶车辆'}) · W/S/A/D 驾驶 · C 切视角 · R 重置 · Esc 退出`
+        `已进入 Rapier3D 120Hz 刚体物理驾驶模式 (${CARRIER_PRESETS[egoConfig.carrierType].nameZh}) · W/S/A/D 驾驶 · C 切视角 · R 重置 · Esc 退出`
       );
     } catch (err) {
       appendLog('error', `无法进入驾驶模式：${err instanceof Error ? err.message : String(err)}`);
@@ -829,21 +844,22 @@ export default function App() {
     routeActiveIdxRef.current = 0;
     setRouteCompleted(false);
     const phys = physicsMgrRef.current;
-    if (phys) {
+    if (phys && drivingModeRef.current) {
       const meta = WORLD_PRESET_META[scenePreset];
       const spawn = SPAWN_POINTS_BY_PRESET[scenePreset]?.[0];
       const x = spawn?.position.x ?? 0;
       const y = spawn?.position.y ?? 0;
       const gz = evaluateTerrainHeight(scenePreset, x, y, meta.hasTerrain ? worldDims.terrainAmplitudeM : 0);
-      phys.spawnEgo({ x, y, z: egoConfig.carrierType === 'uav' ? 8.0 : gz + 0.86 }, spawn?.yawRad ?? 0);
+      phys.spawnEgo({ x, y, z: gz + spawnHeight(egoConfig.carrierType, scenePreset) }, spawn?.yawRad ?? 0);
       phys.clearCollisionCounters();
+      if (!isRunning) resetSimulation({ drivingTruth: phys.getEgoGroundTruthState(0, 0) });
       setPhysicsTelemetry(phys.getTelemetry());
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
       appendLog('info', '已返回场景出发点。');
     } else {
       resetSimulation();
     }
-  }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, resetSimulation, appendLog]);
+  }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, isRunning, resetSimulation, appendLog]);
 
   // Custom Route Editing & Physics-Driven Autopilot Handlers
   const syncRouteToEgoConfig = useCallback((nextWaypoints: Vec3[], nextClosed: boolean) => {
@@ -936,10 +952,11 @@ export default function App() {
 
   const handleTeleportToSpawn = useCallback(
     async (sp: SpawnPointPreset) => {
+      if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
       try {
         const nextCarrier = sp.recommendedCarrier ?? egoConfig.carrierType;
         if (nextCarrier !== egoConfig.carrierType) {
-          setEgoConfig((prev) => ({ ...prev, carrierType: nextCarrier }));
+          setEgoConfig((prev) => switchCarrier(prev, nextCarrier, scenePreset));
         }
         setExperimentMode('synthetic_sim');
         const phys = await syncPhysicsWorldFromCurrentScene({
@@ -968,7 +985,7 @@ export default function App() {
         appendLog('error', `Spawn teleport failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog]
+    [scenePreset, egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog]
   );
 
   // Recording is independent of the bounded live display cache.
@@ -1337,7 +1354,7 @@ export default function App() {
         rng: rngRef.current,
         terrainPreset: scenePreset,
         terrainAmpM: worldDims.terrainAmplitudeM,
-        disableFlatGround: scenePreset === 'bistro_exterior',
+        disableFlatGround: isModeledSite(scenePreset),
         physicsDynamicStates: dynStates,
         usePhysicsEgoKinematics: true,
       });
@@ -1356,7 +1373,7 @@ export default function App() {
           rng: rngRef.current,
           terrainPreset: scenePreset,
           terrainAmpM: worldDims.terrainAmplitudeM,
-          disableFlatGround: scenePreset === 'bistro_exterior',
+          disableFlatGround: isModeledSite(scenePreset),
         physicsDynamicStates: dynStates,
           usePhysicsEgoKinematics: true,
         });
@@ -1499,7 +1516,7 @@ export default function App() {
         experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'
           ? reconstructedWorld?.surfels
           : undefined,
-      disableFlatGround: scenePreset === 'bistro_exterior' || experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality',
+      disableFlatGround: isModeledSite(scenePreset) || experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality',
     });
 
     const imuSamples = imuSimRef.current.generateSamples(tSec - dt, tSec, fIdx, controllerRef.current, egoConfig, rngRef.current);
@@ -1589,6 +1606,34 @@ export default function App() {
   }, [isRunning, playbackSpeed, lidarConfig.scanRateHz, stepOneFrame]);
 
   // Handlers for scene preset switch, Dual Mode, Challenges, Project Share, object CRUD, local bridge
+  // A model change also changes the LiDAR origin and the motion profile.
+  // Start a fresh observation sequence instead of splicing two calibrations.
+  const handleSelectCarrier = (next: CarrierType, config?: EgoMotionConfig) => {
+    if (isRecordingDriveRef.current || recordingTransitionRef.current) {
+      appendLog('warn', '请先停止录制，再切换载体。');
+      return;
+    }
+    const phys = physicsMgrRef.current;
+    if (next === egoConfig.carrierType) return;
+    const ego = config ?? switchCarrier(egoConfig, next, scenePreset);
+    setEgoConfig(ego);
+    setRouteTargetSpeedMps(ego.targetSpeed);
+    setRouteAutopilotActive(false);
+    routeAutopilotActiveRef.current = false;
+    if (!phys || !drivingModeRef.current) {
+      setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
+      resetSimulation({ ego });
+      return;
+    }
+    phys.setCarrierType(next, uavCollisionMode);
+    phys.clearCollisionCounters();
+    setPhysicsTelemetry(phys.getTelemetry());
+    setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+    resetSimulation({ ego, mode: 'synthetic_sim', drivingTruth: phys.getEgoGroundTruthState(0, 0) });
+    if (isRunning) setIsRunning(true);
+    appendLog('info', `载体模型已切换为${CARRIER_PRESETS[next].nameZh}`);
+  };
+
   const handleSelectScenePreset = async (preset: ScenePresetId) => {
     if (isRecordingDriveRef.current || recordingTransitionRef.current) {
       appendLog('warn', '请先停止并保存当前录制，再切换场景。');
@@ -1598,7 +1643,16 @@ export default function App() {
     const dims = { ...meta.defaultDims };
     const newActors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
     if (!newActors) return;
-    const newEgo = createDefaultEgoConfig(preset);
+    const defaults = createDefaultEgoConfig(preset);
+    const newEgo = isModeledSite(preset) && defaults.carrierType !== egoConfig.carrierType
+      ? switchCarrier(defaults, egoConfig.carrierType, preset) : defaults;
+    setRouteDefaultAltM(isPackagedSite(preset) ? spawnHeight('uav', preset) : 14);
+    setRouteTargetSpeedMps(newEgo.targetSpeed);
+    setLayers(prev => ({
+      ...prev, cameraMode: isPackagedSite(preset) ? 'third_person' : prev.cameraMode,
+      showLiveScan: prev.sceneMode === 'hidden' || appModeRef.current !== 'play' || !isModeledSite(preset),
+      showAccumulatedMap: appModeRef.current !== 'play' || !isModeledSite(preset),
+    }));
     setScenePreset(preset);
     setWorldDims(dims);
     setCustomObjects(newActors);
@@ -1621,10 +1675,12 @@ export default function App() {
         dims,
         carrier: newEgo.carrierType,
         objects: newActors,
-        spawnPose: prevTruthRef.current?.pose,
+        spawnPose: prevTruthRef.current?.carrierPose ?? prevTruthRef.current?.pose,
       }).then(() => {
         setDrivingMode(true);
         setIsRunning(true);
+      }).catch(err => {
+        setSceneLoadError(err instanceof Error ? err.message : String(err));
       });
     }
   };
@@ -1637,9 +1693,8 @@ export default function App() {
       if (nextMode === 'play') {
         setActiveView('workbench');
         setExperimentMode('synthetic_sim');
-        if (!physicsMgrRef.current) {
-          await syncPhysicsWorldFromCurrentScene();
-        }
+        // A research scene or mount may have changed since the last drive.
+        await syncPhysicsWorldFromCurrentScene();
         setDrivingMode(true);
         setIsRunning(true);
         setLayers((prev) => ({
@@ -1664,10 +1719,7 @@ export default function App() {
       const meta = WORLD_PRESET_META[def.scenePreset];
       const dims = { ...meta.defaultDims };
       const actors = buildDynamicActorsForPreset(def.scenePreset, dims);
-      const nextEgo: EgoMotionConfig = {
-        ...createDefaultEgoConfig(def.scenePreset),
-        carrierType: def.carrierType,
-      };
+      const nextEgo = switchCarrier(createDefaultEgoConfig(def.scenePreset), def.carrierType, def.scenePreset);
       setScenePreset(def.scenePreset);
       setWorldDims(dims);
       setCustomObjects(actors);
@@ -1823,7 +1875,7 @@ export default function App() {
       seed,
       worldDims,
       environment,
-      customSceneObjects: customObjects.filter((obj) => obj.importedAssetId !== BISTRO_ASSET_ID),
+      customSceneObjects: customObjects.filter((obj) => !obj.importedAssetId || obj.importedAssetId !== builtInAssetId(scenePreset)),
       egoConfig,
       lidarConfig,
       secondaryLidarConfig,
@@ -1843,6 +1895,9 @@ export default function App() {
       if (!restoredObjects) return;
       setExperimentMode(snap.experimentMode);
       setScenePreset(snap.scenePreset);
+      if (isPackagedSite(snap.scenePreset)) setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
+      setRouteDefaultAltM(isPackagedSite(snap.scenePreset) ? spawnHeight('uav', snap.scenePreset) : 14);
+      setRouteTargetSpeedMps(snap.egoConfig.targetSpeed);
       setSeed(snap.seed);
       setWorldDims(snap.worldDims);
       if (snap.environment) setEnvironment(snap.environment);
@@ -2006,15 +2061,15 @@ export default function App() {
     return <main className="flex min-h-screen items-center justify-center bg-[#06101c] p-6 text-slate-100">
       <section className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900/90 p-7 shadow-2xl">
         <div className="mb-5 flex items-center gap-3 text-cyan-300"><Radar className="h-7 w-7" /><span className="font-semibold tracking-wide">FMCW-Sim</span></div>
-        <h1 className="text-2xl font-semibold">{sceneLoadError ? '街区未能加载' : 'Bistro · 写实街区'}</h1>
+        <h1 className="text-2xl font-semibold">{sceneLoadError ? (loadingPreset === 'bistro_exterior' ? '街区未能加载' : '场景未能加载') : WORLD_PRESET_META[loadingPreset].nameZh}</h1>
         <p role={sceneLoadError ? 'alert' : 'status'} className="my-4 break-words text-sm leading-6 text-slate-300">{sceneLoadError || sceneLoading}</p>
         {!sceneLoadError && <div aria-hidden="true" className="mb-5 h-1 animate-pulse rounded bg-cyan-500" />}
-        <p className="mb-5 text-xs leading-5 text-slate-400">首次打开需下载约 56 MiB 场景资源。载入后，车辆碰撞检测和激光扫描会使用同一份街区网格。</p>
+        <p className="mb-5 text-xs leading-5 text-slate-400">{loadingPreset === 'bistro_exterior' && '街区首次加载约需 56 MiB。'}碰撞检测和激光扫描使用同一份三角网格。</p>
         <div className="flex flex-wrap gap-3">
-          {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset('bistro_exterior')}>重新加载</button>}
+          {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset(loadingPreset)}>重新加载</button>}
           <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
         </div>
-        <a href={`${import.meta.env.BASE_URL}assets/bistro/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型</a>
+        <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>
       </section>
     </main>;
   }
@@ -2054,7 +2109,7 @@ export default function App() {
           onToggleZenMode={() => {}}
           simRunning={isRunning}
           playMode={true}
-          hideTerrain={scenePreset === 'bistro_exterior'}
+          hideTerrain={isModeledSite(scenePreset)}
           onRenderFps={setRenderFps}
           onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
           customRouteWaypoints={routeWaypoints}
@@ -2074,16 +2129,7 @@ export default function App() {
           scenePreset={scenePreset}
           onSelectScene={handleSelectScenePreset}
           carrierType={egoConfig.carrierType}
-          onSelectCarrier={(nextType) => {
-            if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
-            const nextEgo = { ...egoConfig, carrierType: nextType };
-            setEgoConfig(nextEgo);
-            if (physicsMgrRef.current) {
-              physicsMgrRef.current.setCarrierType(nextType, uavCollisionMode);
-              setPhysicsTelemetry(physicsMgrRef.current.getTelemetry());
-              setPhysicsDebugColliders(physicsMgrRef.current.getColliderDebugItems(120));
-            }
-          }}
+          onSelectCarrier={(next) => handleSelectCarrier(next)}
           environment={environment}
           onCycleTimeOfDay={() =>
             setEnvironment((prev) => ({
@@ -2464,6 +2510,10 @@ export default function App() {
                   egoConfig={egoConfig}
                   onChangeEgoConfig={(cfg) => {
                     if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
+                    if (cfg.carrierType !== egoConfig.carrierType) {
+                      handleSelectCarrier(cfg.carrierType, cfg);
+                      return;
+                    }
                     setEgoConfig(cfg);
                     if (cfg.mode === 'manual_drive') {
                       if (!drivingModeRef.current) {
@@ -2528,7 +2578,7 @@ export default function App() {
                     zenMode={zenMode}
                     onToggleZenMode={() => setZenMode((v) => !v)}
                     simRunning={isRunning}
-                    hideTerrain={scenePreset === 'bistro_exterior' || experimentMode !== 'synthetic_sim'}
+                    hideTerrain={isModeledSite(scenePreset) || experimentMode !== 'synthetic_sim'}
                     onRenderFps={setRenderFps}
                     onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
                     customRouteWaypoints={routeWaypoints}
@@ -2563,16 +2613,7 @@ export default function App() {
                       void handleResetCarrierPose();
                     }}
                     carrierType={egoConfig.carrierType}
-                    onToggleCarrierType={(nextType) => {
-                      const nextEgo = { ...egoConfig, carrierType: nextType };
-                      setEgoConfig(nextEgo);
-                      if (physicsMgrRef.current) {
-                        physicsMgrRef.current.setCarrierType(nextType, uavCollisionMode);
-                        setPhysicsTelemetry(physicsMgrRef.current.getTelemetry());
-                        setPhysicsDebugColliders(physicsMgrRef.current.getColliderDebugItems(120));
-                      }
-                      appendLog('info', `载体物理模型已切换为 ${nextType === 'uav' ? '6-DOF UAV 无人机' : '地面自动驾驶车辆'}`);
-                    }}
+                    onToggleCarrierType={(next) => handleSelectCarrier(next)}
                     egoTruth={fallbackTruth}
                     physicsTelemetry={physicsTelemetry}
                     latestSlamOutput={activeFrame?.slamOutput ?? null}

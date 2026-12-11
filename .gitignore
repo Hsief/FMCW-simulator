@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Generated locally from the checked-in asset_packs ZIPs by Vite.
+/public/assets/carriers/
+/public/assets/sites/

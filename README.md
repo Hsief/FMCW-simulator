@@ -45,7 +45,9 @@
 
 </div>
 
-## Research branch preview
+## Web preview with six carrier models and thirteen scenes
+
+[Carrier and scene guide](asset_packs/README.md) · The vehicle menu now includes a mapping car, hexacopter, rover, handheld scanner, quadruped and backpack. Three additional textured meshes cover a parking garage, logistics warehouse and freight yard. Each contributes geometry to scanning, physics and batch evaluation. Run the branch locally to see these changes. This frontend uses the existing web simulator. The native Level 0 core lives on a separate branch.
 
 [Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
 
@@ -241,7 +243,7 @@ Open **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-si
 ### Option 2: Run Locally (3 Commands)
 
 ```bash
-git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+git clone --single-branch --branch feat/web-carriers-and-scenes https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
 npm install && npm run dev
 ```

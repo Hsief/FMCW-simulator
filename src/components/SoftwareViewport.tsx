@@ -1,8 +1,9 @@
+import { isPackagedSite, builtInAssetId } from '../core/modeledSites';
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Crosshair, Layers, Minus, Plus, ScanLine } from 'lucide-react';
 import * as THREE from 'three';
 import { StreetRasterizer } from '../core/softwareStreet';
-import { buildHighFidelityEgoMesh, disposeObject3DResources } from '../core/pbrAssets';
+import { chaseView } from '../core/carrierMesh';
 import { evaluateTerrainHeight } from '../core/world';
 import { axes, meshRelief } from '../core/meshRelief';
 import type { LidarPoint, PointColorMode, Quat, Vec3 } from '../core/types';
@@ -82,7 +83,7 @@ function drawStatic(ctx: Drawing, v: View, props: Props) {
     const width = obj.dimensions.x * s, height = obj.dimensions.y * s;
     if (x + width + height < 0 || y + width + height < 0 || x - width - height > v.width || y - width - height > v.height) continue;
     if (obj.triMeshData && obj.kind === 'custom_mesh') {
-      const relief = meshRelief(obj.triMeshData, obj.rotationEuler);
+      const relief = meshRelief(obj.triMeshData, obj.rotationEuler, isPackagedSite(props.scenePreset) && obj.importedAssetId === builtInAssetId(props.scenePreset));
       if (relief) {
         ctx.globalAlpha = mode === 'translucent' ? 0.45 : mode === 'wireframe' ? 0.6 : 1;
         ctx.drawImage(relief.canvas, x + relief.minX * s, y - relief.maxY * s, relief.width * s, relief.height * s);
@@ -213,42 +214,39 @@ function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: bool
 class StreetView {
   private readonly raster: StreetRasterizer;
   private readonly back = document.createElement('canvas');
-  private readonly ego: THREE.Group;
   private readonly point = new THREE.Vector3();
   private lastKey = '';
 
-  constructor(readonly root: THREE.Object3D, readonly width: number, readonly height: number, readonly carrier: Props['carrierType'], env: Props['environment']) {
+  constructor(readonly root: THREE.Object3D, readonly width: number, readonly height: number, readonly carrier: Props['carrierType']) {
     const scale = Math.min(1, 1200 / width, 720 / height);
     this.back.width = Math.max(1, Math.round(width * scale));
     this.back.height = Math.max(1, Math.round(height * scale));
     this.raster = new StreetRasterizer(this.back.width, this.back.height);
-    this.ego = buildHighFidelityEgoMesh(carrier, env).group;
   }
-
-  dispose() { disposeObject3DResources(this.ego); }
 
   draw(ctx: Drawing, props: Props) {
     const { position: pos, quaternion: q } = props.egoTruth.pose;
     const mode = props.layers.cameraMode, light = props.environment.timeOfDay;
-    const key = [mode, light, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
+    const key = [props.carrierRig?.group.uuid, mode, light, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
     if (this.lastKey !== key) {
-      this.ego.position.copy(pos);
-      this.ego.quaternion.set(q.x, q.y, q.z, q.w);
-      const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(this.ego.quaternion);
-      const eye = this.ego.position.clone(), target = eye.clone();
+      const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+      const eye = new THREE.Vector3().copy(pos), target = eye.clone();
       if (mode === 'first_person') {
         eye.addScaledVector(fwd, .55); eye.z -= .18;
         target.copy(eye).addScaledVector(fwd, 26);
       } else {
-        const lidar = mode === 'lidar_view', uav = this.carrier === 'uav';
-        eye.addScaledVector(fwd, lidar ? -3 : uav ? -8.5 : -6.2);
-        eye.z = pos.z + (lidar ? 1.45 : uav ? 3.8 : 2.1);
-        target.addScaledVector(fwd, lidar ? 20 : 11);
-        target.z = pos.z + (lidar ? .1 : .4);
+        const chase = chaseView(this.carrier, props.scenePreset, pos.z, 0, mode === 'lidar_view');
+        eye.addScaledVector(fwd, -chase.distance);
+        eye.z = chase.eyeZ;
+        target.addScaledVector(fwd, chase.ahead);
+        target.z = chase.targetZ;
       }
       this.raster.begin(eye, target, light);
       this.raster.draw(this.root);
-      if (mode !== 'first_person') this.raster.draw(this.ego);
+      if (mode !== 'first_person' && props.carrierRig) {
+        props.carrierRig.pose(props.egoTruth);
+        this.raster.draw(props.carrierRig.group);
+      }
       this.back.getContext('2d')!.putImageData(this.raster.pixels, 0, 0);
       this.lastKey = key;
     }
@@ -297,12 +295,11 @@ export function SoftwareViewport(props: Props) {
       if (perspective && p.street) {
         view.current = null;
         if (streetView?.root !== p.street || streetView.width !== width || streetView.height !== height || streetView.carrier !== p.carrierType) {
-          streetView?.dispose();
-          streetView = new StreetView(p.street, width, height, p.carrierType, p.environment);
+          streetView = new StreetView(p.street, width, height, p.carrierType);
         }
         streetView.draw(ctx!, p);
       } else {
-        streetView?.dispose(); streetView = undefined;
+        streetView = undefined;
         const v = { width, height, dpr, scale, center: center ?? p.egoTruth.pose.position };
         view.current = v;
         drawStatic(ctx!, v, p);
@@ -315,11 +312,12 @@ export function SoftwareViewport(props: Props) {
       }
     }
     frame = requestAnimationFrame(refresh);
-    return () => { resize.disconnect(); cancelAnimationFrame(frame); streetView?.dispose(); };
+    return () => { resize.disconnect(); cancelAnimationFrame(frame); };
   }, []);
   useEffect(() => { setCenter(null); }, [props.scenePreset]);
   const zoom = (factor: number) => setScale(s => clamp(s * factor, .15, 65));
-  const label = perspective ? (zh ? '软件渲染 · 街景' : 'CPU · Street') : (zh ? '软件渲染 · 俯视' : 'CPU · Overhead');
+  const streetLabel = props.scenePreset === 'bistro_exterior' ? (zh ? '街景' : 'Street') : (zh ? '三维场景' : '3D scene');
+  const label = perspective ? (zh ? '软件渲染 · ' : 'CPU · ') + streetLabel : (zh ? '软件渲染 · 俯视' : 'CPU · Overhead');
   const button = 'flex h-7 w-7 items-center justify-center rounded text-slate-200 hover:bg-slate-700';
   return <div className="relative h-full w-full overflow-hidden bg-slate-950">
     <canvas ref={canvas} data-software-gl="1" aria-label={label}
@@ -363,7 +361,7 @@ export function SoftwareViewport(props: Props) {
         <button className={button} title={zh ? '缩小' : 'Zoom out'} onClick={() => zoom(.8)}><Minus size={15} /></button>
         <button className={button} title={zh ? '跟随载体' : 'Follow carrier'} onClick={() => setCenter(null)}><Crosshair size={15} /></button>
       </>}
-      {street && !routePickMode && <button className={button} title={perspective ? (zh ? '俯视' : 'Overhead') : (zh ? '街景' : 'Street')}
+      {street && !routePickMode && <button className={button} title={perspective ? (zh ? '俯视' : 'Overhead') : streetLabel}
         onClick={() => props.onUpdateLayers(perspective ? { cameraMode: 'top_down' } : { cameraMode: 'third_person', sceneMode: 'solid' })}>
         {perspective ? <Layers size={15} /> : <Box size={15} />}</button>}
       <button className={button + (layers.showLiveScan ? ' bg-cyan-800' : '')} title={zh ? '实时点云' : 'Live scan'}

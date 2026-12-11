@@ -7,6 +7,8 @@
  * while generating 100% physically consistent 4D FMCW Doppler and IMU streams.
  */
 
+import { CARRIER_PRESETS, spawnHeight } from './carriers';
+import { isPackagedSite, SITE_MODELS } from './modeledSites';
 import { createZeroDrivingInput } from './physics';
 import type {
   CarrierType,
@@ -76,6 +78,18 @@ export function buildRouteTemplates(
   origin: Vec3,
   carrierType: CarrierType
 ): RouteTemplatePreset[] {
+  if (isPackagedSite(scenePreset)) {
+    // Start from either authored spawn. Stay beneath the garage signage
+    // and the gantry instead of using the city flight altitude.
+    const z = carrierType === 'uav' ? spawnHeight(carrierType, scenePreset) : 0.2;
+    const direction = origin.x > 0 ? -1 : 1;
+    const end = SITE_MODELS[scenePreset].halfRoute * direction;
+    const step = (end - origin.x) / 4;
+    return [{
+      id: 'center_aisle', labelZh: '主通道直行', labelEn: 'Main aisle', closedLoop: false,
+      waypoints: [1, 2, 3, 4].map(i => ({ x: origin.x + step * i, y: 0, z })),
+    }];
+  }
   const z = carrierType === 'uav' ? Math.max(12, origin.z) : Math.max(0.2, origin.z - 1.5);
   const ox = Math.round(origin.x);
   const oy = Math.round(origin.y);
@@ -181,7 +195,8 @@ export function computeRouteAutopilotInput(params: {
   const pos = egoTruth.pose.position;
   const yaw = extractYawFromQuat(egoTruth.pose.quaternion);
   const fwdSpeed = egoTruth.velocityBody.x;
-  const arriveRadius = carrierType === 'uav' ? 3.8 : 4.6;
+  const compact = carrierType !== 'vehicle' && carrierType !== 'uav';
+  const arriveRadius = compact ? 0.55 : carrierType === 'uav' ? 3.8 : 4.6;
 
   // Advance waypoint if ego is already within arrival radius
   let target = waypoints[idx];
@@ -253,12 +268,28 @@ export function computeRouteAutopilotInput(params: {
     };
   }
 
+  // Upright platforms accept a normalized speed request and can pivot
+  // without driving a car-sized arc through nearby shelving.
+  if (compact) {
+    const maxSpeed = CARRIER_PRESETS[carrierType].defaultSpeed;
+    const approach = !closedLoop && idx === waypoints.length - 1 ? distXY * 1.25 : maxSpeed;
+    const speed = Math.max(0, Math.min(maxSpeed, targetSpeedMps, approach));
+    const alignment = Math.max(0, Math.cos(headingErr));
+    return {
+      driveInput: {
+        ...zero, throttle: alignment * alignment * speed / maxSpeed,
+        steer: Math.max(-1, Math.min(1, headingErr * 1.6)),
+      },
+      nextWaypointIndex: idx, completed: false, distanceToTargetM: distXY, remainingDistanceM,
+    };
+  }
+
   // Ground Vehicle Pure-Pursuit Steering & Curvature-Aware Speed Control
   const steer = Math.max(-1, Math.min(1, headingErr * 1.65));
   const absHeading = Math.abs(headingErr);
 
   // Slow down smoothly for sharp corners and final destination approach
-  let desiredSpd = Math.max(2.5, Math.min(28, targetSpeedMps));
+  let desiredSpd = Math.max(0.5, Math.min(28, targetSpeedMps));
   if (absHeading > 0.35) {
     desiredSpd *= Math.max(0.32, 1 - (absHeading - 0.35) * 0.55);
   }

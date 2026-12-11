@@ -3,13 +3,15 @@
  * Continuous-Time 6-DOF Multi-Platform Carrier Motion Engine.
  *
  * Supports:
- * - 5 carrier platforms: vehicle, mobile_robot, handheld, uav, custom
+ * - 6 carrier models and configurable mounts
  * - 8 continuous-time 6-DOF motion modes (auto_path, closed_loop, manual_drive,
  *   custom_waypoints, pure_rotation, stop_and_go, round_trip, imported_trajectory)
  * - Exact sensor optical center kinematics including lever-arm velocity (v_sensor = v_body + omega x (R r_bl) + v_vib)
  * - Terrain-conforming elevation & pitch/roll on 10km×10km mountain/forest worlds
  */
 
+import { CARRIER_PRESETS, switchCarrier } from './carriers';
+import { isIndoorSite, isModeledSite } from './modeledSites';
 import {
   DEG2RAD,
   eulerZYXFromQuat,
@@ -54,16 +56,7 @@ export function nextObjectId(prefix: string): string {
   return `${prefix}_${uidCounter++}`;
 }
 
-export const CARRIER_PRESETS: Record<
-  CarrierType,
-  { nameZh: string; nameEn: string; defaultHeightM: number; defaultSpeed: number; leverArm: Vec3 }
-> = {
-  vehicle: { nameZh: '自动驾驶车辆', nameEn: 'Autonomous Vehicle', defaultHeightM: 1.8, defaultSpeed: 10.5, leverArm: { x: 0.45, y: 0.0, z: 1.8 } },
-  mobile_robot: { nameZh: '移动机器人 UGV', nameEn: 'Mobile Robot UGV', defaultHeightM: 0.95, defaultSpeed: 2.8, leverArm: { x: 0.18, y: 0.0, z: 0.95 } },
-  handheld: { nameZh: '手持扫描仪', nameEn: 'Handheld Rig', defaultHeightM: 1.45, defaultSpeed: 1.4, leverArm: { x: 0.12, y: 0.05, z: 0.25 } },
-  uav: { nameZh: '多旋翼无人机 UAV', nameEn: 'Multirotor UAV', defaultHeightM: 14.0, defaultSpeed: 9.5, leverArm: { x: 0.08, y: 0.0, z: -0.22 } },
-  custom: { nameZh: '自定义载体', nameEn: 'Custom Carrier', defaultHeightM: 1.6, defaultSpeed: 6.0, leverArm: { x: 0.3, y: 0.0, z: 0.8 } },
-};
+export { CARRIER_PRESETS } from './carriers';
 
 export function createBuildingObject(
   id: string,
@@ -432,7 +425,7 @@ export function rebuildCollidersForObject(obj: SceneObject): SceneObject {
 
 /** Build persistent dynamic traffic & landmark actors for each of the 9 kilometer-scale worlds */
 export function buildDynamicActorsForPreset(preset: ScenePresetId, worldDims?: WorldDimensionsConfig): SceneObject[] {
-  if (preset === 'bistro_exterior') return [];
+  if (isModeledSite(preset)) return [];
   const amp = worldDims?.terrainAmplitudeM ?? WORLD_PRESET_META[preset].defaultDims.terrainAmplitudeM;
 
   if (preset === 'large_city') {
@@ -693,7 +686,7 @@ export function createDefaultSensorMount(): SensorMountConfig {
 export function createDefaultEgoConfig(preset: ScenePresetId): EgoMotionConfig {
   const meta = WORLD_PRESET_META[preset];
   const carrier: CarrierType = preset === 'uav_airspace' ? 'uav' : 'vehicle';
-  return {
+  const initial: EgoMotionConfig = {
     carrierType: carrier,
     mode: meta.recommendedLoop ? 'closed_loop' : 'auto_path',
     targetSpeed: meta.defaultSpeed,
@@ -702,6 +695,7 @@ export function createDefaultEgoConfig(preset: ScenePresetId): EgoMotionConfig {
     loopClosed: meta.recommendedLoop,
     mount: createDefaultSensorMount(),
   };
+  return { ...switchCarrier(initial, carrier, preset), targetSpeed: meta.defaultSpeed };
 }
 
 export function createDefaultLidarConfig(): FmcwLidarConfig {
@@ -927,12 +921,14 @@ export class EgoTrajectoryController {
       this.terrainPreset && this.terrainAmplitudeM > 0.01
         ? evaluateTerrainHeight(this.terrainPreset, nx, ny, this.terrainAmplitudeM)
         : 0;
-    const minZ = groundZ + (carrierType === 'mobile_robot' ? 0.9 : 1.4);
+    const profile = CARRIER_PRESETS[carrierType];
+    const base = groundZ + profile.defaultHeightM - profile.leverArm.z;
+    const minZ = carrierType === 'uav' ? groundZ + .4 : base;
     const maxZ = carrierType === 'uav' ? groundZ + 120 : groundZ + 12;
     const newZ =
       carrierType === 'uav' || Math.abs(input.heave) > 0.05
         ? Math.max(minZ, Math.min(maxZ, this.manualPose.position.z + vz * dt))
-        : groundZ + (carrierType === 'mobile_robot' ? 0.95 : 1.8);
+        : base;
 
     this.manualPose = {
       position: { x: nx, y: ny, z: newZ },
@@ -1144,7 +1140,8 @@ export class EgoTrajectoryController {
         this.terrainPreset && this.terrainAmplitudeM > 0.01
           ? evaluateTerrainHeight(this.terrainPreset, p.x, p.y, this.terrainAmplitudeM)
           : 0;
-      const baseZ = config.carrierType === 'uav' ? Math.max(terrainZ + 6.0, terrainZ + p.z) : terrainZ + p.z;
+      const indoor = this.terrainPreset && isIndoorSite(this.terrainPreset);
+      const baseZ = config.carrierType === 'uav' && !indoor ? Math.max(terrainZ + 6.0, terrainZ + p.z) : terrainZ + p.z;
       if (config.enable6DofPitchRoll) {
         const heaveAmp = config.carrierType === 'uav' ? 0.65 : config.carrierType === 'handheld' ? 0.08 : 0.14;
         return {

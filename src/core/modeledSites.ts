@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BISTRO_ASSET_ID, loadBistroAsset } from './bistroAsset';
+import { MeshBvhRegistry } from './meshBvh';
+import type { SceneObject, ScenePresetId } from './types';
+
+// Files in the scene pack are metric Z-up GLBs. Their aisle coincides with
+// the X axis. Bistro has a separate Y-up transform and source attribution.
+export const SITE_MODELS = {
+  garage_p02: {
+    file: 'P02_Garage.glb', name: 'P02 · 地下停车场', indoor: true, halfRoute: 17,
+    width: 48.4, length: 18, triangles: 48130, color: '#427d7b',
+  },
+  warehouse_w01: {
+    file: 'W01_Logistics.glb', name: 'W01 · 物流仓库', indoor: true, halfRoute: 17,
+    width: 48, length: 26, triangles: 162977, color: '#b77841',
+  },
+  freight_c03: {
+    file: 'C03_Freight.glb', name: 'C03 · 集装箱货场', indoor: false, halfRoute: 20,
+    width: 58, length: 36, triangles: 63912, color: '#966052',
+  },
+} as const satisfies Partial<Record<ScenePresetId, object>>;
+
+type SiteId = keyof typeof SITE_MODELS;
+type LoadedSite = { root: THREE.Object3D; object: SceneObject };
+
+export function isPackagedSite(id: ScenePresetId): id is SiteId {
+  return Object.hasOwn(SITE_MODELS, id);
+}
+
+export function isModeledSite(id: ScenePresetId): id is SiteId | 'bistro_exterior' {
+  return id === 'bistro_exterior' || isPackagedSite(id);
+}
+
+export function isIndoorSite(id?: ScenePresetId | null): boolean {
+  return !!id && isPackagedSite(id) && SITE_MODELS[id].indoor;
+}
+
+export function builtInAssetId(id: ScenePresetId): string | undefined {
+  if (id === 'bistro_exterior') return BISTRO_ASSET_ID;
+  return isPackagedSite(id) ? `${id}_web_v1` : undefined;
+}
+
+/** Use the same indexed geometry for Rapier and the LiDAR BVH. A wrong or
+ * partial file must fail visibly, never fall back to a different experiment. */
+export function registerSiteModel(id: SiteId, model: THREE.Object3D): LoadedSite {
+  const site = SITE_MODELS[id];
+  const assetId = builtInAssetId(id)!;
+  const root = new THREE.Group();
+  root.name = assetId;
+  root.add(model);
+
+  let triangles = 0;
+  model.traverse(node => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = mesh.receiveShadow = true;
+    triangles += (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3;
+  });
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  const d = bounds.getSize(new THREE.Vector3());
+  if (triangles !== site.triangles || !d.toArray().every(Number.isFinite)
+    || Math.abs(d.x - site.width) > 1 || Math.abs(d.y - site.length) > 1
+    || Math.abs(bounds.min.z) > 0.5 || bounds.max.z < 4) {
+    throw new Error(`${site.name} 模型尺寸或网格不匹配 (${d.toArray().join(' × ')} m, ${triangles} triangles)`);
+  }
+
+  // Display-only aisle lighting. The supplied GLBs contain emissive fixtures,
+  // but Blender's preview lights are intentionally excluded from the files.
+  if (site.indoor) {
+    const garage = id === 'garage_p02';
+    for (const x of [-18, -6, 6, 18]) {
+      const light = new THREE.PointLight(garage ? 0xe0f2ff : 0xffefdc, garage ? 22 : 95, garage ? 11 : 17);
+      light.position.set(x, 0, garage ? 3.1 : 7.5);
+      root.add(light);
+    }
+  }
+
+  // Uniform synthetic return coefficient, independent of RGB and lights.
+  const reflectivity = 0.56;
+  const { triMesh } = MeshBvhRegistry.registerImportedObject3D(assetId, root, reflectivity);
+  const object: SceneObject = {
+    id: assetId, name: site.name, kind: 'custom_mesh', layer: 'structures',
+    importedAssetId: assetId, triMeshData: triMesh, colliders: [],
+    dimensions: { x: d.x, y: d.y, z: d.z }, color: site.color, reflectivity,
+    isDynamic: false, motionPattern: 'static',
+    position: { x: 0, y: 0, z: 0 }, rotationEuler: { x: 0, y: 0, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 },
+  };
+  return { root, object };
+}
+
+const pending = new Map<SiteId, Promise<LoadedSite>>();
+
+export async function loadModeledSite(id: ScenePresetId, onProgress?: (label: string) => void): Promise<LoadedSite> {
+  if (id === 'bistro_exterior') return loadBistroAsset(onProgress);
+  if (!isPackagedSite(id)) throw new Error(`No authored mesh for ${id}`);
+  const cached = pending.get(id);
+  if (cached) return cached;
+  const site = SITE_MODELS[id];
+  const request = (async () => {
+    const manager = new THREE.LoadingManager();
+    const missing: string[] = [];
+    manager.onError = url => missing.push(url);
+    onProgress?.(`${site.name} · 载入模型与材质`);
+    const url = `${import.meta.env.BASE_URL}assets/sites/${site.file}`;
+    const gltf = await new GLTFLoader(manager).loadAsync(url);
+    if (missing.length) throw new Error(`${site.name} 资源缺失 · ${missing[0]}`);
+    onProgress?.(`${site.name} · 构建测距与碰撞网格`);
+    return registerSiteModel(id, gltf.scene);
+  })();
+  pending.set(id, request);
+  try {
+    return await request;
+  } catch (error) {
+    pending.delete(id);
+    throw error;
+  }
+}

@@ -10,6 +10,7 @@
  *   completely independent of rendering LOD or camera frustum culling.
  */
 
+import { SITE_MODELS, isModeledSite } from './modeledSites';
 import { SeededRandom, quatRotateVec } from './math';
 import { buildEnterableGarageTriMesh, buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import type {
@@ -41,6 +42,19 @@ export interface WorldPresetMeta {
   fogDensity: number;
 }
 
+// Three authored sites share a centre aisle. Leave room for the chase camera. Nominal
+// waypoint heights are optical heights as for the existing street preset.
+function siteMeta(id: keyof typeof SITE_MODELS, nameEn: string, subtitleZh: string, subtitleEn: string, challengeTagZh: string): WorldPresetMeta {
+  const site = SITE_MODELS[id];
+  return {
+    id, nameZh: site.name, nameEn, subtitleZh, subtitleEn, challengeTagZh,
+    defaultDims: { widthM: site.width, lengthM: site.length, chunkSizeM: 60, terrainAmplitudeM: 0, densityScale: 1 },
+    defaultSpeed: 2, recommendedLoop: false, hasTerrain: false, isEnclosed: site.indoor,
+    defaultWaypoints: [-1, -0.5, 0, 0.5, 1].map(k => ({ x: k * site.halfRoute, y: 0, z: 1.8 })),
+    skyColorHex: site.indoor ? '#0D131F' : '#A8CEEA', fogDensity: site.indoor ? 0.0042 : 0.0012,
+  };
+}
+
 export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
   bistro_exterior: {
     id: 'bistro_exterior', nameZh: 'Bistro · 写实街区', nameEn: 'Bistro · Detailed Street',
@@ -67,6 +81,18 @@ export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
     ],
     hasTerrain: false, isEnclosed: false, skyColorHex: '#A8CEEA', fogDensity: 0.0012,
   },
+  garage_p02: siteMeta('garage_p02', 'P02 · Parking garage',
+    '沿地下车道穿过两排列柱，扫描停放的车辆、吊牌和顶棚管道。',
+    'Drive past parked vehicles, repeating columns, suspended signs and ceiling ducts.',
+    '写实室内 · 重复立柱 · 低净空'),
+  warehouse_w01: siteMeta('warehouse_w01', 'W01 · Logistics warehouse',
+    '沿主通道扫描多层货架、托盘、纸箱和叉车，观察横向通道的遮挡变化。',
+    'Survey loaded racks, pallets and forklifts along the main aisle and across intersecting aisles.',
+    '写实室内 · 货架遮挡 · 交叉通道'),
+  freight_c03: siteMeta('freight_c03', 'C03 · Freight yard',
+    '穿过露天集装箱堆场，扫描波纹箱壁、门锁和龙门吊。',
+    'Cross an open-air yard with corrugated containers, door hardware and an overhead gantry.',
+    '写实室外 · 波纹箱壁 · 开放天空'),
   large_city: {
     id: 'large_city',
     nameZh: '大型城市 (5×5 km)',
@@ -559,8 +585,8 @@ export class WorldChunkManager {
    * Used BOTH by physics raycasting (radius = maxRange + chunkSize) and 3D renderer!
    */
   getObjectsInRadius(center: Vec3, radiusM: number): { objects: SceneObject[]; activeChunkKeys: string[] } {
-    // The authored street is supplied as one registered scene mesh. No extra blocks or ground.
-    if (this.preset === 'bistro_exterior') return { objects: [], activeChunkKeys: [] };
+    // Each modeled site supplies its own mesh, including its floor.
+    if (isModeledSite(this.preset)) return { objects: [], activeChunkKeys: [] };
     const cs = Math.max(60, this.dims.chunkSizeM);
     const halfW = this.dims.widthM * 0.5;
     const halfL = this.dims.lengthM * 0.5;
@@ -1240,12 +1266,23 @@ export function computeObjectWorldAabb(
   return { minX, minY, minZ, maxX, maxY, maxZ };
 }
 
+function siteSpawns(id: keyof typeof SITE_MODELS): SpawnPointPreset[] {
+  const x = SITE_MODELS[id].halfRoute;
+  return [
+    { id: id + '_west', labelEn: 'West end · eastbound', labelZh: '西端 · 向东', position: { x: -x, y: 0, z: 0.86 }, yawRad: 0 },
+    { id: id + '_east', labelEn: 'East end · westbound', labelZh: '东端 · 向西', position: { x, y: 0, z: 0.86 }, yawRad: Math.PI },
+  ];
+}
+
 /** Curated spawn points across presets for instant open-world driving & UAV flight */
 export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPreset[]>> = {
   bistro_exterior: [
     { id: 'bistro_entry', labelEn: 'Bistro entry', labelZh: 'Bistro 街口', position: { x: 20.7, y: -32.9, z: 0.86 }, yawRad: 2.725, recommendedCarrier: 'vehicle' },
     { id: 'bistro_return', labelEn: 'Return street', labelZh: '街区返程', position: { x: 3.7, y: 26.3, z: 0.86 }, yawRad: -1.808, recommendedCarrier: 'vehicle' },
   ],
+  garage_p02: siteSpawns('garage_p02'),
+  warehouse_w01: siteSpawns('warehouse_w01'),
+  freight_c03: siteSpawns('freight_c03'),
   large_city: [
     { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },

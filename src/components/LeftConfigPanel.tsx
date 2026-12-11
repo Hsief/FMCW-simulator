@@ -1,3 +1,4 @@
+import { isModeledSite } from '../core/modeledSites';
 import React, { useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { WORLD_BACKEND_CATALOG } from '../core/backends';
+import { switchCarrier } from '../core/carriers';
 import { parseTumTrajectory } from '../core/dataset';
 import { MeshBvhRegistry } from '../core/meshBvh';
 import { ASSET_LIBRARY_CATALOG } from '../core/pbrAssets';
@@ -349,7 +351,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-semibold text-[11px]">{locale === 'zh' ? m.nameZh : m.nameEn}</span>
                         <span className="font-mono text-[10px] text-cyan-400">
-                          {(m.defaultDims.widthM / 1000).toFixed(1)}km
+                          {m.defaultDims.widthM < 1000 ? `${m.defaultDims.widthM} × ${m.defaultDims.lengthM} m` : `${(m.defaultDims.widthM / 1000).toFixed(1)} km`}
                         </span>
                       </div>
                       <div className="mt-0.5 text-[10px] text-slate-400 line-clamp-1">
@@ -363,7 +365,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
 
             {/* Editable World Metric Dimensions */}
             <div className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-2">
-              <div className="text-[11px] font-semibold text-slate-300">世界尺度与程序化生成参数 (可自由修改)</div>
+              <div className="text-[11px] font-semibold text-slate-300">{isModeledSite(scenePreset) ? (locale === 'zh' ? '内置网格尺寸与随机种子' : 'Mesh dimensions and random seed') : (locale === 'zh' ? '世界尺度与程序化生成参数' : 'Procedural world options')}</div>
               <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
                 <label className="space-y-0.5">
                   <span className="text-[10px] text-slate-400">宽度 X (m)</span>
@@ -372,6 +374,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                     min={200}
                     max={30000}
                     step={200}
+                    disabled={isModeledSite(scenePreset)}
                     value={worldDims.widthM}
                     onChange={(e) => onChangeWorldDims({ ...worldDims, widthM: Math.max(200, Number(e.target.value)) })}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1"
@@ -384,6 +387,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                     min={200}
                     max={30000}
                     step={200}
+                    disabled={isModeledSite(scenePreset)}
                     value={worldDims.lengthM}
                     onChange={(e) => onChangeWorldDims({ ...worldDims, lengthM: Math.max(200, Number(e.target.value)) })}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1"
@@ -396,6 +400,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                     min={0}
                     max={180}
                     step={2}
+                    disabled={isModeledSite(scenePreset)}
                     value={worldDims.terrainAmplitudeM}
                     onChange={(e) => onChangeWorldDims({ ...worldDims, terrainAmplitudeM: Math.max(0, Number(e.target.value)) })}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1"
@@ -412,7 +417,9 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                 </label>
               </div>
               <div className="text-[10px] text-slate-500">
-                当前空间分块: {worldDims.chunkSizeM}m · 物理 BVH 求交范围严格覆盖全部雷达最大量程。
+                {isModeledSite(scenePreset)
+                  ? (locale === 'zh' ? '场景尺寸由模型决定，碰撞和测距共用三角网格。' : 'The scene mesh sets the scale for both collision and ranging.')
+                  : (locale === 'zh' ? `当前分块边长 ${worldDims.chunkSizeM} m` : `Chunk size ${worldDims.chunkSizeM} m`)}
               </div>
             </div>
 
@@ -586,7 +593,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
         {tab === 'carrier' && (
           <>
             <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">载体类型 (5 类运动学)</label>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{locale === 'zh' ? '载体模型' : 'Carrier model'}</label>
               <div className="grid grid-cols-2 gap-1.5">
                 {(Object.keys(CARRIER_PRESETS) as CarrierType[]).map((ct) => {
                   const cp = CARRIER_PRESETS[ct];
@@ -595,14 +602,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
                     <button
                       key={ct}
                       type="button"
-                      onClick={() =>
-                        onChangeEgoConfig({
-                          ...egoConfig,
-                          carrierType: ct,
-                          targetSpeed: cp.defaultSpeed,
-                          mount: { ...egoConfig.mount, leverArm: { ...cp.leverArm } },
-                        })
-                      }
+                      onClick={() => onChangeEgoConfig(switchCarrier(egoConfig, ct, scenePreset))}
                       className={`rounded border px-2 py-1.5 text-left text-[11px] ${
                         active ? 'border-cyan-500 bg-cyan-950/40 text-cyan-200' : 'border-slate-800 bg-slate-900/60 text-slate-300'
                       }`}

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SoftwareViewport } from './SoftwareViewport';
-import { BISTRO_ASSET_ID } from '../core/bistroAsset';
+import { meshRelief } from '../core/meshRelief';
+import { builtInAssetId, isPackagedSite, isIndoorSite } from '../core/modeledSites';
+import { chaseView, contactShadow, loadCarrier, type CarrierRig } from '../core/carrierMesh';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -17,7 +19,6 @@ import {
 import { globalAssetManager, QUALITY_TIER_SPECS } from '../core/assetManager';
 import {
   buildAnimatedWaterMesh,
-  buildHighFidelityEgoMesh,
   buildHighFidelityObjectMesh,
   buildUrbanRoadNetworkMesh,
   createSkyDomeMesh,
@@ -54,6 +55,7 @@ export interface Viewport3DProps {
   worldDims: WorldDimensionsConfig;
   environment: WorldEnvironmentConfig;
   carrierType: CarrierType;
+  carrierRig?: CarrierRig;
   drivingMode: boolean;
   staticObjects: SceneObject[];
   dynamicObjects: SceneObject[];
@@ -171,11 +173,37 @@ export function Viewport3D(props: Viewport3DProps) {
       return true;
     } catch { return false; }
   });
-  if (webgl) return <WebglViewport {...props} />;
-  const street = props.scenePreset === 'bistro_exterior' && props.layers.sceneMode !== 'hidden'
-    && props.staticObjects.some((obj) => obj.importedAssetId === BISTRO_ASSET_ID)
-    && props.importedMeshes[BISTRO_ASSET_ID];
-  return <SoftwareViewport {...props} street={street || undefined} colorPoint={colorPoint} />;
+  const [rig, setRig] = useState<CarrierRig>();
+  const [failed, setFailed] = useState<CarrierType>();
+  const type = props.carrierType;
+  useEffect(() => {
+    let active = true;
+    setFailed(undefined);
+    loadCarrier(type).then(next => { if (active) setRig(next); })
+      .catch(error => {
+        if (!active) return;
+        setFailed(type);
+        console.error('Carrier GLB load failed', type, error);
+      });
+    return () => { active = false; };
+  }, [type]);
+  const carrierRig = rig?.type === type ? rig : undefined;
+  const id = builtInAssetId(props.scenePreset);
+  const street = id && props.layers.sceneMode !== 'hidden'
+    && props.staticObjects.some(obj => obj.importedAssetId === id)
+    && props.importedMeshes[id];
+  return <>
+    {webgl
+      ? <WebglViewport {...props} carrierRig={carrierRig} />
+      : <SoftwareViewport {...props} street={street || undefined} carrierRig={carrierRig} colorPoint={colorPoint} />}
+    {!carrierRig && failed !== type && <span role="status" className="pointer-events-none absolute inset-x-0 bottom-28 text-center text-xs text-cyan-50">
+      <span className="rounded bg-slate-950/80 px-3 py-1.5">{props.locale === 'zh' ? '正在载入载体模型…' : 'Loading carrier…'}</span>
+    </span>}
+    {failed === type && <span role="alert" className="absolute left-3 top-16 bg-amber-950 px-2 py-1 text-xs text-amber-200">
+      {props.locale === 'zh' ? '载体模型加载失败，请检查模型文件' : 'Carrier model unavailable. Check the GLB file.'}
+    </span>}
+  </>;
+
 }
 
 const WebglViewport: React.FC<Viewport3DProps> = ({
@@ -184,6 +212,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   worldDims,
   environment,
   carrierType,
+  carrierRig,
   drivingMode,
   staticObjects,
   dynamicObjects,
@@ -250,8 +279,6 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   const onAssetsHydratedRef = useRef(onAssetsHydrated);
   onAssetsHydratedRef.current = onAssetsHydrated;
   const egoGroupRef = useRef<THREE.Group | null>(null);
-  const egoWheelsRef = useRef<THREE.Object3D[]>([]);
-  const egoLidarTurretRef = useRef<THREE.Object3D | null>(null);
   const scanPointsRef = useRef<THREE.Points | null>(null);
   const mapPointsRef = useRef<THREE.Points | null>(null);
   const surfelMeshRef = useRef<THREE.InstancedMesh | null>(null);
@@ -282,7 +309,6 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   const prevTerrainKeyRef = useRef<string>('');
   const prevCameraModeRef = useRef<CameraMode>('god');
   const prevFrameContextRef = useRef<string>('');
-  const wheelSpinAngleRef = useRef<number>(0);
 
   // Interactive 3D measurement tool state
   const [measureMode, setMeasureMode] = useState(false);
@@ -376,7 +402,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.maxDistance = 850;
-    controls.minDistance = 2.0;
+    controls.minDistance = .4;
     controls.target.set(10, 0, 2);
     controls.update();
     controlsRef.current = controls;
@@ -433,7 +459,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     physicsDebugGroupRef.current = physDebugGroup;
     customRouteGroupRef.current = customRouteGroup;
 
-    // Ego carrier root container (populated dynamically by buildHighFidelityEgoMesh)
+    // Render-only carrier root, outside the environment mesh hierarchy.
     const egoGroup = new THREE.Group();
     worldRoot.add(egoGroup);
     egoGroupRef.current = egoGroup;
@@ -638,20 +664,21 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     };
   }, [environment.timeOfDay]);
 
-  // Build / rebuild high-fidelity Ego carrier mesh when carrierType, playMode, or lighting preset changes
   useEffect(() => {
-    const egoGroup = egoGroupRef.current;
-    if (!egoGroup) return;
-    disposeObject3DResources(egoGroup);
-    while (egoGroup.children.length > 0) {
-      egoGroup.remove(egoGroup.children.pop()!);
-    }
-    const built = buildHighFidelityEgoMesh(carrierType, environment, anisotropyRef.current, !playMode);
-    egoGroup.add(built.group);
-    egoWheelsRef.current = built.wheels;
-    egoLidarTurretRef.current = built.lidarTurret;
+    const ego = egoGroupRef.current;
+    if (!ego || !carrierRig) return;
+    const shadow = contactShadow(carrierRig.type);
+    if (shadow) carrierRig.group.add(shadow);
+    ego.add(carrierRig.group);
     requestRenderRef.current();
-  }, [carrierType, playMode, environment.timeOfDay, environment.weather]);
+    return () => {
+      ego.remove(carrierRig.group);
+      if (shadow) {
+        carrierRig.group.remove(shadow);
+        disposeObject3DResources(shadow);
+      }
+    };
+  }, [carrierRig]);
 
   // Quantized floating origin (keeps float32 crisp at 10–30 km)
   const ox = Math.round(egoTruth.pose.position.x / 256) * 256;
@@ -675,7 +702,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     // An outdoor HDRI on the close, light stone facades can wash out the street.
     // Keep the night lighting and all sensor reflectivity parameters independent.
     const streetDay = scenePreset === 'bistro_exterior' && environment.timeOfDay !== 'night';
-    scene.environmentIntensity = streetDay ? 0.32 : 1;
+    scene.environmentIntensity = streetDay ? 0.32 : isIndoorSite(scenePreset) ? 0.44 : scenePreset === 'freight_c03' ? 0.62 : 1;
     if (renderer) renderer.toneMappingExposure = lightSpec.exposure * (streetDay ? 0.8 : 1);
 
     if (skyDomeRef.current) {
@@ -823,10 +850,32 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       const m = buildHighFidelityObjectMesh(obj, importedMeshes, opts);
       m.position.set(obj.position.x - ox, obj.position.y - oy, obj.position.z);
       m.rotation.set(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z, 'ZYX');
+      // Soft contact shading from the same ground plan as the route map.
+      // Generated after mesh registration and isolated from all raycasts.
+      if (layers.sceneMode === 'solid' && isPackagedSite(scenePreset) && obj.triMeshData
+          && obj.importedAssetId === builtInAssetId(scenePreset)) {
+        const plan = meshRelief(obj.triMeshData, { x: 0, y: 0, z: 0 }, true);
+        if (plan?.footprint) {
+          const shadow = document.createElement('canvas');
+          shadow.width = plan.footprint.width;
+          shadow.height = plan.footprint.height;
+          const ctx = shadow.getContext('2d')!;
+          for (const [radius, strength] of [[.56, .46], [.14, .55]]) {
+            ctx.globalAlpha = strength;
+            ctx.filter = `blur(${radius * shadow.width / plan.width}px)`;
+            ctx.drawImage(plan.footprint, 0, 0);
+          }
+          const overlay = new THREE.Mesh(new THREE.PlaneGeometry(plan.width, plan.height),
+            new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadow), transparent: true, depthWrite: false }));
+          overlay.position.set(plan.minX + plan.width / 2, plan.maxY - plan.height / 2, .009);
+          overlay.raycast = () => {};
+          m.add(overlay);
+        }
+      }
       group.add(m);
     }
     requestRenderRef.current();
-  }, [staticObjects, layers.sceneMode, ox, oy, importedMeshes, environment, cc0AssetVersion]);
+  }, [scenePreset, staticObjects, layers.sceneMode, ox, oy, importedMeshes, environment, cc0AssetVersion]);
 
   // Build / cache dynamic object meshes ONLY when actor list, sceneMode, or assets change (zero per-frame rebuilds!)
   useEffect(() => {
@@ -1049,22 +1098,8 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     const q = egoTruth.pose.quaternion;
 
     if (egoGroup) {
-      egoGroup.position.set(ex, ey, ez);
-      egoGroup.quaternion.set(q.x, q.y, q.z, q.w);
-
-      // Animate wheel roll & spinning FMCW LiDAR turret
-      const speed = Math.hypot(egoTruth.velocityBody.x, egoTruth.velocityBody.y);
-      wheelSpinAngleRef.current += speed * 0.25;
-      for (const w of egoWheelsRef.current) {
-        if (carrierType === 'uav') {
-          w.rotation.z += 0.9;
-        } else {
-          w.rotation.y = wheelSpinAngleRef.current;
-        }
-      }
-      if (egoLidarTurretRef.current) {
-        egoLidarTurretRef.current.rotation.z += 0.55;
-      }
+      egoGroup.visible = layers.cameraMode !== 'first_person';
+      carrierRig?.pose(egoTruth, ox, oy);
     }
 
     // Keep rain streaks, sky dome & blind-driving radar rings centered on Ego
@@ -1225,7 +1260,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(qEgo);
       const camMode = layers.cameraMode;
       const modeChanged = prevCameraModeRef.current !== camMode;
-      const frameCtx = `${scenePreset}_${ox}_${oy}_${hideTerrain}`;
+      const frameCtx = `${carrierType}_${scenePreset}_${ox}_${oy}_${hideTerrain}`;
       const ctxChanged = prevFrameContextRef.current !== frameCtx;
       prevCameraModeRef.current = camMode;
       prevFrameContextRef.current = frameCtx;
@@ -1251,17 +1286,12 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
           eyeZ + lookFwd.z * 26 + lookPitch * 14
         );
       } else if (camMode === 'third_person') {
-        const dist = carrierType === 'uav' ? 8.5 : scenePreset === 'bistro_exterior' ? 6.2 : 13.5;
-        const height = carrierType === 'uav' ? 3.8 : (scenePreset === 'bistro_exterior' ? 2.1 : 5.4) + lookPitch * 4.5;
+        const chase = chaseView(carrierType, scenePreset, ez, lookPitch);
         const desiredPos = new THREE.Vector3(
-          ex - lookFwd.x * dist,
-          ey - lookFwd.y * dist,
-          ez + Math.max(1.4, height)
+          ex - lookFwd.x * chase.distance, ey - lookFwd.y * chase.distance, chase.eyeZ
         );
         const desiredTarget = new THREE.Vector3(
-          ex + lookFwd.x * 11,
-          ey + lookFwd.y * 11,
-          ez + 0.4
+          ex + lookFwd.x * chase.ahead, ey + lookFwd.y * chase.ahead, chase.targetZ
         );
         if (modeChanged || ctxChanged) {
           camera.position.copy(desiredPos);
@@ -1271,7 +1301,8 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
           controls.target.lerp(desiredTarget, 0.45);
         }
       } else if (camMode === 'lidar_view') {
-        camera.position.set(ex - lookFwd.x * 3.0, ey - lookFwd.y * 3.0, ez + 1.45 + lookPitch * 2);
+        const chase = chaseView(carrierType, scenePreset, ez, lookPitch, true);
+        camera.position.set(ex - lookFwd.x * chase.distance, ey - lookFwd.y * chase.distance, chase.eyeZ);
         controls.target.set(ex + lookFwd.x * 20, ey + lookFwd.y * 20, ez + 0.1);
       } else if (camMode === 'top_down') {
         camera.position.set(ex, ey - 0.1, ez + 135);
@@ -1300,6 +1331,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     hideTerrain,
     drivingMode,
     carrierType,
+    carrierRig,
   ]);
 
   // Update custom route 3D path ribbon & glowing waypoint beacons

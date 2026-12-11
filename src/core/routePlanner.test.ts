@@ -95,3 +95,19 @@ test('UAV autopilot climbs toward higher waypoint and route templates return val
   assert.ok(templates.length >= 2);
   assert.ok(templates[0].waypoints.length >= 3);
 });
+
+test('compact carriers follow short indoor waypoints and can pivot in place', () => {
+  const route = {
+    egoTruth: makeTruth(0, 0, .95), carrierType: 'mobile_robot' as const,
+    closedLoop: false, currentWaypointIndex: 0, targetSpeedMps: 1.4,
+  };
+  const forward = computeRouteAutopilotInput({ ...route, waypoints: [{ x: 2, y: 0, z: .2 }] });
+  assert.equal(forward.completed, false);
+  assert.equal(forward.driveInput.throttle, .5);
+  const turn = computeRouteAutopilotInput({ ...route, waypoints: [{ x: -2, y: 0, z: .2 }] });
+  assert.equal(turn.driveInput.throttle, 0);
+  assert.equal(Math.abs(turn.driveInput.steer), 1);
+  const stop = computeRouteAutopilotInput({ ...route, waypoints: [{ x: .3, y: 0, z: .2 }] });
+  assert.equal(stop.completed, true);
+  assert.equal(stop.driveInput.brake, 1);
+});

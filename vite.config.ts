@@ -3,8 +3,11 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {prepareModels} from './scripts/prepare_models.mjs';
 
-export default defineConfig(() => {
+export default defineConfig(({ isPreview }) => {
+  // Populate public/ before Vite indexes it for dev or copies it for a build.
+  if (!isPreview) prepareModels(import.meta.dirname);
   const basePath = process.env.VITE_BASE_PATH || './';
   return {
     base: basePath,

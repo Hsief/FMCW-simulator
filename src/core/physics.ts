@@ -14,6 +14,7 @@
  *    unloaded colliders.
  */
 
+import { CARRIER_PRESETS, physicsMount, spawnHeight } from './carriers';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
   quatConjugate,
@@ -102,7 +103,7 @@ export interface PhysicsWorldOptions {
   fixedDt?: number; // default 1 / 120 s
   carrierType?: CarrierType;
   uavCollisionMode?: UavCollisionMode;
-  sensorMountOffset?: Vec3; // LiDAR optical center offset in carrier frame (default [0, 0, +0.92] above vehicle CoM -> z~1.78m)
+  sensorMountOffset?: Vec3; // LiDAR optical center relative to the Rapier body COM
   terrainPreset?: ScenePresetId;
   terrainAmpM?: number;
   enableGroundPlane?: boolean;
@@ -164,11 +165,7 @@ export class PhysicsWorldManager {
     this.uavCollisionMode = options.uavCollisionMode ?? 'stop';
     this.terrainPreset = options.terrainPreset ?? 'large_city';
     this.terrainAmpM = options.terrainAmpM ?? 0;
-    this.sensorMountOffset = options.sensorMountOffset ?? (
-      this.carrierType === 'uav'
-        ? { x: 0, y: 0, z: 0 }
-        : { x: 0, y: 0, z: 0.94 } // CoM at z=0.84 -> LiDAR optical center at z=1.78m
-    );
+    this.sensorMountOffset = options.sensorMountOffset ?? physicsMount(this.carrierType);
 
     this.world = new RAPIER.World({ x: 0.0, y: 0.0, z: -9.81 });
     this.world.timestep = this.fixedDt;
@@ -177,7 +174,7 @@ export class PhysicsWorldManager {
       this.createFlatGroundPlane();
     }
 
-    this.spawnEgo({ x: 0, y: 0, z: this.carrierType === 'uav' ? 12.0 : 0.85 }, 0);
+    this.spawnEgo({ x: 0, y: 0, z: spawnHeight(this.carrierType, this.terrainPreset, 12) }, 0);
   }
 
   dispose(): void {
@@ -274,12 +271,9 @@ export class PhysicsWorldManager {
     const yaw = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
     this.carrierType = carrierType;
     if (uavCollisionMode) this.uavCollisionMode = uavCollisionMode;
-    this.sensorMountOffset =
-      carrierType === 'uav' ? { x: 0, y: 0, z: 0 } : { x: 0, y: 0, z: 0.94 };
-    const spawnZ =
-      carrierType === 'uav'
-        ? Math.max(pos.z, 8.0)
-        : evaluateTerrainHeight(this.terrainPreset, pos.x, pos.y, this.terrainAmpM) + 0.85;
+    this.sensorMountOffset = physicsMount(carrierType);
+    const floor = evaluateTerrainHeight(this.terrainPreset, pos.x, pos.y, this.terrainAmpM);
+    const spawnZ = floor + spawnHeight(carrierType, this.terrainPreset, Math.max(pos.z - floor, 8));
     this.spawnEgo({ x: pos.x, y: pos.y, z: spawnZ }, yaw);
   }
 
@@ -302,9 +296,10 @@ export class PhysicsWorldManager {
     }
 
     const q = quatFromEulerZYX(0, 0, yawRad);
+    const profile = CARRIER_PRESETS[this.carrierType];
+    this.egoHalfExtents = { ...profile.half };
+    this.egoMassKg = profile.mass;
     if (this.carrierType === 'uav') {
-      this.egoHalfExtents = { x: 0.48, y: 0.48, z: 0.22 };
-      this.egoMassKg = 4.5;
       const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(position.x, position.y, position.z)
         .setRotation(q)
@@ -313,15 +308,14 @@ export class PhysicsWorldManager {
         .setAngularDamping(3.5)
         .setCcdEnabled(true);
       this.egoBody = this.world.createRigidBody(bodyDesc);
-      const colDesc = RAPIER.ColliderDesc.roundCuboid(0.43, 0.43, 0.17, 0.05)
+      const colDesc = RAPIER.ColliderDesc.roundCuboid(profile.half.x - .05, profile.half.y - .05, profile.half.z - .05, .05)
         .setMass(this.egoMassKg)
         .setFriction(0.35)
         .setRestitution(this.uavCollisionMode === 'bounce' ? 0.62 : 0.08);
       this.egoCollider = this.world.createCollider(colDesc, this.egoBody);
     } else {
-      // Autonomous test vehicle: 4.4m x 1.9m x 1.24m chassis, roundCuboid for smooth ramp climbing + crisp wall/guardrail impact!
-      this.egoHalfExtents = { x: 2.2, y: 0.95, z: 0.62 };
-      this.egoMassKg = 1650;
+      // Compact ground platforms use an upright proxy. For the backpack
+      // and handheld this includes the implicit operator's occupied space.
       const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(position.x, position.y, position.z)
         .setRotation(q)
@@ -329,8 +323,9 @@ export class PhysicsWorldManager {
         .setLinearDamping(0.12)
         .setAngularDamping(2.6)
         .setCcdEnabled(true);
+      if (this.carrierType !== 'vehicle') bodyDesc.enabledRotations(false, false, true);
       this.egoBody = this.world.createRigidBody(bodyDesc);
-      const rBorder = 0.14;
+      const rBorder = this.carrierType === 'vehicle' ? .14 : .055;
       const colDesc = RAPIER.ColliderDesc.roundCuboid(
         this.egoHalfExtents.x - rBorder,
         this.egoHalfExtents.y - rBorder,
@@ -625,8 +620,10 @@ export class PhysicsWorldManager {
     // 1. Apply Ego Vehicle or UAV physical forces & torques
     if (this.carrierType === 'uav') {
       this.applyUavControls(input, dt);
-    } else {
+    } else if (this.carrierType === 'vehicle') {
       this.applyVehicleControls(input, dt);
+    } else {
+      this.applyCompactControls(input);
     }
 
     // 2. Apply mild closed-loop cruise forces to dynamic traffic vehicles (allows real collision knockback!)
@@ -654,6 +651,37 @@ export class PhysicsWorldManager {
 
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.lastStepTimeMs = t1 - t0;
+  }
+
+  // Differential-drive approximation with in-place turning. Body-level
+  // command following only, not joint dynamics or a gait estimator.
+  private applyCompactControls(input: DrivingInputState): void {
+    const body = this.egoBody;
+    body.resetForces(true);
+    body.resetTorques(true);
+    const p = body.translation();
+    const support = this.world.castRay(
+      new RAPIER.Ray(p, { x: 0, y: 0, z: -1 }),
+      this.egoHalfExtents.z + .12, true, undefined, undefined, this.egoCollider, body
+    );
+    this.grounded = !!support;
+    if (!support) return;
+    const v = body.linvel(), omega = body.angvel();
+    const f = quatRotateVec(body.rotation(), { x: 1, y: 0, z: 0 });
+    const maxSpeed = CARRIER_PRESETS[this.carrierType].defaultSpeed;
+    const brake = input.handbrake || input.brake > .05;
+    const cmd = brake ? 0 : maxSpeed * (input.throttle - .6 * input.reverse);
+    const gain = brake ? 15 : 5;
+    const bound = (x: number) => Math.max(-5, Math.min(5, x));
+    const m = this.egoMassKg;
+    body.addForce({
+      x: m * bound(gain * (cmd * f.x - v.x)),
+      y: m * bound(gain * (cmd * f.y - v.y)), z: 0,
+    }, true);
+    const { x, y } = this.egoHalfExtents;
+    const moment = m * (x*x + y*y) / 3;
+    const yawRate = input.handbrake ? 0 : 1.9 * input.steer;
+    body.addTorque({ x: 0, y: 0, z: moment * 10 * (yawRate - omega.z) }, true);
   }
 
   private applyVehicleControls(input: DrivingInputState, dt: number): void {
@@ -926,7 +954,7 @@ export class PhysicsWorldManager {
 
     this.world.contactPairsWith(this.egoCollider, (otherCollider) => {
       const otherId = this.colliderHandleToId.get(otherCollider.handle) ?? `col_${otherCollider.handle}`;
-      const vehicleOnMesh = this.carrierType === 'vehicle' && this.staticBodies.has(otherId)
+      const vehicleOnMesh = this.carrierType !== 'uav' && this.staticBodies.has(otherId)
         && otherCollider.shapeType() === RAPIER.ShapeType.TriMesh;
       this.world.contactPair(this.egoCollider, otherCollider, (manifold, flipped) => {
         const n = manifold.normal();

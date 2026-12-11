@@ -1,8 +1,10 @@
+import { isPackagedSite, isIndoorSite, builtInAssetId } from '../core/modeledSites';
+import { CARRIER_PRESETS } from '../core/carriers';
+import { CarrierSelector } from './CarrierSelector';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  Car,
   Check,
   Circle,
   Columns2,
@@ -19,7 +21,6 @@ import {
   Globe,
   Navigation,
   Pause,
-  Plane,
   Play,
   RotateCcw,
   Route,
@@ -127,6 +128,9 @@ interface PlayModeHudProps {
 
 const WORLD_IDS: ScenePresetId[] = [
   'bistro_exterior',
+  'garage_p02',
+  'warehouse_w01',
+  'freight_c03',
   'large_city',
   'mountain_terrain',
   'highway',
@@ -261,7 +265,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     const h = canvas.height;
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const rangeM = scenePreset === 'bistro_exterior' ? 48 : 110;
+    const rangeM = scenePreset === 'bistro_exterior' ? 48 : isPackagedSite(scenePreset) ? 32 : 110;
     const scale = (Math.min(w, h) * 0.45) / rangeM;
 
     ctx.fillStyle = '#060B14';
@@ -291,7 +295,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       const sx = cx - dy * scale;
       const sy = cy - dx * scale;
       if (o.kind === 'custom_mesh' && o.triMeshData) {
-        const relief = meshRelief(o.triMeshData, o.rotationEuler);
+        const relief = meshRelief(o.triMeshData, o.rotationEuler, isPackagedSite(scenePreset) && o.importedAssetId === builtInAssetId(scenePreset));
         if (relief) {
           // Relief uses +X right, +Y up. Both driving maps point +X upward.
           ctx.save();
@@ -407,7 +411,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   }, [egoTruth, staticObjects, dynamicStates, gtTrajectory, estTrajectory, activeDef, activeChallenge, routeWaypoints, routeClosedLoop, routeActiveIdx]);
 
   // Render Interactive 2D Click-to-Draw Route Planner Map when Route popover is open
-  const routeMapRangeM = scenePreset === 'bistro_exterior' ? 72 : 165;
+  const routeMapRangeM = scenePreset === 'bistro_exterior' ? 72 : isPackagedSite(scenePreset) ? 48 : 165;
   useEffect(() => {
     if (!routeOpen) return;
     const canvas = routeMapCanvasRef.current;
@@ -427,7 +431,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     // Metric grid & concentric range rings
     ctx.strokeStyle = '#132238';
     ctx.lineWidth = 1;
-    const stepPx = 50 * scale;
+    const interval = isPackagedSite(scenePreset) ? 10 : scenePreset === 'bistro_exterior' ? 20 : 50;
+    const stepPx = interval * scale;
     for (let x = cx % stepPx; x < w; x += stepPx) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -441,7 +446,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       ctx.stroke();
     }
     ctx.strokeStyle = '#1C3150';
-    for (const r of [50, 100, 150]) {
+    for (const r of [interval, 2 * interval, 3 * interval]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
       ctx.stroke();
@@ -462,7 +467,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       const sx = cx - dy * scale;
       const sy = cy - dx * scale;
       if (o.kind === 'custom_mesh' && o.triMeshData) {
-        const relief = meshRelief(o.triMeshData, o.rotationEuler);
+        const relief = meshRelief(o.triMeshData, o.rotationEuler, isPackagedSite(scenePreset) && o.importedAssetId === builtInAssetId(scenePreset));
         if (relief) {
           // Relief uses +X right, +Y up. Both driving maps point +X upward.
           ctx.save();
@@ -547,7 +552,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     ctx.fillStyle = '#64748B';
     ctx.font = '9px monospace';
     ctx.textAlign = 'left';
-    ctx.fillText('+X ↑ (150m ring)', 6, 12);
+    ctx.fillText(`+X ↑   ${interval} m / ${locale === 'zh' ? '格' : 'grid'}`, 6, 12);
   }, [routeOpen, egoTruth, staticObjects, routeWaypoints, routeClosedLoop, routeActiveIdx]);
 
   const handleRouteCanvasClick = (ev: React.MouseEvent<HTMLCanvasElement>) => {
@@ -624,7 +629,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
           <select
             aria-label="World Selector"
             value={scenePreset}
-            onChange={(e) => onSelectScene(e.target.value as ScenePresetId)}
+            onChange={(e) => { onSelectScene(e.currentTarget.value as ScenePresetId); e.currentTarget.blur(); }}
             className="max-w-[132px] truncate rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] font-medium text-slate-100 focus:border-cyan-500 focus:outline-none"
           >
             {WORLD_IDS.map((id) => (
@@ -634,29 +639,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             ))}
           </select>
 
-          {/* Carrier toggle */}
-          <div className="flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => onSelectCarrier('vehicle')}
-              className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${
-                carrierType === 'vehicle' ? 'bg-slate-700 text-cyan-300 font-semibold' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Car className="h-3 w-3" />
-              <span>{locale === 'zh' ? '车辆' : 'Car'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectCarrier('uav')}
-              className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${
-                carrierType === 'uav' ? 'bg-slate-700 text-cyan-300 font-semibold' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Plane className="h-3 w-3" />
-              <span>UAV</span>
-            </button>
-          </div>
+          <CarrierSelector locale={locale} value={carrierType} onChange={onSelectCarrier} disabled={isRecordingDrive || recordingSaving} />
 
           {/* Camera mode quick bar */}
           <div className="hidden lg:flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[10px]">
@@ -1188,9 +1171,9 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             </div>
             <input
               type="range"
-              min={4}
-              max={24}
-              step={1}
+              min={0.5}
+              max={carrierType === 'vehicle' || carrierType === 'uav' ? 24 : CARRIER_PRESETS[carrierType].defaultSpeed}
+              step={0.1}
               value={routeTargetSpeedMps}
               onChange={(e) => onSetRouteTargetSpeed(Number(e.target.value))}
               className="h-1.5 w-full accent-cyan-500"
@@ -1200,9 +1183,9 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
                 <span className="text-slate-400">{locale === 'zh' ? '无人机航点高度' : 'UAV Waypoint Alt'}: {routeDefaultAltM} m</span>
                 <input
                   type="range"
-                  min={6}
-                  max={40}
-                  step={2}
+                  min={isIndoorSite(scenePreset) ? 0.8 : 6}
+                  max={scenePreset === 'garage_p02' ? 2.2 : scenePreset === 'warehouse_w01' ? 5 : 40}
+                  step={isIndoorSite(scenePreset) ? 0.1 : 2}
                   value={routeDefaultAltM}
                   onChange={(e) => onSetRouteDefaultAlt(Number(e.target.value))}
                   className="h-1.5 w-28 accent-cyan-500"
@@ -1634,7 +1617,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
           <div className="flex items-end gap-3 rounded-lg border border-slate-700/90 bg-[#080E1A]/94 px-3.5 py-2.5 text-slate-100 shadow-xl">
             <div>
               <div className="font-mono text-[9px] uppercase tracking-wider text-slate-400">
-                {carrierType === 'uav' ? '6-DOF UAV SPEED' : 'VEHICLE SPEED'}
+                {carrierType === 'uav' ? '6-DOF UAV SPEED' : 'GROUND SPEED'}
               </div>
               <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
                 <span className="text-3xl font-bold leading-none text-cyan-300">{speedKmh.toFixed(0)}</span>
