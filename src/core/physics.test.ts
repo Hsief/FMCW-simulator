@@ -472,3 +472,46 @@ test('Physics Test 10: FMCW Doppler, IMU accel spike & ground truth consistency 
   assert.ok(Math.abs(postWallDoppler) < 3.0, `Post-crash wall Doppler must drop near zero, got ${postWallDoppler}`);
   phys.dispose();
 });
+
+test('Static triangle mesh separates road support from walls, ceilings and hard landings', () => {
+  // One imported collider can contain both traversable surfaces and obstacles.
+  const street: SceneObject = {
+    ...createWallObject('street', 'Street mesh', { x: 0, y: 0, z: 0 }, { x: 60, y: 20, z: 8 }, 0),
+    kind: 'custom_mesh', colliders: [],
+    triMeshData: {
+      vertices: new Float32Array([
+        -20, -10, 0, 40, -10, 0, 40, 10, 0, -20, 10, 0,
+        12, -10, 0, 12, 10, 0, 12, 10, 5, 12, -10, 5,
+        -20, -10, 5, 40, -10, 5, 40, 10, 5, -20, 10, 5,
+      ]),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 7, 6, 4, 6, 5, 8, 10, 9, 8, 11, 10]),
+      reflectivity: 0.68,
+    },
+  };
+  const phys = new PhysicsWorldManager({ enableGroundPlane: false, terrainPreset: 'bistro_exterior' });
+  try {
+    phys.spawnEgo({ x: 0, y: 0, z: 0.86 });
+    phys.addStaticObject(street);
+    const idle = createZeroDrivingInput();
+    phys.stepFixedSubsteps(180, idle);
+    assert.ok(phys.getTelemetry().grounded);
+    assert.equal(phys.getTelemetry().collisionCount, 0);
+    assert.deepEqual(phys.getTelemetry().contactPoints, []);
+
+    phys.stepFixedSubsteps(360, { ...idle, throttle: 1 });
+    assert.ok(phys.getTelemetry().recentCollisions.some((c) => c.bodyB === street.id && Math.abs(c.normal.x) > 0.9));
+
+    phys.clearCollisionCounters();
+    phys.spawnEgo({ x: 0, y: 0, z: 3 }, 0, { x: 0, y: 0, z: -7 });
+    phys.stepFixedSubsteps(100, idle);
+    assert.ok(phys.getTelemetry().recentCollisions.some((c) => c.normal.z < -0.9 && c.penetrationDepth > 0));
+    assert.ok(Math.abs(phys.getEgoLinearVelocityWorld().z) < 0.5);
+
+    phys.clearCollisionCounters();
+    phys.spawnEgo({ x: 0, y: 0, z: 4.3 }, 0, { x: 0, y: 0, z: 6 });
+    phys.stepFixedSubsteps(25, idle);
+    assert.ok(phys.getTelemetry().recentCollisions.some((c) => c.normal.z > 0.9));
+  } finally {
+    phys.dispose();
+  }
+});

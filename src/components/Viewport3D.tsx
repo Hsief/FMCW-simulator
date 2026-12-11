@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { SoftwareViewport } from './SoftwareViewport';
+import { BISTRO_ASSET_ID } from '../core/bistroAsset';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -46,7 +48,7 @@ import type {
 } from '../core/types';
 import { t, type Locale } from '../i18n';
 
-interface Viewport3DProps {
+export interface Viewport3DProps {
   locale: Locale;
   scenePreset: ScenePresetId;
   worldDims: WorldDimensionsConfig;
@@ -66,6 +68,7 @@ interface Viewport3DProps {
   reconstructedSurfels: ReconstructedSurfel[];
   gtTrajectory: Pose6D[];
   estTrajectory: Pose6D[];
+  externalTrajectory?: Pose6D[];
   plannedWaypoints: Vec3[];
   physicsDebugColliders?: PhysicsColliderDebugItem[];
   physicsContactPoints?: Vec3[];
@@ -158,7 +161,24 @@ function buildRainStreaks(): THREE.LineSegments {
   return lines;
 }
 
-export const Viewport3D: React.FC<Viewport3DProps> = ({
+// Keep recording, physics, and dataset workflows usable on machines with no WebGL 2.
+export function Viewport3D(props: Viewport3DProps) {
+  const [webgl] = useState(() => {
+    try {
+      const context = document.createElement('canvas').getContext('webgl2');
+      if (!context) return false;
+      context.getExtension('WEBGL_lose_context')?.loseContext();
+      return true;
+    } catch { return false; }
+  });
+  if (webgl) return <WebglViewport {...props} />;
+  const street = props.scenePreset === 'bistro_exterior' && props.layers.sceneMode !== 'hidden'
+    && props.staticObjects.some((obj) => obj.importedAssetId === BISTRO_ASSET_ID)
+    && props.importedMeshes[BISTRO_ASSET_ID];
+  return <SoftwareViewport {...props} street={street || undefined} colorPoint={colorPoint} />;
+}
+
+const WebglViewport: React.FC<Viewport3DProps> = ({
   locale,
   scenePreset,
   worldDims,
@@ -178,6 +198,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   reconstructedSurfels,
   gtTrajectory,
   estTrajectory,
+  externalTrajectory = [],
   plannedWaypoints,
   physicsDebugColliders = [],
   physicsContactPoints = [],
@@ -239,6 +260,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const dynVelLineRef = useRef<THREE.LineSegments | null>(null);
   const gtLineRef = useRef<THREE.Line | null>(null);
   const estLineRef = useRef<THREE.Line | null>(null);
+  const externalLineRef = useRef<THREE.Line | null>(null);
   const planLineRef = useRef<THREE.Line | null>(null);
   const measureLineRef = useRef<THREE.Line | null>(null);
   const selectionBoxRef = useRef<THREE.BoxHelper | null>(null);
@@ -466,6 +488,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     gtLine.frustumCulled = false;
     const estLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#F43F5E' }));
     estLine.frustumCulled = false;
+    const externalLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#C084FC' }));
+    externalLine.frustumCulled = false;
     const planLine = new THREE.Line(
       new THREE.BufferGeometry(),
       new THREE.LineBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.42 })
@@ -474,9 +498,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const measureLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#FACC15' }));
     measureLine.frustumCulled = false;
 
-    worldRoot.add(gtLine, estLine, planLine, measureLine);
+    worldRoot.add(gtLine, estLine, externalLine, planLine, measureLine);
     gtLineRef.current = gtLine;
     estLineRef.current = estLine;
+    externalLineRef.current = externalLine;
     planLineRef.current = planLine;
     measureLineRef.current = measureLine;
 
@@ -647,7 +672,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     scene.background = new THREE.Color(isBlindHidden ? '#040812' : lightSpec.fogHex);
     scene.fog = new THREE.FogExp2(isBlindHidden ? '#040812' : lightSpec.fogHex, isBlindHidden ? 0.0022 : lightSpec.fogDensity);
-    if (renderer) renderer.toneMappingExposure = lightSpec.exposure;
+    // An outdoor HDRI on the close, light stone facades can wash out the street.
+    // Keep the night lighting and all sensor reflectivity parameters independent.
+    const streetDay = scenePreset === 'bistro_exterior' && environment.timeOfDay !== 'night';
+    scene.environmentIntensity = streetDay ? 0.32 : 1;
+    if (renderer) renderer.toneMappingExposure = lightSpec.exposure * (streetDay ? 0.8 : 1);
 
     if (skyDomeRef.current) {
       const mat = skyDomeRef.current.material as THREE.ShaderMaterial;
@@ -1009,6 +1038,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     const dopLine = dopplerFieldRef.current;
     const gtLine = gtLineRef.current;
     const estLine = estLineRef.current;
+    const externalLine = externalLineRef.current;
     const planLine = planLineRef.current;
     const camera = cameraRef.current;
     const controls = controlsRef.current;
@@ -1164,6 +1194,18 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         estLine.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       }
     }
+    if (externalLine) {
+      externalLine.visible = layers.showEstTrajectory && externalTrajectory.length >= 2;
+      if (externalLine.visible) {
+        const arr = new Float32Array(externalTrajectory.length * 3);
+        externalTrajectory.forEach((pose, i) => {
+          arr[i * 3] = pose.position.x - ox;
+          arr[i * 3 + 1] = pose.position.y - oy;
+          arr[i * 3 + 2] = pose.position.z + 0.24;
+        });
+        externalLine.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      }
+    }
     if (planLine) {
       planLine.visible = plannedWaypoints.length >= 2 && !drivingMode;
       if (planLine.visible) {
@@ -1209,8 +1251,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           eyeZ + lookFwd.z * 26 + lookPitch * 14
         );
       } else if (camMode === 'third_person') {
-        const dist = carrierType === 'uav' ? 8.5 : 13.5;
-        const height = carrierType === 'uav' ? 3.8 : 5.4 + lookPitch * 4.5;
+        const dist = carrierType === 'uav' ? 8.5 : scenePreset === 'bistro_exterior' ? 6.2 : 13.5;
+        const height = carrierType === 'uav' ? 3.8 : (scenePreset === 'bistro_exterior' ? 2.1 : 5.4) + lookPitch * 4.5;
         const desiredPos = new THREE.Vector3(
           ex - lookFwd.x * dist,
           ey - lookFwd.y * dist,
@@ -1249,6 +1291,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     accumulatedMapPoints,
     gtTrajectory,
     estTrajectory,
+    externalTrajectory,
     plannedWaypoints,
     layers,
     ox,

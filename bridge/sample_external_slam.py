@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-FMCW-Sim — Standalone External Subprocess SLAM Worker (Reference Implementation).
+FMCW-Sim — Reference Doppler-only translational odometry worker.
 
 Demonstrates the exact newline-delimited JSON stdin/stdout protocol executed by
 bridge/bridge_server.py (shell=False). Performs real Cauchy-weighted IRLS Doppler
 3D ego-velocity estimation + dead-reckoning pose integration using pure Python stdlib
-(zero external pip dependencies).
+(zero external pip dependencies). Orientation is fixed: this is NOT FMCW-LIO,
+DICP, a six-DOF estimator, or a mapping/loop-closure implementation. IMU is
+transported by the protocol but deliberately unused by this reference.
 """
 
 import json
@@ -85,6 +87,7 @@ def main() -> None:
         "position": {"x": 0.0, "y": 0.0, "z": 0.0},
         "quaternion": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
     }
+    sign = 1.0
 
     for raw in sys.stdin:
         line = raw.strip()
@@ -94,7 +97,10 @@ def main() -> None:
         cmd = msg.get("cmd")
 
         if cmd == "init":
-            sys.stdout.write(json.dumps({"ok": True, "algorithm": "sample_external_doppler_irls"}) + "\n")
+            sign = -1.0 if msg.get('calibration', {}).get('dopplerSignConvention') == 'approaching_positive' else 1.0
+            pose['position'] = {axis: 0.0 for axis in ('x', 'y', 'z')}
+            print('Reference Doppler-only odometry: fixed orientation, no IMU fusion or map.', file=sys.stderr, flush=True)
+            sys.stdout.write(json.dumps({"ok": True, "algorithm": "reference_doppler_translation", "usesImu": False}) + "\n")
             sys.stdout.flush()
             continue
 
@@ -104,8 +110,10 @@ def main() -> None:
             break
 
         if cmd == "frame":
-            pts = msg.get("points", [])
-            dt = float(msg.get("dt", 0.1))
+            pts = [p[:] for p in msg.get('points', []) if len(p) < 13 or p[12] == 'fmcw_main']
+            for point in pts:
+                point[4] *= sign
+            dt = float(msg['dt'])
             vx, vy, vz, inlier_ratio = estimate_doppler_velocity_irls(pts)
             pose["position"]["x"] += vx * dt
             pose["position"]["y"] += vy * dt

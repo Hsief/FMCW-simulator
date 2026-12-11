@@ -1,19 +1,22 @@
 /**
  * Physical FMCW LiDAR + ToF LiDAR 3D Raycasting Engine & Multi-IMU Sensor Simulator.
  *
- * Physics guaranteed:
- * 1. Exact analytical ray intersection against BVH-indexed OBB / Cylinder / Sphere colliders,
+ * Measurement-level model scope (not a calibrated optical digital twin):
+ * 1. Analytical ray intersection against BVH-indexed OBB / Cylinder / Sphere colliders,
  *    continuous analytical terrain heightfield (ray-marching + bisection refinement),
  *    and Mode C/D reconstructed Surfel disks!
  * 2. True radial Doppler velocity:
  *      v_rel = (v_obj + omega_obj x (p_hit - p_obj)) - v_sensor_optical_center
  *      v_d = sign * (d_world . v_rel)
  *    Static environment points have v_obj = 0 so v_d = -sign * (d_world . v_sensor) != 0 when moving!
- * 3. Full error model: base + distance-dependent range noise, beam angular jitter, Doppler white noise,
+ * 3. Configurable phenomenological errors: base + distance-dependent range noise, beam angular jitter, Doppler white noise,
  *    Doppler velocity bias, velocity ambiguity folding (+/- v_max), grazing incidence dropout,
  *    outliers, dropouts, per-point nanosecond timestamp, motion distortion, and clean/noisy dual recording.
  * 4. Multi-IMU simulator with white noise, bias random walk, scale-factor errors (ppm),
  *    lever-arm centripetal acceleration, and clock synchronization offset.
+ *    Noise/material parameters require independent real-sensor calibration before
+ *    physical-fidelity claims. Per-ray motion uses either a supplied trajectory
+ *    or explicit frame-local constant carrier velocity / angular velocity.
  */
 
 import {
@@ -21,6 +24,9 @@ import {
   SeededRandom,
   quatConjugate,
   quatFromEulerZYX,
+  quatFromRotVec,
+  quatMultiply,
+  quatNormalize,
   quatRotateVec,
   vecAdd,
   vecCross,
@@ -489,6 +495,59 @@ export interface FmcwScanSimulationResult {
   dynamicStatesAtFrame: ObjectStateAtTime[];
   /** Sampled ray endpoints in world coordinates (every Nth beam) for 3D ray visualization */
   sampledRaysWorld: Float32Array;
+  motionSampling?: {
+    mode: 'none' | 'per_ray' | 'time_slices';
+    slices: number | null;
+    maxTimeQuantizationSec: number;
+    egoKinematics: 'trajectory' | 'constant_twist';
+  };
+}
+
+/**
+ * Frame-local constant carrier velocity / world angular velocity extrapolation.
+ * This is an explicit model between physics snapshots, not a fresh physics solve.
+ * With a carrier pose the optical-center lever arm follows its circular arc and
+ * its velocity includes omega x r at the SAME time as its ray geometry.
+ */
+export function extrapolatePhysicsEgoState(initial: GroundTruthState, dt: number): GroundTruthState {
+  if (dt === 0) return initial;
+  const omegaWorld = quatRotateVec(initial.pose.quaternion, initial.angularVelocityBody);
+  const delta = quatFromRotVec(vecScale(omegaWorld, dt));
+  const quaternion = quatNormalize(quatMultiply(delta, initial.pose.quaternion));
+  let position = vecAdd(initial.pose.position, vecScale(initial.velocityWorld, dt));
+  let velocityWorld = initial.velocityWorld;
+  let carrierPose = initial.carrierPose;
+  if (carrierPose) {
+    const initialLever = vecSub(initial.pose.position, carrierPose.position);
+    const carrierVelocity = vecSub(initial.velocityWorld, vecCross(omegaWorld, initialLever));
+    const lever = quatRotateVec(delta, initialLever);
+    carrierPose = {
+      position: vecAdd(carrierPose.position, vecScale(carrierVelocity, dt)),
+      quaternion: quatNormalize(quatMultiply(delta, carrierPose.quaternion)),
+    };
+    position = vecAdd(carrierPose.position, lever);
+    velocityWorld = vecAdd(carrierVelocity, vecCross(omegaWorld, lever));
+  }
+  return {
+    ...initial,
+    timestamp: initial.timestamp + dt,
+    pose: { position, quaternion },
+    carrierPose,
+    velocityWorld,
+    velocityBody: quatRotateVec(quatConjugate(quaternion), velocityWorld),
+    angularVelocityBody: quatRotateVec(quatConjugate(quaternion), omegaWorld),
+  };
+}
+
+export function extrapolatePhysicsObjectState(initial: ObjectStateAtTime, dt: number): ObjectStateAtTime {
+  return {
+    ...initial,
+    pose: {
+      position: vecAdd(initial.pose.position, vecScale(initial.linearVelocityWorld, dt)),
+      // angularVelocityWorld is a world vector, so the increment multiplies left.
+      quaternion: quatNormalize(quatMultiply(quatFromRotVec(vecScale(initial.angularVelocityWorld, dt)), initial.pose.quaternion)),
+    },
+  };
 }
 
 export function simulateFmcwScan(params: {
@@ -506,8 +565,10 @@ export function simulateFmcwScan(params: {
   disableFlatGround?: boolean;
   /** Optional physics-solved dynamic states (used in Rapier3D driving mode!) */
   physicsDynamicStates?: ObjectStateAtTime[];
-  /** When true, extrude ego slice poses from egoTruthAtStart physics velocity instead of spline controller */
+  /** Use the explicitly declared constant-twist model between physics snapshots. */
   usePhysicsEgoKinematics?: boolean;
+  /** Research default is per-ray. Approximate time slices must be requested explicitly. */
+  motionSampling?: { mode: 'per_ray' | 'time_slices'; slices?: number };
 }): FmcwScanSimulationResult {
   const {
     frameIndex,
@@ -547,6 +608,18 @@ export function simulateFmcwScan(params: {
   const velQuantMps = lidarConfig.velocityQuantizationMps ?? 0;
   const multiReturn = lidarConfig.multiReturnMode ?? 'strongest';
 
+  // Both echoes follow the same configured bias, ambiguity and quantization.
+  const sampleDoppler = (trueDoppler: number, std: number) => {
+    if (!supportsDoppler) return 0;
+    const noisy = trueDoppler + (lidarConfig.dopplerBiasMps ?? 0) + rng.gaussian(0, std);
+    const folded = applyVelocityAmbiguity(noisy, lidarConfig.maxUnambiguousVelMps ?? 0);
+    return velQuantMps > 0 ? Math.round(folded / velQuantMps) * velQuantMps : folded;
+  };
+  const sampleRange = (range: number, std: number) => {
+    const noisy = range + rng.gaussian(0, std);
+    return rangeQuantM > 0 ? Math.round(noisy / rangeQuantM) * rangeQuantM : noisy;
+  };
+
   const staticObjs = sceneObjects.filter((o) => !o.isDynamic);
   const dynamicObjs = sceneObjects.filter((o) => o.isDynamic);
   const staticStates = staticObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
@@ -554,60 +627,48 @@ export function simulateFmcwScan(params: {
     physicsDynamicStates ??
     dynamicObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
 
-  // Precompute continuous time slices for motion distortion & dynamic target evolution
-  const numSlices = lidarConfig.enableMotionDistortion ? 10 : 1;
-  const sliceSensorStates: GroundTruthState[] = new Array(numSlices);
-  const sliceAccels: RayWorldAccel[] = new Array(numSlices);
-
-  for (let s = 0; s < numSlices; s++) {
-    const frac = numSlices === 1 ? 0 : s / (numSlices - 1);
-    const dtSlice = frac * scanPeriod;
-    const tSlice = frameTimestamp + dtSlice;
-    let egoState: GroundTruthState;
-    if (numSlices === 1 || usePhysicsEgoKinematics || !trajectoryController) {
-      egoState =
-        dtSlice <= 1e-6
-          ? egoTruthAtStart
-          : {
-              ...egoTruthAtStart,
-              timestamp: tSlice,
-              pose: {
-                position: {
-                  x: egoTruthAtStart.pose.position.x + egoTruthAtStart.velocityWorld.x * dtSlice,
-                  y: egoTruthAtStart.pose.position.y + egoTruthAtStart.velocityWorld.y * dtSlice,
-                  z: egoTruthAtStart.pose.position.z + egoTruthAtStart.velocityWorld.z * dtSlice,
-                },
-                quaternion: egoTruthAtStart.pose.quaternion,
-              },
-            };
-    } else {
-      egoState = trajectoryController.evaluateState(tSlice, frameIndex, egoConfig, dtSlice);
-    }
-    sliceSensorStates[s] = egoState;
-    const dynStates =
-      numSlices === 1
-        ? dynamicStatesAtFrame
-        : physicsDynamicStates
-        ? physicsDynamicStates.map((ds) => ({
-            ...ds,
-            pose: {
-              position: {
-                x: ds.pose.position.x + ds.linearVelocityWorld.x * dtSlice,
-                y: ds.pose.position.y + ds.linearVelocityWorld.y * dtSlice,
-                z: ds.pose.position.z + ds.linearVelocityWorld.z * dtSlice,
-              },
-              quaternion: ds.pose.quaternion,
-            },
-          }))
-        : dynamicObjs.map((o) => evaluateObjectStateAtTime(o, tSlice, terrainPreset, terrainAmpM));
-    sliceAccels[s] = buildRayWorldAccel(
-      [...staticStates, ...dynStates],
-      terrainPreset,
-      terrainAmpM,
-      reconstructedSurfels,
-      disableFlatGround
-    );
-  }
+  // Build the static geometry/surfel acceleration once. Dynamic actors are a
+  // separate, usually small BVH evaluated at each actual beam time.
+  const staticAccel = buildRayWorldAccel(staticStates, terrainPreset, terrainAmpM, reconstructedSurfels, disableFlatGround);
+  const mode = !lidarConfig.enableMotionDistortion ? 'none' : params.motionSampling?.mode ?? 'per_ray';
+  const slices = mode === 'time_slices' ? params.motionSampling?.slices ?? 32 : null;
+  if (slices !== null && (!Number.isInteger(slices) || slices < 2 || slices > 4096)) throw new RangeError('motionSampling.slices must be an integer between 2 and 4096');
+  const motionSampling: NonNullable<FmcwScanSimulationResult['motionSampling']> = {
+    mode,
+    slices,
+    maxTimeQuantizationSec: slices ? scanPeriod / (2 * (slices - 1)) : 0,
+    egoKinematics: usePhysicsEgoKinematics || !trajectoryController ? 'constant_twist' : 'trajectory',
+  };
+  type MotionSample = { ego: GroundTruthState; dynamicAccel: RayWorldAccel | null };
+  const sliceCache = new Map<number, MotionSample>();
+  let lastMotionTime = Number.NaN;
+  let lastMotion: MotionSample | null = null;
+  const sampleMotion = (timeOffset: number): MotionSample => {
+    let dt = mode === 'none' ? 0 : timeOffset;
+    if (slices !== null) dt = Math.round(Math.max(0, Math.min(1, dt / scanPeriod)) * (slices - 1)) * scanPeriod / (slices - 1);
+    if (lastMotion && dt === lastMotionTime) return lastMotion;
+    const cached = slices !== null ? sliceCache.get(dt) : undefined;
+    if (cached) return cached;
+    const ego = dt === 0 ? egoTruthAtStart
+      : usePhysicsEgoKinematics || !trajectoryController
+        ? extrapolatePhysicsEgoState(egoTruthAtStart, dt)
+        : trajectoryController.evaluateState(frameTimestamp + dt, frameIndex, egoConfig, dt);
+    const dynamicStates = dt === 0 ? dynamicStatesAtFrame
+      : physicsDynamicStates
+        ? physicsDynamicStates.map((state) => extrapolatePhysicsObjectState(state, dt))
+        : dynamicObjs.map((object) => evaluateObjectStateAtTime(object, frameTimestamp + dt, terrainPreset, terrainAmpM));
+    const dynamicAccel = dynamicStates.length > 0 ? buildRayWorldAccel(dynamicStates, undefined, 0, undefined, true) : null;
+    const sample = { ego, dynamicAccel };
+    if (slices !== null) sliceCache.set(dt, sample);
+    lastMotionTime = dt;
+    lastMotion = sample;
+    return sample;
+  };
+  const intersectAtMotion = (origin: Vec3, direction: Vec3, minRange: number, maxRange: number, dynamicAccel: RayWorldAccel | null): RayHit | null => {
+    const staticHit = intersectRayWorldAccel(origin, direction, minRange, maxRange, staticAccel);
+    const dynamicHit = dynamicAccel ? intersectRayWorldAccel(origin, direction, minRange, staticHit?.range ?? maxRange, dynamicAccel) : null;
+    return dynamicHit ?? staticHit;
+  };
 
   const scan: LidarPoint[] = [];
   const scanClean: LidarPoint[] = [];
@@ -624,10 +685,7 @@ export function simulateFmcwScan(params: {
 
     const ray = schedule[i];
     const timeOffset = ray.timeOffsetSec;
-    const tFrac = scanPeriod > 1e-6 ? Math.max(0, Math.min(1, timeOffset / scanPeriod)) : 0;
-    const sliceIdx = numSlices === 1 ? 0 : Math.min(numSlices - 1, Math.floor(tFrac * numSlices));
-    const egoAtRay = sliceSensorStates[sliceIdx];
-    const accel = sliceAccels[sliceIdx];
+    const { ego: egoAtRay, dynamicAccel } = sampleMotion(timeOffset);
 
     // Apply beam angular jitter + physical beam divergence footprint dispersion
     const effectiveAngleStd = Math.hypot(angleNoiseRad, beamDivRad * 0.25);
@@ -639,12 +697,8 @@ export function simulateFmcwScan(params: {
     const uSensor: Vec3 = { x: cosEl * Math.cos(azRay), y: cosEl * Math.sin(azRay), z: sinEl };
     const dirWorld = vecNormalize(quatRotateVec(egoAtRay.pose.quaternion, uSensor));
 
-    const hit = intersectRayWorldAccel(
-      egoAtRay.pose.position,
-      dirWorld,
-      lidarConfig.minRange,
-      lidarConfig.maxRange,
-      accel
+    const hit = intersectAtMotion(
+      egoAtRay.pose.position, dirWorld, lidarConfig.minRange, lidarConfig.maxRange, dynamicAccel
     );
     if (!hit) continue;
 
@@ -676,21 +730,8 @@ export function simulateFmcwScan(params: {
     const rangeStd = lidarConfig.rangeNoiseStd + (lidarConfig.rangeNoisePerMeter ?? 0) * hit.range + footprintRangeStd;
     const dopplerStd = supportsDoppler ? lidarConfig.dopplerNoiseStd * (1 + 0.25 * (1 - cosIncidence)) : 0;
 
-    let measRange = hit.range + rng.gaussian(0, rangeStd);
-    let measDoppler = supportsDoppler
-      ? trueDoppler + (lidarConfig.dopplerBiasMps ?? 0) + rng.gaussian(0, dopplerStd)
-      : 0;
-    if (supportsDoppler) {
-      measDoppler = applyVelocityAmbiguity(measDoppler, lidarConfig.maxUnambiguousVelMps ?? 0);
-    }
-
-    // Apply ADC/DSP range & velocity quantization if configured
-    if (rangeQuantM > 0) {
-      measRange = Math.round(measRange / rangeQuantM) * rangeQuantM;
-    }
-    if (supportsDoppler && velQuantMps > 0) {
-      measDoppler = Math.round(measDoppler / velQuantMps) * velQuantMps;
-    }
+    let measRange = sampleRange(hit.range, rangeStd);
+    let measDoppler = sampleDoppler(trueDoppler, dopplerStd);
 
     let isOutlier = false;
     if (lidarConfig.outlierRate > 0 && rng.next() < lidarConfig.outlierRate) {
@@ -759,17 +800,20 @@ export function simulateFmcwScan(params: {
 
     // Dual-return secondary echo on semi-penetrable vegetation or glass edges
     if (multiReturn === 'dual' && (matClass === 'vegetation' || matClass === 'glass') && hit.range + 1.5 < lidarConfig.maxRange) {
-      const hit2 = intersectRayWorldAccel(
-        egoAtRay.pose.position,
-        dirWorld,
-        hit.range + 0.85,
-        lidarConfig.maxRange,
-        accel
+      const hit2 = intersectAtMotion(
+        egoAtRay.pose.position, dirWorld, hit.range + 0.85, lidarConfig.maxRange, dynamicAccel
       );
       if (hit2) {
-        const r2 = hit2.range + rng.gaussian(0, rangeStd * 1.25);
+        const cos2 = Math.abs(vecDot(dirWorld, hit2.normalWorld));
+        const rangeStd2 = 1.25 * (lidarConfig.rangeNoiseStd + (lidarConfig.rangeNoisePerMeter ?? 0) * hit2.range
+          + 0.15 * hit2.range * beamDivRad * (1 - cos2));
+        const dopplerStd2 = supportsDoppler ? lidarConfig.dopplerNoiseStd * (1 + 0.25 * (1 - cos2)) : 0;
+        const r2 = sampleRange(hit2.range, rangeStd2);
+        if (r2 < lidarConfig.minRange || r2 > lidarConfig.maxRange) continue;
         const relV2 = vecSub(hit2.objectVelocityAtHitWorld, egoAtRay.velocityWorld);
-        const d2 = supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) + rng.gaussian(0, dopplerStd) : 0;
+        const trueDoppler2 = supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) : 0;
+        const d2 = sampleDoppler(trueDoppler2, dopplerStd2);
+        const comp2 = quatRotateVec(qStartInv, vecSub(hit2.pointWorld, pStart));
         scan.push({
           x: uSensor.x * r2,
           y: uSensor.y * r2,
@@ -781,17 +825,20 @@ export function simulateFmcwScan(params: {
           timestampNs,
           timeOffset,
           ring: ray.channel,
-          rangeStd: rangeStd * 1.25,
-          dopplerStd,
+          rangeStd: rangeStd2,
+          dopplerStd: dopplerStd2,
           sensorId: sensorIdTag,
         });
         scanClean.push({
           x: uSensor.x * hit2.range,
           y: uSensor.y * hit2.range,
           z: uSensor.z * hit2.range,
+          xComp: comp2.x,
+          yComp: comp2.y,
+          zComp: comp2.z,
           range: hit2.range,
           intensity: Math.max(0.04, cleanIntensity * 0.45),
-          doppler: supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) : 0,
+          doppler: trueDoppler2,
           timestamp: absTime,
           timestampNs,
           timeOffset,
@@ -804,7 +851,7 @@ export function simulateFmcwScan(params: {
           objectId: hit2.objectId,
           isDynamic: hit2.isDynamic,
           trueRange: hit2.range,
-          trueDoppler: supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) : 0,
+          trueDoppler: trueDoppler2,
           isOutlier: false,
           sourceRegion: hit2.sourceRegion,
         });
@@ -825,12 +872,12 @@ export function simulateFmcwScan(params: {
 
   // Optional Secondary ToF LiDAR (360° sparse horizontal check ring, zero Doppler channel)
   if (lidarConfig.enableSecondaryTofLidar) {
-    const accel0 = sliceAccels[0];
+    const dynamicAccel0 = sampleMotion(0).dynamicAccel;
     for (let a = 0; a < 48; a++) {
       const az = (a / 48) * Math.PI * 2;
-      const uSensor: Vec3 = { x: Math.cos(az), y: Math.sin(az), z: -0.05 };
+      const uSensor = vecNormalize({ x: Math.cos(az), y: Math.sin(az), z: -0.05 });
       const dirWorld = vecNormalize(quatRotateVec(egoTruthAtStart.pose.quaternion, uSensor));
-      const hit = intersectRayWorldAccel(egoTruthAtStart.pose.position, dirWorld, lidarConfig.minRange, lidarConfig.maxRange * 0.7, accel0);
+      const hit = intersectAtMotion(egoTruthAtStart.pose.position, dirWorld, lidarConfig.minRange, lidarConfig.maxRange * 0.7, dynamicAccel0);
       if (!hit) continue;
       const measRange = hit.range + rng.gaussian(0, lidarConfig.rangeNoiseStd * 1.2);
       if (measRange < lidarConfig.minRange || measRange > lidarConfig.maxRange) continue;
@@ -848,7 +895,8 @@ export function simulateFmcwScan(params: {
         sensorId: 'tof_aux',
       };
       scan.push(pt);
-      scanClean.push({ ...pt, range: hit.range });
+      const clean = vecScale(uSensor, hit.range);
+      scanClean.push({ ...pt, ...clean, range: hit.range, xComp: clean.x, yComp: clean.y, zComp: clean.z });
       truth.push({ objectId: hit.objectId, isDynamic: hit.isDynamic, trueRange: hit.range, trueDoppler: 0, isOutlier: false, sourceRegion: hit.sourceRegion });
     }
   }
@@ -859,6 +907,7 @@ export function simulateFmcwScan(params: {
     truth,
     dynamicStatesAtFrame,
     sampledRaysWorld: new Float32Array(rayVizCoords),
+    motionSampling,
   };
 }
 

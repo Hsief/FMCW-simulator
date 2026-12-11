@@ -637,7 +637,7 @@ export class PhysicsWorldManager {
     this.simTime += dt;
 
     // 4. Inspect real Rapier contact manifolds & penetration depths
-    this.collectEgoCollisions();
+    this.collectEgoCollisions(prevV);
 
     // 5. Compute true physics-solved acceleration (captures braking & collision impulse spikes!)
     const vAfter = this.egoBody.linvel();
@@ -921,21 +921,27 @@ export class PhysicsWorldManager {
   }
 
   /** Extract true contact manifolds, penetration depths & collision impulses on Ego rigid body */
-  private collectEgoCollisions(): void {
+  private collectEgoCollisions(preStepVelocity: Vec3): void {
     const contacts: Vec3[] = [];
-    const egoHandle = this.egoCollider.handle;
 
     this.world.contactPairsWith(this.egoCollider, (otherCollider) => {
       const otherId = this.colliderHandleToId.get(otherCollider.handle) ?? `col_${otherCollider.handle}`;
+      const vehicleOnMesh = this.carrierType === 'vehicle' && this.staticBodies.has(otherId)
+        && otherCollider.shapeType() === RAPIER.ShapeType.TriMesh;
       this.world.contactPair(this.egoCollider, otherCollider, (manifold, flipped) => {
         const n = manifold.normal();
         const nx = flipped ? -n.x : n.x;
         const ny = flipped ? -n.y : n.y;
         const nz = flipped ? -n.z : n.z;
 
-        // Ignore normal flat-ground wheel support contacts unless it's a vertical crash impact
+        // A street mesh combines roadway, walls and ceilings in one collider.
+        // After correcting for manifold order the normal points from ego to the
+        // other surface. Only downward-facing support at low closing speed is
+        // ordinary road contact. A 3 m/s limit admits spawn settling (~2 m/s).
+        const closingSpeed = preStepVelocity.x * nx + preStepVelocity.y * ny + preStepVelocity.z * nz;
         const isGroundSupport =
-          (otherId === 'ground_plane' || otherId === 'terrain_heightfield') && Math.abs(nz) > 0.72;
+          ((otherId === 'ground_plane' || otherId === 'terrain_heightfield') && Math.abs(nz) > 0.72) ||
+          (vehicleOnMesh && nz < -0.72 && closingSpeed < 3);
 
         const numPts = manifold.numContacts();
         let maxPen = 0;
@@ -1001,7 +1007,6 @@ export class PhysicsWorldManager {
       });
     });
 
-    void egoHandle;
     this.latestContactPoints = contacts;
     if (contacts.length > 0 && this.frameContactPoints.length < 32) {
       for (const cp of contacts) {

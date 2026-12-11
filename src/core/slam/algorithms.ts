@@ -1,9 +1,11 @@
 /**
- * Complete Suite of 7 Real, Modular SLAM Algorithms for FMCW-SLAM Lab.
+ * Seven in-browser reference estimators for FMCW-SLAM Lab.
  *
- * STRICT SCIENTIFIC GUARANTEE:
- * Every algorithm consumes ONLY noisy `SlamInput` (LidarPoint[], ImuSample[], nominal calibration).
- * Ground-truth pose, ground-truth velocity, object IDs, and dynamic labels are NEVER read or passed.
+ * Each processFrame consumes noisy `SlamInput` (points, IMU, nominal calibration)
+ * without per-frame truth, object IDs or dynamic labels. reset() accepts an
+ * explicit initial-pose prior; the synthetic benchmark uses the true initial pose.
+ * These local implementations are not the official IMRL/FMCW-LIO code and have
+ * not been validated as reproductions of published algorithm results.
  *
  * Implemented algorithms:
  *  1. p2p_icp                — Point-to-Point ICP (Kabsch 3x3 SVD)
@@ -128,8 +130,8 @@ export const SLAM_ALGORITHM_CATALOG: AlgorithmMetadata[] = [
   },
   {
     id: 'lidar_imu_fusion',
-    name: 'LiDAR-IMU 耦合融合 (FMCW-LIO)',
-    shortName: 'FMCW-LIO',
+    name: 'LiDAR-IMU 耦合融合 (Reference Doppler–IMU)',
+    shortName: 'Reference Doppler–IMU',
     category: '多传感器紧耦合',
     description: '结合标定外参的 IMU 预积分位姿/速度先验、在线零偏估计、去畸变与动态剔除多普勒-几何 MAP 融合。',
     usesDoppler: true,
@@ -142,7 +144,7 @@ export const SLAM_ALGORITHM_CATALOG: AlgorithmMetadata[] = [
     name: '局部地图 + 回环检测 + 位姿图优化',
     shortName: 'Submap+PGO',
     category: '完整闭环 SLAM',
-    description: '维护滑动关键帧局部体素子图，融合 FMCW-LIO 前端、基于几何校验的闭环检测与全局 6-DOF 位姿图优化。',
+    description: '维护滑动关键帧局部体素子图，融合 Reference Doppler–IMU 前端、基于几何校验的闭环检测与全局 6-DOF 位姿图优化。',
     usesDoppler: true,
     usesImu: true,
     usesDynamicFilter: true,
@@ -275,9 +277,14 @@ function solveJointGaussNewton(options: {
   // Pre-extract unit rays for Doppler constraint
   const dopplerRays: { ux: number; uy: number; uz: number; vd: number }[] = [];
   if (useDopplerTerm) {
-    const stride = scanForDoppler.length > 500 ? Math.ceil(scanForDoppler.length / 500) : 1;
-    for (let i = 0; i < scanForDoppler.length; i += stride) {
-      if (dopplerDynamicMask && dopplerDynamicMask[i] === 1) continue;
+    // Subsample eligible measurements. A stride on raw indices can select
+    // exclusively ToF points in an interleaved stream and lose all velocity data.
+    const eligible = (i: number) => scanForDoppler[i].sensorId !== 'tof_aux' && dopplerDynamicMask?.[i] !== 1;
+    let available = 0;
+    for (let i = 0; i < scanForDoppler.length; i++) if (eligible(i)) available++;
+    const stride = Math.max(1, Math.ceil(available / 500));
+    for (let i = 0, j = 0; i < scanForDoppler.length; i++) {
+      if (!eligible(i) || j++ % stride !== 0) continue;
       const p = scanForDoppler[i];
       const r = Math.max(1e-6, Math.hypot(p.x, p.y, p.z));
       dopplerRays.push({ ux: p.x / r, uy: p.y / r, uz: p.z / r, vd: p.doppler });
@@ -383,7 +390,7 @@ function solveJointGaussNewton(options: {
     }
 
     lastInliers = inliers;
-    if (inliers < 6 && !useDopplerTerm && imuPriorWeight <= 0) break;
+    if (inliers < 6 && dopplerRays.length < 6 && imuPriorWeight <= 0) break;
 
     for (let r = 0; r < 6; r++) {
       for (let c = 0; c < r; c++) {
@@ -440,8 +447,11 @@ function computeDiagnosticResiduals(
   const dynamicMask = new Uint8Array(n);
   let sum = 0;
   let dynCount = 0;
+  let measured = 0;
   for (let i = 0; i < n; i++) {
     const p = scan[i];
+    if (p.sensorId === 'tof_aux') continue;
+    measured++;
     const r = Math.max(1e-6, Math.hypot(p.x, p.y, p.z));
     const res = Math.abs((p.x * vBody.x + p.y * vBody.y + p.z * vBody.z) / r + p.doppler);
     residuals[i] = res;
@@ -454,7 +464,7 @@ function computeDiagnosticResiduals(
   return {
     residuals,
     dynamicMask,
-    meanResidual: n > 0 ? sum / n : 0,
+    meanResidual: measured > 0 ? sum / measured : 0,
     dynCount,
   };
 }
@@ -1101,12 +1111,12 @@ export class DopplerDynamicRejectAlgorithm implements SlamAlgorithm {
 }
 
 // ============================================================================
-// 6. LiDAR-IMU Coupled Fusion (FMCW-LIO)
+// 6. LiDAR-IMU Coupled Fusion (Reference Doppler–IMU)
 // ============================================================================
 export class LidarImuFusionAlgorithm implements SlamAlgorithm {
   readonly id: SlamAlgorithmId = 'lidar_imu_fusion';
-  readonly name = 'LiDAR-IMU 耦合融合 (FMCW-LIO)';
-  readonly shortName = 'FMCW-LIO';
+  readonly name = 'LiDAR-IMU 耦合融合 (Reference Doppler–IMU)';
+  readonly shortName = 'Reference Doppler–IMU';
   readonly description = 'IMU 预积分、在线零偏估计、去畸变与动态剔除多普勒-几何紧耦合融合';
   readonly status = 'implemented' as const;
 
@@ -1394,7 +1404,7 @@ export class SubmapLoopPgoAlgorithm implements SlamAlgorithm {
   readonly id: SlamAlgorithmId = 'submap_loop_pgo';
   readonly name = '局部地图 + 回环检测 + 位姿图优化';
   readonly shortName = 'Submap+PGO';
-  readonly description = '滑动关键帧体素子图、FMCW-LIO 前端与 6-DOF 闭环位姿图优化';
+  readonly description = '滑动关键帧体素子图、Reference Doppler–IMU 前端与 6-DOF 闭环位姿图优化';
   readonly status = 'implemented' as const;
 
   private pose: Pose6D = poseIdentity();

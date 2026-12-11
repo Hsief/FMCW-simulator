@@ -1,8 +1,9 @@
 /**
  * Real Dataset Management Center Engine:
- * - Parsers for PCD (v0.7 ASCII / Binary), PLY (ASCII), CSV (customizable column mapping),
- *   Float32 BIN (KITTI / Boreas-RT), TUM Trajectory, IMU CSV, and Calibration JSON/YAML.
- * - Deterministic FNV-1a data hashing for reproducible locked-observation benchmarking.
+ * - Parsers for PCD/PLY ASCII, CSV, headered FMCW binary, generic Float32 BIN,
+ *   TUM trajectories and IMU CSV. ROS bags require a separate local adapter.
+ * - FNV is a legacy display fingerprint, not an integrity or authenticity check.
+ *   sequenceArchive.ts provides full-content, per-frame SHA-256 manifest hashes.
  * - Strict integrity inspection: explicitly flags missing Doppler, per-point timestamps, or GT
  *   and NEVER fabricates missing sensor fields.
  * - Mode B Non-Destructive Dataset Perturbation generator (versioned derived copy).
@@ -23,7 +24,7 @@ import type {
   Pose6D,
 } from './types';
 
-/** Fast deterministic FNV-1a 32-bit hex hash for dataset/observation lock verification */
+/** Legacy sampled display fingerprint. Never use as proof of full-content equality. */
 export function computeDataHash(input: string | Float32Array | number[]): string {
   let h = 0x811c9dc5;
   if (typeof input === 'string') {
@@ -93,6 +94,7 @@ export function parsePcdAscii(
     if (line.toUpperCase().startsWith('FIELDS')) {
       fields = line.split(/\s+/).slice(1).map((f) => f.toLowerCase());
     } else if (line.toUpperCase().startsWith('DATA')) {
+      if (!/^DATA\s+ascii\s*$/i.test(line)) throw new Error('Only ASCII PCD is supported. Convert binary/compressed PCD before importing.');
       dataStart = i + 1;
       break;
     }
@@ -117,7 +119,7 @@ export function parsePcdAscii(
     const y = idxY >= 0 ? Number(cols[idxY]) : Number(cols[1]);
     const z = idxZ >= 0 ? Number(cols[idxZ]) : Number(cols[2]);
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-    const intensity = idxI >= 0 ? Number(cols[idxI]) || 0.5 : 0.5;
+    const intensity = idxI >= 0 && Number.isFinite(Number(cols[idxI])) ? Number(cols[idxI]) : 0.5;
     const doppler = idxD >= 0 ? (Number(cols[idxD]) || 0) * dopplerSignFlip : 0;
     const ts = idxT >= 0 ? Number(cols[idxT]) || 0 : 0;
     const ring = idxR >= 0 ? Math.round(Number(cols[idxR]) || 0) : 0;
@@ -152,7 +154,7 @@ export function parsePcdAscii(
 export function parsePlyAscii(
   text: string,
   dopplerSignFlip = 1
-): { points: LidarPoint[]; hasIntensity: boolean; hasDoppler: boolean; hasTimestamp: boolean } {
+): { points: LidarPoint[]; hasIntensity: boolean; hasDoppler: boolean; hasTimestamp: boolean; hasRing: boolean } {
   const lines = text.split(/\r?\n/);
   const props: string[] = [];
   let vertexCount = 0;
@@ -160,6 +162,7 @@ export function parsePlyAscii(
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
+    if (line.startsWith('format ') && !line.startsWith('format ascii')) throw new Error('Only ASCII PLY is supported.');
     if (line.startsWith('element vertex')) {
       vertexCount = parseInt(line.split(/\s+/)[2] || '0', 10);
     } else if (line.startsWith('property ')) {
@@ -177,6 +180,7 @@ export function parsePlyAscii(
   const idxI = props.findIndex((p) => p === 'intensity' || p === 'scalar_intensity' || p === 'reflectivity');
   const idxD = props.findIndex((p) => p === 'doppler' || p === 'velocity' || p === 'radial_velocity');
   const idxT = props.findIndex((p) => p === 'timestamp' || p === 'time' || p === 't');
+  const idxR = props.findIndex((p) => p === 'ring' || p === 'channel');
 
   const points: LidarPoint[] = [];
   const limit = vertexCount > 0 ? Math.min(lines.length, dataStart + vertexCount) : lines.length;
@@ -188,7 +192,7 @@ export function parsePlyAscii(
     const y = Number(cols[idxY >= 0 ? idxY : 1]);
     const z = Number(cols[idxZ >= 0 ? idxZ : 2]);
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-    const rawI = idxI >= 0 ? Number(cols[idxI]) || 0.5 : 0.5;
+    const rawI = idxI >= 0 && Number.isFinite(Number(cols[idxI])) ? Number(cols[idxI]) : 0.5;
     points.push({
       x, y, z,
       range: Math.hypot(x, y, z),
@@ -196,18 +200,18 @@ export function parsePlyAscii(
       doppler: idxD >= 0 ? (Number(cols[idxD]) || 0) * dopplerSignFlip : 0,
       timestamp: idxT >= 0 ? Number(cols[idxT]) || 0 : 0,
       timeOffset: 0,
-      ring: 0,
+      ring: idxR >= 0 ? Math.round(Number(cols[idxR]) || 0) : 0,
     });
   }
 
-  return { points, hasIntensity: idxI >= 0, hasDoppler: idxD >= 0, hasTimestamp: idxT >= 0 };
+  return { points, hasIntensity: idxI >= 0, hasDoppler: idxD >= 0, hasTimestamp: idxT >= 0, hasRing: idxR >= 0 };
 }
 
 /** Parse CSV point cloud using configurable field mapping */
 export function parseCsvPointCloud(
   text: string,
   mapping: CsvColumnMapping
-): { points: LidarPoint[]; headers: string[]; hasIntensity: boolean; hasDoppler: boolean; hasTimestamp: boolean } {
+): { points: LidarPoint[]; headers: string[]; hasIntensity: boolean; hasDoppler: boolean; hasTimestamp: boolean; hasRing?: boolean } {
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0 && !l.trim().startsWith('#'));
   if (lines.length === 0) return { points: [], headers: [], hasIntensity: false, hasDoppler: false, hasTimestamp: false };
 
@@ -228,13 +232,20 @@ export function parseCsvPointCloud(
     if (fz >= 0) zCol = fz;
     const fi = low.findIndex((h) => h.includes('intens') || h.includes('reflect'));
     const fd = low.findIndex((h) => h.includes('doppler') || h.includes('vel'));
-    const ft = low.findIndex((h) => h.includes('time') || h === 't' || h === 'ts');
+    const ftSeconds = low.findIndex((h) => ['timestamp', 'time', 't', 'ts'].includes(h));
+    const ft = ftSeconds >= 0 ? ftSeconds : low.indexOf('timestamp_ns');
     const fr = low.findIndex((h) => h === 'ring' || h === 'channel');
-    if (fi >= 0) intensityCol = fi;
-    if (fd >= 0) dopplerCol = fd;
-    if (ft >= 0) timestampCol = ft;
-    if (fr >= 0) ringCol = fr;
+    intensityCol = fi;
+    dopplerCol = fd;
+    timestampCol = ft;
+    ringCol = fr;
   }
+
+  const namedColumn = (name: string) => hasHeader ? headers.findIndex((h) => h.toLowerCase() === name) : -1;
+  const nsCol = namedColumn('timestamp_ns');
+  const offsetCol = namedColumn('time_offset');
+  const rangeStdCol = namedColumn('range_std');
+  const dopplerStdCol = namedColumn('doppler_std');
 
   const points: LidarPoint[] = [];
   for (let i = startRow; i < lines.length; i++) {
@@ -246,17 +257,22 @@ export function parseCsvPointCloud(
     const [x, y, z] = transformCoord(rx, ry, rz, mapping.coordinateTransform);
     const rawI = intensityCol >= 0 && cols[intensityCol] !== undefined ? Number(cols[intensityCol]) : 0.5;
     const rawD = dopplerCol >= 0 && cols[dopplerCol] !== undefined ? Number(cols[dopplerCol]) : 0;
-    const rawT = timestampCol >= 0 && cols[timestampCol] !== undefined ? Number(cols[timestampCol]) * mapping.timeUnitScale : 0;
+    const timestampScale = headers[timestampCol]?.toLowerCase() === 'timestamp_ns' ? 1e-9 : mapping.timeUnitScale;
+    const rawT = timestampCol >= 0 && cols[timestampCol] !== undefined ? Number(cols[timestampCol]) * timestampScale : 0;
     const ring = ringCol >= 0 && cols[ringCol] !== undefined ? Math.round(Number(cols[ringCol]) || 0) : 0;
-    points.push({
+    const p: LidarPoint = {
       x, y, z,
       range: Math.hypot(x, y, z),
       intensity: Number.isFinite(rawI) ? Math.max(0, Math.min(1, rawI > 1.5 ? rawI / 255 : rawI)) : 0.5,
       doppler: Number.isFinite(rawD) ? rawD * mapping.dopplerSignFlip : 0,
       timestamp: Number.isFinite(rawT) ? rawT : 0,
-      timeOffset: 0,
+      timeOffset: offsetCol >= 0 && Number.isFinite(Number(cols[offsetCol])) ? Number(cols[offsetCol]) : 0,
       ring,
-    });
+    };
+    if (nsCol >= 0 && /^-?\d+$/.test(cols[nsCol] ?? '')) p.timestampNs = cols[nsCol];
+    if (rangeStdCol >= 0 && Number.isFinite(Number(cols[rangeStdCol]))) p.rangeStd = Number(cols[rangeStdCol]);
+    if (dopplerStdCol >= 0 && Number.isFinite(Number(cols[dopplerStdCol]))) p.dopplerStd = Number(cols[dopplerStdCol]);
+    points.push(p);
   }
 
   return {
@@ -265,7 +281,44 @@ export function parseCsvPointCloud(
     hasIntensity: intensityCol >= 0 && intensityCol < headers.length,
     hasDoppler: dopplerCol >= 0 && dopplerCol < headers.length,
     hasTimestamp: timestampCol >= 0 && timestampCol < headers.length,
+    hasRing: ringCol >= 0 && ringCol < headers.length,
   };
+}
+
+export function hasFmcwBinaryHeader(buffer: ArrayBuffer): boolean {
+  return buffer.byteLength >= 4 && new DataView(buffer).getUint32(0, true) === 0x464d4357;
+}
+
+/** Decode the native 16-byte header + 40-byte records; never interpret it as Float32 BIN.
+ * v1 does not encode a frame start separately: timeOffset is relative to its earliest point.
+ */
+export function parseFmcwBinary(buffer: ArrayBuffer, dopplerSignFlip = 1): {
+  frameIndex: number; timestamp: number; timestampNs?: string; points: LidarPoint[];
+  hasIntensity: true; hasDoppler: true; hasTimestamp: true; hasRing: true;
+} {
+  if (buffer.byteLength < 16 || !hasFmcwBinaryHeader(buffer)) throw new Error('Invalid FMCW binary magic/header.');
+  const view = new DataView(buffer);
+  const version = view.getUint32(12, true);
+  if (version !== 1) throw new Error(`Unsupported FMCW binary version ${version}.`);
+  const frameIndex = view.getUint32(4, true);
+  const count = view.getUint32(8, true);
+  if (buffer.byteLength !== 16 + count * 40) throw new Error('FMCW binary length does not match its point count.');
+  const points: LidarPoint[] = [];
+  let earliest: bigint | undefined;
+  for (let i = 0; i < count; i++) {
+    const offset = 16 + i * 40;
+    const values = Array.from({ length: 7 }, (_, j) => view.getFloat32(offset + j * 4, true));
+    if (values.some((n) => !Number.isFinite(n)) || values[5] < 0 || values[6] < 0) throw new Error(`FMCW binary point ${i} contains invalid measurements.`);
+    const ns = view.getBigInt64(offset + 32, true);
+    if (earliest === undefined || ns < earliest) earliest = ns;
+    points.push({
+      x: values[0], y: values[1], z: values[2], range: Math.hypot(values[0], values[1], values[2]),
+      intensity: values[3], doppler: values[4] * dopplerSignFlip, rangeStd: values[5], dopplerStd: values[6],
+      ring: view.getUint32(offset + 28, true), timestamp: Number(ns) / 1e9, timestampNs: ns.toString(), timeOffset: 0,
+    });
+  }
+  for (const p of points) p.timeOffset = Number(BigInt(p.timestampNs!) - earliest!) / 1e9;
+  return { frameIndex, timestamp: earliest === undefined ? 0 : Number(earliest) / 1e9, timestampNs: earliest?.toString(), points, hasIntensity: true, hasDoppler: true, hasTimestamp: true, hasRing: true };
 }
 
 /** Parse binary Float32 LiDAR file (4 floats = KITTI xyzi, 5 or 6 floats = Boreas-RT / FMCW xyzid[t]) */
@@ -274,6 +327,8 @@ export function parseBinaryLidar(
   floatsPerPoint: 4 | 5 | 6 = 6,
   dopplerSignFlip = 1
 ): { points: LidarPoint[]; hasDoppler: boolean; hasTimestamp: boolean } {
+  if (hasFmcwBinaryHeader(buffer)) throw new Error('This file has a native FMCW header. Use the .fmcwbin decoder, not generic Float32 BIN.');
+  if (buffer.byteLength % (floatsPerPoint * 4) !== 0) throw new Error('Generic BIN size is not a multiple of the selected point stride.');
   const view = new Float32Array(buffer);
   const count = Math.floor(view.length / floatsPerPoint);
   const points: LidarPoint[] = new Array(count);
@@ -324,18 +379,30 @@ export function parseTumTrajectory(text: string): { timestamp: number; pose: Pos
 /** Parse IMU CSV: timestamp, ax, ay, az, gx, gy, gz */
 export function parseImuCsv(text: string): ImuSample[] {
   const out: ImuSample[] = [];
-  const lines = text.split(/\r?\n/);
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const c = line.split(/[,\s;]+/).map(Number);
-    if (c.length < 7 || c.some((v) => !Number.isFinite(v))) continue;
-    out.push({
-      timestamp: c[0],
-      accel: { x: c[1], y: c[2], z: c[3] },
-      gyro: { x: c[4], y: c[5], z: c[6] },
-      sensorId: 'imu_main',
-    });
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+  if (lines.length === 0) return out;
+  const first = lines[0].split(/[,\s;]+/);
+  const hasHeader = first.some((value) => Number.isNaN(Number(value)));
+  const headers = first.map((value) => value.toLowerCase());
+  const col = (aliases: string[], fallback: number) => hasHeader ? headers.findIndex((h) => aliases.includes(h)) : fallback;
+  const indices = [col(['timestamp', 't', 'time'], 0), col(['ax', 'ax_mps2'], 1), col(['ay', 'ay_mps2'], 2), col(['az', 'az_mps2'], 3), col(['gx', 'gx_rads'], 4), col(['gy', 'gy_rads'], 5), col(['gz', 'gz_rads'], 6)];
+  if (indices.some((i) => i < 0)) throw new Error('IMU CSV requires timestamp, ax/ay/az and gx/gy/gz columns.');
+  const nsIndex = hasHeader ? headers.indexOf('timestamp_ns') : -1;
+  const sensorIndex = hasHeader ? headers.indexOf('sensor_id') : -1;
+  for (let i = hasHeader ? 1 : 0; i < lines.length; i++) {
+    const cells = lines[i].split(/[,\s;]+/);
+    const c = indices.map((index) => Number(cells[index]));
+    if (c.some((v) => !Number.isFinite(v))) throw new Error(`Invalid IMU CSV row ${i + 1}.`);
+    const sample: ImuSample = { timestamp: c[0], accel: { x: c[1], y: c[2], z: c[3] }, gyro: { x: c[4], y: c[5], z: c[6] }, sensorId: 'imu_main' };
+    if (nsIndex >= 0) {
+      if (!/^-?\d+$/.test(cells[nsIndex] ?? '')) throw new Error(`Invalid IMU nanosecond string at row ${i + 1}.`);
+      sample.timestampNs = cells[nsIndex];
+    }
+    if (sensorIndex >= 0) {
+      if (!['imu_main', 'imu_aux'].includes(cells[sensorIndex])) throw new Error(`Invalid IMU sensor ID at row ${i + 1}.`);
+      sample.sensorId = cells[sensorIndex] as ImuSample['sensorId'];
+    }
+    out.push(sample);
   }
   return out;
 }
@@ -380,7 +447,7 @@ export function inspectDatasetIntegrity(params: {
   };
 }
 
-/** Build a realistic deterministic sample dataset in FMCW-LIO / Boreas-RT format for immediate Mode A/B/C/D verification */
+/** Deterministic SYNTHETIC demonstration in familiar column schemas, not a public dataset excerpt. */
 export function buildBuiltInSampleDataset(kind: 'fmcw_lio_sample' | 'boreas_rt_sample' = 'fmcw_lio_sample'): ManagedDataset {
   const preset = kind === 'boreas_rt_sample' ? 'large_city' : 'underground_indoor';
   const seed = kind === 'boreas_rt_sample' ? 9102 : 7701;
@@ -454,8 +521,9 @@ export function buildBuiltInSampleDataset(kind: 'fmcw_lio_sample' | 'boreas_rt_s
 
   return {
     id: `ds_${kind}_${seed}`,
-    name: kind === 'boreas_rt_sample' ? 'Boreas-RT 都市样本序列 (45帧 FMCW+IMU)' : 'FMCW-LIO 室内地库样本 (45帧 闭环)',
+    name: kind === 'boreas_rt_sample' ? '合成演示 · 都市场景 (45帧 FMCW+IMU)' : '合成演示 · 室内地库 (45帧 闭环)',
     sourceFormat: kind,
+    provenance: 'synthetic',
     createdAt: new Date().toISOString(),
     readOnly: true,
     dataHash: computeDataHash(accumArr),
@@ -476,6 +544,7 @@ export function buildBuiltInSampleDataset(kind: 'fmcw_lio_sample' | 'boreas_rt_s
  */
 export function createPerturbedDataset(source: ManagedDataset, cfg: PerturbationConfig): ManagedDataset {
   const rng = new SeededRandom(cfg.seed);
+  const shiftNs = BigInt(Math.round(cfg.addTimeOffsetSec * 1e9));
   const derivedFrames: DatasetSequenceFrame[] = [];
   let totalPoints = 0;
 
@@ -488,6 +557,7 @@ export function createPerturbedDataset(source: ManagedDataset, cfg: Perturbation
       fi <= cfg.blackoutEndFrame;
 
     const pts: LidarPoint[] = [];
+    const truthLabels: DatasetSequenceFrame['truthLabels'] = f.truthLabels?.length === f.points.length ? [] : undefined;
     if (!inBlackout) {
       for (let i = 0; i < f.points.length; i++) {
         if (cfg.extraDropoutRate > 0 && rng.next() < cfg.extraDropoutRate) continue;
@@ -498,7 +568,12 @@ export function createPerturbedDataset(source: ManagedDataset, cfg: Perturbation
         let newD = source.integrity.hasDoppler
           ? p.doppler + cfg.addDopplerBiasMps + (cfg.addDopplerNoiseStd > 0 ? rng.gaussian(0, cfg.addDopplerNoiseStd) : 0)
           : 0;
-        if (cfg.extraOutlierRate > 0 && rng.next() < cfg.extraOutlierRate) {
+        const outlier = cfg.extraOutlierRate > 0 && rng.next() < cfg.extraOutlierRate;
+        if (truthLabels && f.truthLabels) {
+          const label = f.truthLabels[i];
+          truthLabels.push({ ...label, isOutlier: outlier || label.isOutlier });
+        }
+        if (outlier) {
           newR = rng.range(1.0, Math.min(80, r + 20));
           if (source.integrity.hasDoppler) newD += rng.range(-10, 10);
         }
@@ -511,6 +586,7 @@ export function createPerturbedDataset(source: ManagedDataset, cfg: Perturbation
           range: newR,
           doppler: newD,
           timestamp: p.timestamp + cfg.addTimeOffsetSec,
+          timestampNs: p.timestampNs === undefined ? undefined : (BigInt(p.timestampNs) + shiftNs).toString(),
         });
       }
     }
@@ -518,6 +594,7 @@ export function createPerturbedDataset(source: ManagedDataset, cfg: Perturbation
     const imus: ImuSample[] = f.imuSamples.map((s) => ({
       ...s,
       timestamp: s.timestamp + cfg.addTimeOffsetSec,
+      timestampNs: s.timestampNs === undefined ? undefined : (BigInt(s.timestampNs) + shiftNs).toString(),
       accel: {
         x: s.accel.x + cfg.addImuAccelBias,
         y: s.accel.y + cfg.addImuAccelBias * 0.7,
@@ -534,19 +611,24 @@ export function createPerturbedDataset(source: ManagedDataset, cfg: Perturbation
     derivedFrames.push({
       ...f,
       timestamp: f.timestamp + cfg.addTimeOffsetSec,
+      timestampNs: f.timestampNs === undefined ? undefined : (BigInt(f.timestampNs) + shiftNs).toString(),
       points: pts,
+      truthLabels,
+      groundTruthState: f.groundTruthState && { ...f.groundTruthState, timestamp: f.timestamp + cfg.addTimeOffsetSec },
       imuSamples: imus,
     });
   }
 
   return {
     ...source,
+    provenance: 'derived',
     id: `${source.id}_pert_${cfg.versionTag}_${cfg.seed}`,
     name: `${source.name} [扰动 ${cfg.versionTag}]`,
     createdAt: new Date().toISOString(),
     readOnly: true,
     dataHash: computeDataHash(`${source.dataHash}|${JSON.stringify(cfg)}`),
     totalPoints,
+    integrity: { ...source.integrity, hasXyz: totalPoints > 0 },
     frames: derivedFrames,
   };
 }

@@ -7,6 +7,8 @@ import {
   Square,
 } from 'lucide-react';
 import { buildBatchSpecsFromTemplate, EXPERIMENT_TEMPLATES } from '../core/experimentRunner';
+import { loadBistroAsset } from '../core/bistroAsset';
+import { createDefaultEgoConfig } from '../core/scenes';
 import { exportBatchResultsCsv, triggerTextDownload } from '../core/export';
 import { SLAM_ALGORITHM_LIST } from '../core/slam/algorithms';
 import type {
@@ -16,13 +18,14 @@ import type {
   FmcwLidarConfig,
   ImuConfig,
   ScenePresetId,
+  SceneObject,
   SlamAlgorithmId,
   SlamAlgorithmParams,
   TrajectoryAlignmentMode,
 } from '../core/types';
 import { WORLD_PRESET_META } from '../core/world';
 import type { Locale } from '../i18n';
-import type { BatchWorkerResponse } from '../workers/batchExperiment.worker';
+import type { BatchWorkerRequest, BatchWorkerResponse } from '../workers/batchExperiment.worker';
 
 interface BatchExperimentViewProps {
   locale: Locale;
@@ -68,6 +71,8 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
   const [results, setResults] = useState<BatchRunResult[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const workerRef = useRef<Worker | null>(null);
+  // Invalidate an in-progress async asset load on cancel, unmount, or a newer run.
+  const runGeneration = useRef(0);
   const trajSvgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
@@ -76,6 +81,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
 
   useEffect(() => {
     return () => {
+      runGeneration.current++;
       workerRef.current?.terminate();
     };
   }, []);
@@ -84,7 +90,8 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
     setSelectedAlgos((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const handleRunBatch = () => {
+  const handleRunBatch = async () => {
+    const generation = ++runGeneration.current;
     workerRef.current?.terminate();
     setErrorMsg(null);
     setResults([]);
@@ -100,17 +107,36 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
       selectedAlgorithms: selectedAlgos,
       lidarConfig,
       imuConfig,
-      egoConfig,
+      // A batch panel scene override must not reuse another world's path or speed.
+      egoConfig: batchScene === currentScene ? egoConfig : createDefaultEgoConfig(batchScene),
       slamParams,
       alignmentMode,
     });
 
-    const worker = new Worker(new URL('../workers/batchExperiment.worker.ts', import.meta.url), {
-      type: 'module',
-    });
+    let bistroObject: SceneObject | undefined;
+    let worker: Worker;
+    try {
+      // Some templates pin a different scene regardless of the chooser. Only load if needed by an actual spec.
+      if (specs.some((spec) => spec.scenePreset === 'bistro_exterior')) {
+        setProgressText('正在加载 Bistro 场景三角网格…');
+        const asset = await loadBistroAsset((label) => {
+          if (generation === runGeneration.current) setProgressText(label);
+        });
+        if (generation !== runGeneration.current) return;
+        bistroObject = asset.object;
+        if (!bistroObject?.triMeshData) throw new Error('Bistro 场景缺少可测量三角网格，已中止批量实验。');
+      }
+      worker = new Worker(new URL('../workers/batchExperiment.worker.ts', import.meta.url), { type: 'module' });
+    } catch (error) {
+      if (generation !== runGeneration.current) return;
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+      setRunning(false); setProgressText('实验准备失败');
+      return;
+    }
     workerRef.current = worker;
 
     worker.onmessage = (ev: MessageEvent<BatchWorkerResponse>) => {
+      if (generation !== runGeneration.current) return;
       const msg = ev.data;
       if (msg.type === 'progress') {
         const overall = ((msg.specIndex + msg.frame / Math.max(1, msg.totalFrames)) / Math.max(1, msg.totalSpecs)) * 100;
@@ -132,16 +158,27 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
     };
 
     worker.onerror = (err) => {
+      if (generation !== runGeneration.current) return;
       setErrorMsg(err.message || 'Web Worker 执行异常');
       setRunning(false);
       worker.terminate();
     };
 
-    worker.postMessage({ type: 'run_batch', specs });
+    try {
+      const request: BatchWorkerRequest = { type: 'run_batch', specs, bistroObject };
+      // One structured clone per suite. Do not transfer: the viewport/physics still use the same mesh buffers.
+      worker.postMessage(request);
+    } catch (error) {
+      worker.terminate(); workerRef.current = null;
+      setRunning(false); setProgressText('批量实验未启动');
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+    }
   };
 
   const handleCancel = () => {
+    runGeneration.current++;
     workerRef.current?.terminate();
+    workerRef.current = null;
     setRunning(false);
     setProgressText('已手动中止批量实验');
   };
@@ -271,6 +308,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 <span className="text-[11px] text-slate-400">基准场景</span>
                 <select
                   value={batchScene}
+                  disabled={running}
                   onChange={(e) => setBatchScene(e.target.value as ScenePresetId)}
                   className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5"
                 >
@@ -387,7 +425,8 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                       <th className="py-2 px-2">航向漂移 (°)</th>
                       <th className="py-2 px-2">Doppler 残差</th>
                       <th className="py-2 px-2">λ_min</th>
-                      <th className="py-2 px-2">动态 F1</th>
+                      <th className="py-2 px-2" title="由有有效点级真值与预测掩码的所有帧汇总 TP/FP/FN 后计算。">动态 F1（微平均）</th>
+                      <th className="py-2 px-2">地图几何误差</th>
                       <th className="py-2 pl-2">耗时 (ms)</th>
                     </tr>
                   </thead>
@@ -406,7 +445,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                           <td className="py-2 px-2 text-cyan-300 font-semibold">{fmt(s.ateRmse, 4)}</td>
                           <td className="py-2 px-2">{fmt(s.ateHorizontalRmse, 4)}</td>
                           <td className="py-2 px-2 text-amber-300">
-                            {s.endpointDriftM !== null ? `${s.endpointDriftM.toFixed(3)}m (${s.endpointDriftPct?.toFixed(1)}%)` : 'N/A'}
+                            {s.endpointDriftM !== null ? `${s.endpointDriftM.toFixed(3)}m${s.endpointDriftPct == null ? '' : ` (${s.endpointDriftPct.toFixed(1)}%)`}` : 'N/A'}
                           </td>
                           <td className="py-2 px-2">{fmt(s.rpeTransRmse, 4)}</td>
                           <td className="py-2 px-2">{fmt(s.rpe10mTransRmse, 3)}</td>
@@ -415,6 +454,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                           <td className="py-2 px-2">{s.meanDopplerResidual.toFixed(4)}</td>
                           <td className="py-2 px-2">{s.minEigenvalueMean.toFixed(2)}</td>
                           <td className="py-2 px-2">{fmt(s.dynamicF1, 3)}</td>
+                          <td className="py-2 px-2 text-slate-500">{s.mapGeomErrorM === null ? '未计算' : fmt(s.mapGeomErrorM, 3)}</td>
                           <td className="py-2 pl-2 text-slate-300">{s.meanRuntimeMs.toFixed(2)}</td>
                         </tr>
                       );

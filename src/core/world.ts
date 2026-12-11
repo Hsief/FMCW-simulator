@@ -42,6 +42,31 @@ export interface WorldPresetMeta {
 }
 
 export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
+  bistro_exterior: {
+    id: 'bistro_exterior', nameZh: 'Bistro · 写实街区', nameEn: 'Bistro · Detailed Street',
+    subtitleZh: '带纹理的三维街区，激光扫描与碰撞使用场景的三角网格。',
+    subtitleEn: 'Textured street geometry shared by rendering, LiDAR raycasting and collision.',
+    challengeTagZh: '近距离立面 · 复杂遮挡 · 合成场景',
+    defaultDims: { widthM: 112, lengthM: 118, chunkSizeM: 120, terrainAmplitudeM: 0, densityScale: 1 },
+    defaultSpeed: 3, recommendedLoop: false,
+    defaultWaypoints: [
+      { x: 20.7, y: -32.9, z: 1.8 },
+      { x: 10.3, y: -28.3, z: 1.8 },
+      { x: 6.7, y: -26.9, z: 1.8 },
+      { x: -0.1, y: -24.7, z: 1.8 },
+      { x: -9.5, y: -20.9, z: 1.8 },
+      { x: -12.3, y: -19.5, z: 1.8 },
+      { x: -17.7, y: -14.7, z: 1.8 },
+      { x: -18.3, y: -9.7, z: 1.8 },
+      { x: -13.9, y: -2.9, z: 1.8 },
+      { x: -9.1, y: 3.5, z: 1.8 },
+      { x: -5.1, y: 8.3, z: 1.8 },
+      { x: -0.9, y: 15.5, z: 1.8 },
+      { x: 2.3, y: 20.5, z: 1.8 },
+      { x: 3.7, y: 26.3, z: 1.8 },
+    ],
+    hasTerrain: false, isEnclosed: false, skyColorHex: '#A8CEEA', fogDensity: 0.0012,
+  },
   large_city: {
     id: 'large_city',
     nameZh: '大型城市 (5×5 km)',
@@ -534,6 +559,8 @@ export class WorldChunkManager {
    * Used BOTH by physics raycasting (radius = maxRange + chunkSize) and 3D renderer!
    */
   getObjectsInRadius(center: Vec3, radiusM: number): { objects: SceneObject[]; activeChunkKeys: string[] } {
+    // The authored street is supplied as one registered scene mesh. No extra blocks or ground.
+    if (this.preset === 'bistro_exterior') return { objects: [], activeChunkKeys: [] };
     const cs = Math.max(60, this.dims.chunkSizeM);
     const halfW = this.dims.widthM * 0.5;
     const halfL = this.dims.lengthM * 0.5;
@@ -1215,6 +1242,10 @@ export function computeObjectWorldAabb(
 
 /** Curated spawn points across presets for instant open-world driving & UAV flight */
 export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPreset[]>> = {
+  bistro_exterior: [
+    { id: 'bistro_entry', labelEn: 'Bistro entry', labelZh: 'Bistro 街口', position: { x: 20.7, y: -32.9, z: 0.86 }, yawRad: 2.725, recommendedCarrier: 'vehicle' },
+    { id: 'bistro_return', labelEn: 'Return street', labelZh: '街区返程', position: { x: 3.7, y: 26.3, z: 0.86 }, yawRad: -1.808, recommendedCarrier: 'vehicle' },
+  ],
   large_city: [
     { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },

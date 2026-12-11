@@ -5,6 +5,7 @@ import {
   Car,
   Columns2,
   Cpu,
+  Circle,
   Database,
   FlaskConical,
   Gamepad2,
@@ -19,6 +20,7 @@ import {
   RotateCcw,
   Share2,
   StepForward,
+  Square,
 } from 'lucide-react';
 import { AlgorithmHubView } from './components/AlgorithmHubView';
 import { AuxPointCloudViewport } from './components/AuxPointCloudViewport';
@@ -40,7 +42,9 @@ import {
   getBuiltinPluginById,
 } from './core/algorithmRegistry';
 import { globalAssetManager, type LoadedAssetStats } from './core/assetManager';
+import { BISTRO_ASSET_ID, loadBistroAsset } from './core/bistroAsset';
 import { LocalBridgeClient, type BridgeConnectionState } from './core/bridgeClient';
+import { associateExternalTrajectory, type ExternalDatasetRun, type ExternalTrajectoryPoint } from './core/externalAlgorithm';
 import {
   CHALLENGE_DEFINITIONS,
   createChallengeState,
@@ -48,7 +52,14 @@ import {
   type ChallengeId,
   type ChallengeRuntimeState,
 } from './core/challenges';
-import { computeDataHash, inspectDatasetIntegrity } from './core/dataset';
+import { replayReference, makeZeroTruth } from './core/replayReference';
+import { inspectDatasetIntegrity } from './core/dataset';
+import {
+  appendRecordingFrames, beginRecording, deleteDataset, finalizeRecording,
+  loadPersistedDataset, loadPersistedDatasets, persistDataset,
+  type StoredDatasetMetadata,
+} from './core/datasetStorage';
+import { computeDatasetSha256, createRecordedDataset, downloadDatasetArchive } from './core/sequenceArchive';
 import { evaluateFrame, summarizeSequence } from './core/evaluation';
 import {
   buildShareableProjectUrl,
@@ -56,7 +67,6 @@ import {
   exportAccumulatedMapToPcd,
   exportImuToCsv,
   exportProjectSnapshotJson,
-  exportRecordedSequenceJson,
   exportScanToCsv,
   exportScanToPcd,
   exportTrajectoryToTum,
@@ -129,7 +139,7 @@ import { t, type Locale } from './i18n';
 type TopViewId = 'workbench' | 'sensors' | 'datasets' | 'algorithms' | 'experiments' | 'export' | 'docs';
 type AppMode = 'play' | 'research';
 
-const INITIAL_PRESET: ScenePresetId = 'large_city';
+const INITIAL_PRESET: ScenePresetId = 'bistro_exterior';
 
 function resolveInitialAppMode(): AppMode {
   if (typeof window === 'undefined') return 'play';
@@ -140,22 +150,8 @@ function resolveInitialAppMode(): AppMode {
   return 'play';
 }
 
-function makeZeroTruth(frameIndex: number, timestamp: number, pose: Pose6D): GroundTruthState {
-  return {
-    frameIndex,
-    timestamp,
-    pose,
-    velocityWorld: { x: 0, y: 0, z: 0 },
-    velocityBody: { x: 0, y: 0, z: 0 },
-    angularVelocityBody: { x: 0, y: 0, z: 0 },
-    accelBody: { x: 0, y: 0, z: 0 },
-    trueImuAccelBias: { x: 0, y: 0, z: 0 },
-    trueImuGyroBias: { x: 0, y: 0, z: 0 },
-  };
-}
-
 export default function App() {
-  const [locale, setLocale] = useState<Locale>('en');
+  const [locale, setLocale] = useState<Locale>('zh');
   const [appMode, setAppMode] = useState<AppMode>(() => resolveInitialAppMode());
   const [activeView, setActiveView] = useState<TopViewId>('workbench');
   const [experimentMode, setExperimentMode] = useState<ExperimentMode>('synthetic_sim');
@@ -167,6 +163,9 @@ export default function App() {
   const [customObjects, setCustomObjects] = useState<SceneObject[]>(() =>
     buildDynamicActorsForPreset(INITIAL_PRESET, WORLD_PRESET_META[INITIAL_PRESET].defaultDims)
   );
+  const [sceneLoading, setSceneLoading] = useState<string | null>('正在准备街区场景…');
+  const [sceneLoadError, setSceneLoadError] = useState<string | null>(null);
+  const sceneRequestRef = useRef(0);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [importedMeshes, setImportedMeshes] = useState<Record<string, THREE.Object3D>>({});
 
@@ -178,6 +177,14 @@ export default function App() {
 
   // Datasets, Mode C/D Reconstruction, Algorithm Plugins, Local Bridge
   const [datasets, setDatasets] = useState<ManagedDataset[]>([]);
+  const [persistedDatasets, setPersistedDatasets] = useState<StoredDatasetMetadata[]>([]);
+  const [storageNotice, setStorageNotice] = useState('正在读取本地数据记录…');
+  const [lastRecordingDataset, setLastRecordingDataset] = useState<ManagedDataset | null>(null);
+  const [recordingSaving, setRecordingSaving] = useState(false);
+  const [activeExternalPluginId, setActiveExternalPluginId] = useState<string | null>(null);
+  const [externalComparison, setExternalComparison] = useState<{
+    name: string; datasetId: string; poses: Pose6D[]; matched: number; unmatched: number;
+  } | null>(null);
   const [activeDatasetId, setActiveDatasetId] = useState<string | null>(null);
   const [reconstructedWorld, setReconstructedWorld] = useState<ReconstructedWorldSummary | null>(null);
   const [algorithmPlugins, setAlgorithmPlugins] = useState<AlgorithmPluginEntry[]>(DEFAULT_ALGORITHM_PLUGINS);
@@ -191,6 +198,7 @@ export default function App() {
   });
   // Ephemeral in-memory bridge bearer token ONLY (never persisted in localStorage)
   const [bridgeToken, setBridgeToken] = useState<string>('');
+  const bridgeCheckId = useRef(0);
 
   // Workbench UI Layout & Viewport Layers
   const [showLeftDock, setShowLeftDock] = useState(true);
@@ -255,6 +263,10 @@ export default function App() {
   const drivingModeRef = useRef<boolean>(false);
   const isRecordingDriveRef = useRef<boolean>(false);
   const recordedDriveBufferRef = useRef<DatasetSequenceFrame[]>([]);
+  const recordingTemplateRef = useRef<ManagedDataset | null>(null);
+  const recordingPersistentRef = useRef(false);
+  const recordingCommittedFramesRef = useRef(0);
+  const recordingTransitionRef = useRef(false);
   const lastStaticSigRef = useRef<string>('');
 
   // Gamified Challenges, Dual-LiDAR Live Comparison, Web Worker Analytics & Decoupled Performance
@@ -319,6 +331,119 @@ export default function App() {
     setLogs((prev) => [...prev.slice(-120), { id: logIdRef.current++, timestamp: ts, level, message }]);
   }, []);
 
+  const refreshStoredDatasets = useCallback(async () => {
+    const records = await loadPersistedDatasets();
+    setPersistedDatasets(records);
+    return records;
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void loadPersistedDatasets().then((records) => {
+      if (!alive) return;
+      setPersistedDatasets(records);
+      setStorageNotice(records.length ? `本机已保存 ${records.length} 个数据集，可在数据中心重新打开。` : '数据保存在当前浏览器；导出文件可用于备份和跨设备使用。');
+    }).catch((err) => {
+      if (alive) setStorageNotice(`本地存储暂不可用，请导出文件保存：${err instanceof Error ? err.message : String(err)}`);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const handlePersistDataset = useCallback(async (dataset: ManagedDataset) => {
+    setStorageNotice(`正在保存 ${dataset.name}…`);
+    try {
+      const saved = await persistDataset(dataset);
+      dataset.dataHash = saved.dataHash;
+      await refreshStoredDatasets();
+      setStorageNotice(`已保存 ${dataset.frameCount} 帧到本机浏览器：${dataset.name}`);
+    } catch (err) {
+      setStorageNotice(`保存失败，内存中的数据仍可导出：${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
+  }, [refreshStoredDatasets]);
+
+  const handleAddDataset = useCallback((dataset: ManagedDataset) => {
+    setDatasets((prev) => [dataset, ...prev.filter((d) => d.id !== dataset.id)]);
+    setActiveDatasetId(dataset.id);
+    void handlePersistDataset(dataset).catch((err) => appendLog('error', `数据未持久化：${String(err)}`));
+  }, [handlePersistDataset, appendLog]);
+
+  const handleLoadPersistedDataset = useCallback(async (id: string) => {
+    setStorageNotice('正在打开并校验数据集…');
+    try {
+      const dataset = await loadPersistedDataset(id);
+      if (!dataset) throw new Error('该数据集已不存在。');
+      setDatasets((prev) => [dataset, ...prev.filter((d) => d.id !== dataset.id)]);
+      setActiveDatasetId(dataset.id);
+      setStorageNotice(`已恢复 ${dataset.frameCount} 帧：${dataset.name}`);
+    } catch (err) {
+      setStorageNotice(`无法恢复数据：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, []);
+
+  const handleDeleteDataset = useCallback(async (id: string) => {
+    if ((isRecordingDriveRef.current || recordingTransitionRef.current) && recordingTemplateRef.current?.id === id) {
+      setStorageNotice('请先停止并保存本次录制，再删除数据集。');
+      return;
+    }
+    try {
+      await deleteDataset(id);
+      setDatasets((prev) => prev.filter((d) => d.id !== id));
+      setActiveDatasetId((prev) => prev === id ? null : prev);
+      setLastRecordingDataset((prev) => {
+        if (prev?.id !== id) return prev;
+        return null;
+      });
+      await refreshStoredDatasets();
+      setStorageNotice('数据集已从本机浏览器删除。已下载的文件不受影响。');
+    } catch (err) {
+      setStorageNotice(`删除失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [refreshStoredDatasets]);
+
+  const captureRecordedFrame = useCallback((frame: RecordedFrame, sourceFrame?: DatasetSequenceFrame) => {
+    if (!isRecordingDriveRef.current || !recordingTemplateRef.current) return;
+    const record: DatasetSequenceFrame = {
+      frameIndex: recordedDriveBufferRef.current.length,
+      timestamp: frame.timestamp,
+      timestampNs: sourceFrame?.timestampNs ?? String(Math.round(frame.timestamp * 1e9)),
+      points: frame.scan,
+      imuSamples: frame.imuSamples,
+      referencePose: sourceFrame ? sourceFrame.referencePose : frame.gtQuality === 'no_gt' ? undefined : frame.truth.pose,
+      referenceVelocityWorld: sourceFrame ? sourceFrame.referenceVelocityWorld : frame.gtQuality === 'no_gt' ? undefined : frame.truth.velocityWorld,
+      estimatedPose: frame.slamOutput.pose,
+      gtQuality: frame.gtQuality,
+      groundTruthState: sourceFrame ? sourceFrame.groundTruthState : frame.gtQuality === 'exact_gt' ? frame.truth : undefined,
+      truthLabels: sourceFrame ? sourceFrame.truthLabels : frame.gtQuality === 'exact_gt' ? frame.scanTruth : undefined,
+    };
+    const buffer = recordedDriveBufferRef.current;
+    buffer.push(record);
+    setRecordedDriveFramesCount(buffer.length);
+    if (recordingPersistentRef.current && buffer.length % 16 === 0) {
+      const id = recordingTemplateRef.current.id;
+      const batch = buffer.slice(-16);
+      void appendRecordingFrames(id, batch).then((meta) => {
+        if (recordingTemplateRef.current?.id !== id) return;
+        recordingCommittedFramesRef.current = meta.frameCount;
+        setStorageNotice(`录制中：${meta.frameCount} 帧已保存到本机浏览器。`);
+      }).catch((err) => {
+        recordingPersistentRef.current = false;
+        setStorageNotice(`自动保存失败；请停止录制并导出备份：${err instanceof Error ? err.message : String(err)}`);
+        appendLog('error', '自动保存已暂停；已录制数据仍在内存，停止后可导出完整序列。');
+      });
+    }
+  }, [appendLog]);
+
+  useEffect(() => {
+    const protectRecording = (event: BeforeUnloadEvent) => {
+      if (!isRecordingDriveRef.current && !recordingSaving) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', protectRecording);
+    return () => window.removeEventListener('beforeunload', protectRecording);
+  }, [recordingSaving]);
+
   // Pre-initialize Rapier3D WASM, Web Worker analytics client, and WebGPU compute capability probe on mount
   useEffect(() => {
     initRapierPhysics().catch((err) => {
@@ -357,7 +482,7 @@ export default function App() {
         uavCollisionMode: useUavMode,
         terrainPreset: usePreset,
         terrainAmpM: meta.hasTerrain ? useDims.terrainAmplitudeM : 0,
-        enableGroundPlane: !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
+        enableGroundPlane: usePreset !== 'bistro_exterior' && !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
       });
 
       const sp = opts?.spawnPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
@@ -396,8 +521,20 @@ export default function App() {
       params?: SlamAlgorithmParams;
       mode?: ExperimentMode;
       objects?: SceneObject[];
+      dataset?: ManagedDataset;
+      lidar?: FmcwLidarConfig;
+      imu?: ImuConfig;
     }) => {
+      if (isRecordingDriveRef.current || recordingTransitionRef.current) {
+        appendLog('warn', '请先停止并保存当前录制，再重置场景。');
+        return;
+      }
       setIsRunning(false);
+      setExternalComparison(null);
+      setLastRecordingDataset(null);
+      const useDataset = overrides?.dataset ?? activeDataset;
+      const useLidar = overrides?.lidar ?? lidarConfig;
+      const useImu = overrides?.imu ?? imuConfig;
       const usePreset = overrides?.preset ?? scenePreset;
       const useDims = overrides?.dims ?? worldDims;
       const useSeed = overrides?.seedVal ?? seed;
@@ -412,14 +549,14 @@ export default function App() {
 
       chunkMgrRef.current = new WorldChunkManager(usePreset, useSeed, useDims);
       controllerRef.current = new EgoTrajectoryController(wps, useEgo.loopClosed, usePreset, useDims.terrainAmplitudeM);
-      imuSimRef.current = new ImuSimulator(imuConfig);
+      imuSimRef.current = new ImuSimulator(useImu);
       rngRef.current = new SeededRandom(useSeed);
 
       const initTruth = controllerRef.current.evaluateState(0, 0, useEgo);
       const { objects: chunkStatic } =
         useMode === 'reconstruct_rescan' || useMode === 'mixed_reality'
           ? { objects: [] as SceneObject[] }
-          : chunkMgrRef.current.getObjectsInRadius(initTruth.pose.position, Math.max(lidarConfig.maxRange + 40, 140));
+          : chunkMgrRef.current.getObjectsInRadius(initTruth.pose.position, Math.max(useLidar.maxRange + 40, 140));
       lastStaticSigRef.current =
         chunkStatic.length === 0
           ? '0'
@@ -427,7 +564,7 @@ export default function App() {
       setStreamedStaticObjects(chunkStatic);
 
       const solver = createSlamAlgorithm(useAlgo);
-      const cal = imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention);
+      const cal = { ...imuSimRef.current.getNominalCalibration(useLidar.scanRateHz, useLidar.dopplerSignConvention), ...((useMode === 'real_replay' || useMode === 'real_perturbation') ? useDataset?.calibration : {}) };
       if (solver.initialize) solver.initialize(cal, useParams);
       solver.reset(initTruth.pose, useParams);
       slamRef.current = solver;
@@ -437,13 +574,13 @@ export default function App() {
       prevEstPoseRef.current = null;
 
       // Immediately compute frame 0 so the 3D studio always renders live point clouds & geometry!
-      const dt = 1 / Math.max(1, lidarConfig.scanRateHz);
-      if ((useMode === 'real_replay' || useMode === 'real_perturbation') && activeDataset && activeDataset.frames.length > 0) {
-        const df0 = activeDataset.frames[0];
+      const dt = 1 / Math.max(1, useLidar.scanRateHz);
+      if ((useMode === 'real_replay' || useMode === 'real_perturbation') && useDataset && useDataset.frames.length > 0) {
+        const df0 = useDataset.frames[0];
         const pose0 = df0.referencePose ?? { position: { x: 0, y: 0, z: 1.5 }, quaternion: quatIdentity() };
         solver.reset(pose0, useParams);
-        const truth0 = makeZeroTruth(0, df0.timestamp, pose0);
-        if (df0.referenceVelocityWorld) truth0.velocityWorld = df0.referenceVelocityWorld;
+        const { truth: truth0, scanTruth, gtQuality, velocityGroundTruthAvailable } =
+          replayReference(df0, 0, pose0, useDataset.integrity.gtQuality);
         const out0 = solver.processFrame({
           frameIndex: 0,
           timestamp: df0.timestamp,
@@ -457,8 +594,9 @@ export default function App() {
           prevTruth: null,
           slamOutput: out0,
           prevEstPose: null,
-          scanTruth: [],
-          gtQuality: activeDataset.integrity.gtQuality,
+          scanTruth,
+          gtQuality,
+          velocityGroundTruthAvailable,
         });
         setRecordedFrames([
           {
@@ -466,21 +604,21 @@ export default function App() {
             timestamp: df0.timestamp,
             truth: truth0,
             scan: df0.points,
-            scanTruth: [],
+            scanTruth,
             imuSamples: df0.imuSamples,
             slamOutput: out0,
             evaluation: ev0,
             dynamicObjectsSnapshot: [],
-            gtQuality: activeDataset.integrity.gtQuality,
+            gtQuality,
           },
         ]);
         setSampledRaysWorld(new Float32Array(0));
         setAccumulatedMapPoints(out0.mapPointsWorld ?? new Float32Array(0));
         frameCounterRef.current = 1;
-        prevTruthRef.current = truth0;
+        prevTruthRef.current = gtQuality === 'no_gt' ? null : truth0;
         prevEstPoseRef.current = out0.pose;
         setViewFrameIndex(0);
-        appendLog('info', `已重置并进入 ${useMode}（数据集：${activeDataset.name}，GT=${activeDataset.integrity.gtQuality}）`);
+        appendLog('info', `已重置并进入 ${useMode}（数据集：${useDataset.name}，GT=${useDataset.integrity.gtQuality}）`);
         return;
       }
 
@@ -498,13 +636,13 @@ export default function App() {
         trajectoryController: controllerRef.current,
         egoConfig: useEgo,
         sceneObjects: simSceneObjs,
-        lidarConfig,
+        lidarConfig: useLidar,
         rng: rngRef.current,
         terrainPreset: usePreset,
         terrainAmpM: useDims.terrainAmplitudeM,
         reconstructedSurfels:
           useMode === 'reconstruct_rescan' || useMode === 'mixed_reality' ? reconstructedWorld?.surfels : undefined,
-        disableFlatGround: useMode === 'reconstruct_rescan' || useMode === 'mixed_reality',
+        disableFlatGround: usePreset === 'bistro_exterior' || useMode === 'reconstruct_rescan' || useMode === 'mixed_reality',
       });
 
       const out0 = solver.processFrame({
@@ -551,77 +689,106 @@ export default function App() {
     [scenePreset, worldDims, seed, egoConfig, algorithmId, slamParams, experimentMode, customObjects, imuConfig, lidarConfig, activeDataset, reconstructedWorld, appendLog]
   );
 
-  // Initial boot frame 0 + URL `#share=...` restore + auto-activate Play Mode Rapier3D driving
+  const showExternalTrajectory = useCallback((trajectory: ExternalTrajectoryPoint[], name: string, dataset: ManagedDataset) => {
+    if (isRecordingDriveRef.current) throw new Error('请先停止录制，再查看外部算法结果。');
+    const association = associateExternalTrajectory(trajectory, dataset, 0.02);
+    if (!association.matched.length) throw new Error('轨迹与所选数据集没有 20 ms 内的时间匹配，请检查时间单位、时钟偏移与数据集。');
+    setActiveDatasetId(dataset.id);
+    setExperimentMode('real_replay');
+    setDrivingMode(false);
+    resetSimulation({ mode: 'real_replay', dataset });
+    setExternalComparison({ name, datasetId: dataset.id, poses: association.matched.map((point) => point.pose),
+      matched: association.matched.length, unmatched: association.unmatchedCount });
+    setLayers((prev) => ({ ...prev, cameraMode: 'god', showEstTrajectory: true, showGtTrajectory: true }));
+    setActiveView('workbench');
+    appendLog('info', `外部轨迹 ${name}：${association.matched.length} 个时间匹配点，${association.unmatchedCount} 个未匹配；紫色曲线使用原始坐标，不作为真值。`);
+  }, [resetSimulation, appendLog]);
+
+  const handleExternalRunComplete = useCallback((run: ExternalDatasetRun) => {
+    const dataset = datasets.find((item) => item.id === run.datasetId);
+    if (!dataset || dataset.dataHash !== run.datasetHash) throw new Error('原始数据集已变更，请重新选择并运行。');
+    showExternalTrajectory(run.trajectory, `${run.pluginName}${run.status === 'cancelled' ? '（部分结果）' : ''}`, dataset);
+  }, [datasets, showExternalTrajectory]);
+
+  const handleImportExternalTrajectory = useCallback((trajectory: ExternalTrajectoryPoint[], name: string) => {
+    if (!activeDataset) throw new Error('请先在数据中心打开对应数据集，再导入估计轨迹。');
+    showExternalTrajectory(trajectory, name, activeDataset);
+  }, [activeDataset, showExternalTrajectory]);
+
+  // Load authored geometry before the first scan, physics body or visual object is created.
+  const prepareSceneObjects = useCallback(async (preset: ScenePresetId, actors: SceneObject[]) => {
+    const request = ++sceneRequestRef.current;
+    setIsRunning(false);
+    setSceneLoadError(null);
+    if (preset !== 'bistro_exterior') {
+      setSceneLoading(null);
+      return actors;
+    }
+    setSceneLoading('正在载入 Bistro 街区模型与材质…');
+    try {
+      const asset = await loadBistroAsset((label) => {
+        if (request === sceneRequestRef.current) setSceneLoading(label);
+      });
+      if (request !== sceneRequestRef.current) return null;
+      setImportedMeshes((prev) => ({ ...prev, [BISTRO_ASSET_ID]: asset.root }));
+      setSceneLoading(null);
+      return [asset.object, ...actors.filter((o) => o.importedAssetId !== BISTRO_ASSET_ID)];
+    } catch (err) {
+      if (request === sceneRequestRef.current) {
+        const message = err instanceof Error ? err.message : String(err);
+        setSceneLoading(null);
+        setSceneLoadError(message);
+        appendLog('error', `街区加载失败：${message}`);
+      }
+      return null;
+    }
+  }, [appendLog]);
+
   const bootedRef = useRef(false);
   useEffect(() => {
     if (bootedRef.current) return;
     bootedRef.current = true;
-
-    const shared = typeof window !== 'undefined' ? decodeShareableProjectHash(window.location.hash) : null;
-    if (shared) {
-      const meta = WORLD_PRESET_META[shared.scene] ?? WORLD_PRESET_META[INITIAL_PRESET];
-      const dims = { ...meta.defaultDims };
-      const actors = buildDynamicActorsForPreset(shared.scene, dims);
-      const restoredEgo: EgoMotionConfig = {
-        ...createDefaultEgoConfig(shared.scene),
-        carrierType: shared.carrier,
-        mode: shared.trajMode,
-        targetSpeed: shared.speed,
-      };
-      const restoredLidar: FmcwLidarConfig = {
-        ...createDefaultLidarConfig(),
-        ...shared.lidar,
-      };
-      setScenePreset(shared.scene);
+    void (async () => {
+      const shared = typeof window !== 'undefined' ? decodeShareableProjectHash(window.location.hash) : null;
+      const preset = shared && Object.hasOwn(WORLD_PRESET_META, shared.scene) ? shared.scene : INITIAL_PRESET;
+      const dims = { ...WORLD_PRESET_META[preset].defaultDims };
+      const actors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
+      if (!actors) return;
+      const ego: EgoMotionConfig = shared ? {
+        ...createDefaultEgoConfig(preset), carrierType: shared.carrier,
+        mode: shared.trajMode, targetSpeed: shared.speed,
+      } : createDefaultEgoConfig(preset);
+      const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar };
+      const mode = shared?.mode ?? appModeRef.current;
+      setScenePreset(preset);
       setWorldDims(dims);
-      setSeed(shared.seed);
       setCustomObjects(actors);
-      setEnvironment({ timeOfDay: shared.tod, weather: shared.weather });
-      setEgoConfig(restoredEgo);
-      setLidarConfig(restoredLidar);
-      setAlgorithmId(shared.alg);
-      setAppMode(shared.mode);
-      if (shared.blindDriving) {
-        setLayers((prev) => ({ ...prev, sceneMode: 'hidden', showLiveScan: true, colorMode: 'doppler', pointSize: 0.42 }));
+      setEgoConfig(ego);
+      setLidarConfig(lidar);
+      if (shared) {
+        setSeed(shared.seed);
+        setEnvironment({ timeOfDay: shared.tod, weather: shared.weather });
+        setAlgorithmId(shared.alg);
+        setAppMode(mode);
+        appendLog('info', `已恢复分享的模拟配置 · ${preset}`);
       }
-      resetSimulation({
-        preset: shared.scene,
-        dims,
-        seedVal: shared.seed,
-        ego: restoredEgo,
-        algo: shared.alg,
-        objects: actors,
-        mode: 'synthetic_sim',
-      });
-      if (shared.mode === 'play') {
-        void syncPhysicsWorldFromCurrentScene({
-          preset: shared.scene,
-          dims,
-          carrier: shared.carrier,
-          objects: actors,
-        }).then(() => {
-          setDrivingMode(true);
-          setIsRunning(true);
-          setLayers((prev) => ({
-            ...prev,
-            cameraMode: 'third_person',
-            sceneMode: shared.blindDriving ? 'hidden' : prev.sceneMode,
-          }));
-        });
-      }
-      appendLog('info', `Restored shared simulation from URL (#share) · scene=${shared.scene}`);
-      return;
-    }
-
-    resetSimulation();
-    if (appModeRef.current === 'play') {
-      void syncPhysicsWorldFromCurrentScene().then(() => {
+      resetSimulation({ preset, dims, seedVal: shared?.seed, ego, algo: shared?.alg, objects: actors, lidar, mode: 'synthetic_sim' });
+      if (mode === 'play') {
+        await syncPhysicsWorldFromCurrentScene({ preset, dims, carrier: ego.carrierType, objects: actors });
         setDrivingMode(true);
         setIsRunning(true);
-        setLayers((prev) => ({ ...prev, cameraMode: 'third_person' }));
-      });
-    }
-  }, [resetSimulation, syncPhysicsWorldFromCurrentScene, appendLog]);
+      }
+      setLayers((prev) => ({ ...prev,
+        cameraMode: mode === 'play' ? 'third_person' : prev.cameraMode,
+        sceneMode: shared?.blindDriving ? 'hidden' : prev.sceneMode,
+        showLiveScan: shared?.blindDriving || mode !== 'play' || preset !== 'bistro_exterior',
+        showAccumulatedMap: mode !== 'play' || preset !== 'bistro_exterior',
+      }));
+    })().catch((err) => {
+      setSceneLoading(null);
+      setSceneLoadError(err instanceof Error ? err.message : String(err));
+    });
+  }, [resetSimulation, syncPhysicsWorldFromCurrentScene, appendLog, prepareSceneObjects]);
 
   // Enter / Exit Interactive Open-World Rapier3D Driving Mode
   const handleToggleDrivingMode = useCallback(async () => {
@@ -652,6 +819,10 @@ export default function App() {
   }, [syncPhysicsWorldFromCurrentScene, egoConfig.carrierType, appendLog]);
 
   const handleResetCarrierPose = useCallback(async () => {
+    if (isRecordingDriveRef.current || recordingTransitionRef.current) {
+      appendLog('warn', '请先结束录制，再重置车辆位置。');
+      return;
+    }
     setRouteAutopilotActive(false);
     routeAutopilotActiveRef.current = false;
     setRouteActiveIdx(0);
@@ -660,12 +831,15 @@ export default function App() {
     const phys = physicsMgrRef.current;
     if (phys) {
       const meta = WORLD_PRESET_META[scenePreset];
-      const gz = evaluateTerrainHeight(scenePreset, 0, 0, meta.hasTerrain ? worldDims.terrainAmplitudeM : 0);
-      phys.spawnEgo({ x: 0, y: 0, z: egoConfig.carrierType === 'uav' ? 8.0 : gz + 0.86 }, 0);
+      const spawn = SPAWN_POINTS_BY_PRESET[scenePreset]?.[0];
+      const x = spawn?.position.x ?? 0;
+      const y = spawn?.position.y ?? 0;
+      const gz = evaluateTerrainHeight(scenePreset, x, y, meta.hasTerrain ? worldDims.terrainAmplitudeM : 0);
+      phys.spawnEgo({ x, y, z: egoConfig.carrierType === 'uav' ? 8.0 : gz + 0.86 }, spawn?.yawRad ?? 0);
       phys.clearCollisionCounters();
       setPhysicsTelemetry(phys.getTelemetry());
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
-      appendLog('info', 'Carrier rigid-body pose reset to origin (0, 0)');
+      appendLog('info', '已返回场景出发点。');
     } else {
       resetSimulation();
     }
@@ -797,77 +971,122 @@ export default function App() {
     [egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog]
   );
 
-  // Drive-to-Dataset Recording (locks raw scans, IMU, physics GT + FNV-1a hash into Dataset Center!)
-  const handleToggleRecordDrive = useCallback(async () => {
-    if (!isRecordingDriveRef.current) {
-      recordedDriveBufferRef.current = [];
-      setRecordedDriveFramesCount(0);
-      setIsRecordingDrive(true);
-      if (!drivingModeRef.current) {
-        await handleToggleDrivingMode();
-      } else if (!isRunning) {
-        setIsRunning(true);
-      }
-      appendLog('info', '开始录制实时驾驶数据集（记录原始 4D FMCW 点云 + IMU + Rapier3D 物理真值）');
-      return;
+  // Recording is independent of the bounded live display cache.
+  const buildRecordingSnapshot = useCallback((): ManagedDataset | null => {
+    const template = recordingTemplateRef.current;
+    const frames = recordedDriveBufferRef.current.slice();
+    if (!template || frames.length === 0) return null;
+    const integrity = inspectDatasetIntegrity({ frames, hasIntensity: template.integrity.hasIntensity,
+      hasDoppler: template.integrity.hasDoppler, hasPerPointTimestamp: template.integrity.hasPerPointTimestamp,
+      hasRing: template.integrity.hasRing });
+    if (template.provenance === 'recorded_simulation' && frames.every((frame) => frame.referencePose && frame.gtQuality === 'exact_gt')) {
+      integrity.gtQuality = 'exact_gt';
+    } else if (template.provenance === 'derived' && integrity.hasGroundTruth) {
+      integrity.gtQuality = template.integrity.gtQuality;
     }
-
-    // Stop recording & lock immutable ManagedDataset into Dataset Center
-    setIsRecordingDrive(false);
-    const frames = recordedDriveBufferRef.current;
-    if (frames.length < 2) {
-      appendLog('warn', '录制帧数不足（至少需要 2 帧），未保存数据集');
-      return;
-    }
-
-    const worldCoords: number[] = [];
-    let totalPoints = 0;
-    for (const f of frames) {
-      totalPoints += f.points.length;
-      const p0 = f.referencePose?.position ?? { x: 0, y: 0, z: 0 };
-      const q = f.referencePose?.quaternion ?? quatIdentity();
-      for (let i = 0; i < f.points.length; i += 2) {
-        const pt = f.points[i];
-        const w = quatRotateVec(q, pt);
-        worldCoords.push(p0.x + w.x, p0.y + w.y, p0.z + w.z);
-      }
-    }
-    const accumArr = new Float32Array(worldCoords);
-    const dataHash = computeDataHash(accumArr);
-    const integrity = inspectDatasetIntegrity({
+    return {
+      ...template,
       frames,
-      hasIntensity: true,
-      hasDoppler: true,
-      hasPerPointTimestamp: true,
-      hasRing: true,
-    });
-    const durationSec = Math.max(0.1, frames[frames.length - 1].timestamp - frames[0].timestamp);
-    const tsTag = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
-    const newDs: ManagedDataset = {
-      id: `ds_drive_${scenePreset}_${Date.now()}`,
-      name: `驾驶录制_${WORLD_PRESET_META[scenePreset].nameZh}_${frames.length}帧_${tsTag}`,
-      sourceFormat: 'recorded_drive',
-      createdAt: new Date().toISOString(),
-      readOnly: true,
-      dataHash,
       frameCount: frames.length,
-      totalPoints,
-      durationSec,
+      totalPoints: frames.reduce((n, frame) => n + frame.points.length, 0),
+      durationSec: Math.max(0, frames[frames.length - 1].timestamp - frames[0].timestamp),
       integrity,
-      frames,
-      accumulatedPointsWorld: accumArr,
-      calibration: imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention),
     };
+  }, []);
 
-    setDatasets((prev) => [newDs, ...prev]);
-    setActiveDatasetId(newDs.id);
-    recordedDriveBufferRef.current = [];
-    setRecordedDriveFramesCount(0);
-    appendLog(
-      'info',
-      `驾驶数据集已锁定并保存至【数据中心】：${newDs.name} (${frames.length} 帧，${totalPoints} 点，Hash=${dataHash})`
-    );
-  }, [handleToggleDrivingMode, isRunning, scenePreset, lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention, appendLog]);
+  const handleToggleRecordDrive = useCallback(async () => {
+    if (recordingSaving || recordingTransitionRef.current) return;
+    recordingTransitionRef.current = true;
+    setRecordingSaving(true);
+    try {
+    if (!isRecordingDriveRef.current) {
+      const now = new Date();
+      const source = experimentMode === 'real_replay' || experimentMode === 'real_perturbation' ? activeDataset : null;
+      const template: ManagedDataset = {
+        id: `recording_${now.getTime()}`,
+        name: `${WORLD_PRESET_META[scenePreset].nameZh}_${now.toISOString().replace(/[:.]/g, '-')}`,
+        sourceFormat: 'recorded_drive', provenance: experimentMode === 'real_replay' || experimentMode === 'real_perturbation' ? 'derived' : 'recorded_simulation',
+        createdAt: now.toISOString(), readOnly: true, dataHash: 'pending',
+        frames: [], frameCount: 0, totalPoints: 0, durationSec: 0,
+        integrity: source?.integrity ?? inspectDatasetIntegrity({ frames: [], hasIntensity: true,
+          hasDoppler: lidarConfig.modality !== 'tof', hasPerPointTimestamp: lidarConfig.enablePerPointTimestamp, hasRing: true }),
+        calibration: source?.calibration ?? imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention),
+        recordingConfig: source ? source.recordingConfig : { scenePreset, seed, lidarConfig: { ...lidarConfig },
+          imuConfig: { ...imuConfig }, egoConfig: { ...egoConfig } },
+      };
+      recordedDriveBufferRef.current = [];
+      recordingTemplateRef.current = template;
+      recordingCommittedFramesRef.current = 0;
+      setLastRecordingDataset(null);
+      setRecordedDriveFramesCount(0);
+      try {
+        await beginRecording(template);
+        recordingPersistentRef.current = true;
+        setStorageNotice('录制中，每 16 帧自动保存一次；停止后保存全部剩余帧。');
+      } catch (err) {
+        recordingPersistentRef.current = false;
+        setStorageNotice(`自动保存不可用，录制完成后请导出文件：${String(err)}`);
+      }
+      isRecordingDriveRef.current = true;
+      setIsRecordingDrive(true);
+      if (appModeRef.current === 'play' && !drivingModeRef.current) await handleToggleDrivingMode();
+      else setIsRunning(true);
+      appendLog('info', '开始全量录制：点云、逐点时间、IMU、真值和估计轨迹。');
+      return;
+    }
+
+    isRecordingDriveRef.current = false;
+    setIsRecordingDrive(false);
+    setIsRunning(false);
+    const dataset = buildRecordingSnapshot();
+    if (!dataset) {
+      if (recordingTemplateRef.current) await deleteDataset(recordingTemplateRef.current.id).catch(() => undefined);
+      recordingTemplateRef.current = null;
+      await refreshStoredDatasets().catch(() => undefined);
+      setStorageNotice('本次录制没有帧。');
+      return;
+    }
+    setRecordingSaving(true);
+    setLastRecordingDataset(dataset);
+    setDatasets((prev) => [dataset, ...prev.filter((d) => d.id !== dataset.id)]);
+    setActiveDatasetId(dataset.id);
+    setStorageNotice(`正在保存完整录制，共 ${dataset.frameCount} 帧…`);
+    try {
+      const meta = await finalizeRecording(dataset);
+      const completed = { ...dataset, dataHash: meta.dataHash };
+      setLastRecordingDataset(completed);
+      setDatasets((prev) => [completed, ...prev.filter((d) => d.id !== completed.id)]);
+      await refreshStoredDatasets();
+      recordingCommittedFramesRef.current = dataset.frameCount;
+      setStorageNotice(`已完整保存 ${dataset.frameCount} 帧、${dataset.totalPoints.toLocaleString()} 点。可在数据中心恢复，或导出文件。`);
+      appendLog('info', `录制已保存：${dataset.frameCount} 帧，SHA-256 完整性校验已生成。`);
+    } catch (err) {
+      setStorageNotice(`本地保存失败，完整数据仍可导出：${err instanceof Error ? err.message : String(err)}`);
+      appendLog('error', '录制尚未完整持久化，请使用“导出完整序列”保存文件。');
+    } finally {
+      recordingTemplateRef.current = null;
+      recordedDriveBufferRef.current = [];
+    }
+    } finally {
+      recordingTransitionRef.current = false;
+      setRecordingSaving(false);
+    }
+  }, [recordingSaving, scenePreset, seed, lidarConfig, imuConfig, egoConfig, experimentMode, activeDataset,
+    handleToggleDrivingMode, buildRecordingSnapshot, refreshStoredDatasets, appendLog]);
+
+  const getExportDataset = useCallback((): ManagedDataset => {
+    const captured = isRecordingDriveRef.current ? buildRecordingSnapshot() : null;
+    if (captured) return captured;
+    if (lastRecordingDataset) return lastRecordingDataset;
+    return createRecordedDataset({ frames: recordedFrames, scenePreset, seed, lidarConfig, imuConfig, egoConfig });
+  }, [buildRecordingSnapshot, lastRecordingDataset, recordedFrames, scenePreset, seed, lidarConfig, imuConfig, egoConfig]);
+
+  const handleExportFullDataset = useCallback(async () => {
+    const dataset = getExportDataset();
+    if (!dataset.frameCount) throw new Error('没有可导出的数据。');
+    downloadDatasetArchive({ ...dataset, dataHash: await computeDatasetSha256(dataset) });
+    appendLog('info', `已发起完整序列下载：${dataset.frameCount} 帧。保存位置由浏览器下载设置决定。`);
+  }, [getExportDataset, appendLog]);
 
   // Clean Keyboard Input & Focus Isolation (never hijacks inputs; clears held keys on blur/visibilitychange!)
   useEffect(() => {
@@ -886,6 +1105,7 @@ export default function App() {
         e.preventDefault();
         setDrivingMode(false);
         setIsRunning(false);
+        setLayers((prev) => ({ ...prev, showLiveScan: true, showAccumulatedMap: true }));
         keysPressedRef.current.clear();
         appendLog('info', 'Esc 已退出驾驶模式');
         return;
@@ -937,7 +1157,8 @@ export default function App() {
   const stepOneFrame = useCallback(() => {
     const fIdx = frameCounterRef.current;
     const dt = 1 / Math.max(1, lidarConfig.scanRateHz);
-    const cal = imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention);
+    const cal = { ...imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention),
+      ...((experimentMode === 'real_replay' || experimentMode === 'real_perturbation') ? activeDataset?.calibration : {}) };
 
     // Mode A / Mode B: Stream real or perturbed dataset frames directly
     if ((experimentMode === 'real_replay' || experimentMode === 'real_perturbation') && activeDataset) {
@@ -948,13 +1169,13 @@ export default function App() {
       }
       const df = activeDataset.frames[fIdx];
       const pose = df.referencePose ?? prevEstPoseRef.current ?? { position: { x: 0, y: 0, z: 1.5 }, quaternion: quatIdentity() };
-      const truth = makeZeroTruth(fIdx, df.timestamp, pose);
-      if (df.referenceVelocityWorld) truth.velocityWorld = df.referenceVelocityWorld;
+      const { truth, scanTruth, gtQuality, velocityGroundTruthAvailable } =
+        replayReference(df, fIdx, pose, activeDataset.integrity.gtQuality);
 
       const out = slamRef.current.processFrame({
         frameIndex: fIdx,
         timestamp: df.timestamp,
-        dt: Math.max(0.02, fIdx > 0 ? df.timestamp - activeDataset.frames[fIdx - 1].timestamp : dt),
+        dt: fIdx > 0 ? df.timestamp - activeDataset.frames[fIdx - 1].timestamp : dt,
         scan: df.points,
         imuSamples: df.imuSamples,
         calibration: cal,
@@ -965,8 +1186,9 @@ export default function App() {
         prevTruth: prevTruthRef.current,
         slamOutput: out,
         prevEstPose: prevEstPoseRef.current,
-        scanTruth: [],
-        gtQuality: activeDataset.integrity.gtQuality,
+        scanTruth,
+        gtQuality,
+        velocityGroundTruthAvailable,
       });
 
       const rec: RecordedFrame = {
@@ -974,19 +1196,20 @@ export default function App() {
         timestamp: df.timestamp,
         truth,
         scan: df.points,
-        scanTruth: [],
+        scanTruth,
         imuSamples: df.imuSamples,
         slamOutput: out,
         evaluation: ev,
         dynamicObjectsSnapshot: [],
-        gtQuality: activeDataset.integrity.gtQuality,
+        gtQuality,
       };
+      captureRecordedFrame(rec, df);
       setRecordedFrames((prev) => [...prev, rec]);
       setViewFrameIndex(fIdx);
       setSampledRaysWorld(new Float32Array(0));
       if (out.mapPointsWorld) setAccumulatedMapPoints(out.mapPointsWorld);
       frameCounterRef.current = fIdx + 1;
-      prevTruthRef.current = truth;
+      prevTruthRef.current = gtQuality === 'no_gt' ? null : truth;
       prevEstPoseRef.current = out.pose;
       return;
     }
@@ -1114,6 +1337,7 @@ export default function App() {
         rng: rngRef.current,
         terrainPreset: scenePreset,
         terrainAmpM: worldDims.terrainAmplitudeM,
+        disableFlatGround: scenePreset === 'bistro_exterior',
         physicsDynamicStates: dynStates,
         usePhysicsEgoKinematics: true,
       });
@@ -1132,7 +1356,8 @@ export default function App() {
           rng: rngRef.current,
           terrainPreset: scenePreset,
           terrainAmpM: worldDims.terrainAmplitudeM,
-          physicsDynamicStates: dynStates,
+          disableFlatGround: scenePreset === 'bistro_exterior',
+        physicsDynamicStates: dynStates,
           usePhysicsEgoKinematics: true,
         });
         setSecondaryScan(scanResB.scan);
@@ -1217,17 +1442,7 @@ export default function App() {
         gtQuality: 'exact_gt',
       };
 
-      if (isRecordingDriveRef.current) {
-        recordedDriveBufferRef.current.push({
-          frameIndex: recordedDriveBufferRef.current.length,
-          timestamp: tSec,
-          points: scanRes.scan,
-          imuSamples,
-          referencePose: truth.pose,
-          referenceVelocityWorld: truth.velocityWorld,
-        });
-        setRecordedDriveFramesCount(recordedDriveBufferRef.current.length);
-      }
+      captureRecordedFrame(rec);
 
       if (telemetry.uavAborted) {
         setIsRunning(false);
@@ -1284,7 +1499,7 @@ export default function App() {
         experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'
           ? reconstructedWorld?.surfels
           : undefined,
-      disableFlatGround: experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality',
+      disableFlatGround: scenePreset === 'bistro_exterior' || experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality',
     });
 
     const imuSamples = imuSimRef.current.generateSamples(tSec - dt, tSec, fIdx, controllerRef.current, egoConfig, rngRef.current);
@@ -1333,6 +1548,7 @@ export default function App() {
       gtQuality: 'exact_gt',
     };
 
+    captureRecordedFrame(rec);
     setRecordedFrames((prev) => [...prev, rec]);
     setViewFrameIndex(fIdx);
     setSampledRaysWorld(scanRes.sampledRaysWorld);
@@ -1341,7 +1557,7 @@ export default function App() {
     frameCounterRef.current = fIdx + 1;
     prevTruthRef.current = truth;
     prevEstPoseRef.current = out.pose;
-  }, [lidarConfig, experimentMode, activeDataset, egoConfig, customObjects, scenePreset, worldDims.terrainAmplitudeM, reconstructedWorld, appendLog]);
+  }, [lidarConfig, experimentMode, activeDataset, egoConfig, customObjects, scenePreset, worldDims.terrainAmplitudeM, reconstructedWorld, appendLog, captureRecordedFrame]);
 
   // Non-overlapping simulation scheduler (never stacks ticks on software WebGL or heavy scenes; zero ray decimation)
   useEffect(() => {
@@ -1373,10 +1589,15 @@ export default function App() {
   }, [isRunning, playbackSpeed, lidarConfig.scanRateHz, stepOneFrame]);
 
   // Handlers for scene preset switch, Dual Mode, Challenges, Project Share, object CRUD, local bridge
-  const handleSelectScenePreset = (preset: ScenePresetId) => {
+  const handleSelectScenePreset = async (preset: ScenePresetId) => {
+    if (isRecordingDriveRef.current || recordingTransitionRef.current) {
+      appendLog('warn', '请先停止并保存当前录制，再切换场景。');
+      return;
+    }
     const meta = WORLD_PRESET_META[preset];
     const dims = { ...meta.defaultDims };
-    const newActors = buildDynamicActorsForPreset(preset, dims);
+    const newActors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
+    if (!newActors) return;
     const newEgo = createDefaultEgoConfig(preset);
     setScenePreset(preset);
     setWorldDims(dims);
@@ -1400,7 +1621,7 @@ export default function App() {
         dims,
         carrier: newEgo.carrierType,
         objects: newActors,
-        spawnPose: { position: { x: 0, y: 0, z: newEgo.carrierType === 'uav' ? 12 : 1.78 }, quaternion: quatIdentity() },
+        spawnPose: prevTruthRef.current?.pose,
       }).then(() => {
         setDrivingMode(true);
         setIsRunning(true);
@@ -1410,6 +1631,8 @@ export default function App() {
 
   const handleSwitchAppMode = useCallback(
     async (nextMode: AppMode) => {
+      if (recordingTransitionRef.current) return;
+      if (isRecordingDriveRef.current) await handleToggleRecordDrive();
       setAppMode(nextMode);
       if (nextMode === 'play') {
         setActiveView('workbench');
@@ -1427,14 +1650,16 @@ export default function App() {
         setActiveChallenge(null);
         setDrivingMode(false);
         setIsRunning(false);
+        setLayers((prev) => ({ ...prev, showLiveScan: true, showAccumulatedMap: true }));
         keysPressedRef.current.clear();
       }
     },
-    [syncPhysicsWorldFromCurrentScene]
+    [syncPhysicsWorldFromCurrentScene, handleToggleRecordDrive]
   );
 
   const handleStartChallenge = useCallback(
     async (id: ChallengeId) => {
+      if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
       const def = CHALLENGE_DEFINITIONS[id];
       const meta = WORLD_PRESET_META[def.scenePreset];
       const dims = { ...meta.defaultDims };
@@ -1555,6 +1780,7 @@ export default function App() {
   }, []);
 
   const handleSelectAlgorithm = (id: SlamAlgorithmId) => {
+    if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
     setAlgorithmId(id);
     resetSimulation({ algo: id });
   };
@@ -1597,7 +1823,7 @@ export default function App() {
       seed,
       worldDims,
       environment,
-      customSceneObjects: customObjects,
+      customSceneObjects: customObjects.filter((obj) => obj.importedAssetId !== BISTRO_ASSET_ID),
       egoConfig,
       lidarConfig,
       secondaryLidarConfig,
@@ -1611,14 +1837,17 @@ export default function App() {
 
   const handleLoadProjectFile = async (file: File) => {
     try {
+      if (isRecordingDriveRef.current || recordingTransitionRef.current) throw new Error('请先完成当前录制。');
       const snap = parseProjectSnapshotJson(await file.text());
+      const restoredObjects = await prepareSceneObjects(snap.scenePreset, snap.customSceneObjects ?? []);
+      if (!restoredObjects) return;
       setExperimentMode(snap.experimentMode);
       setScenePreset(snap.scenePreset);
       setSeed(snap.seed);
       setWorldDims(snap.worldDims);
       if (snap.environment) setEnvironment(snap.environment);
       if (snap.secondaryLidarConfig) setSecondaryLidarConfig(snap.secondaryLidarConfig);
-      setCustomObjects(snap.customSceneObjects ?? []);
+      setCustomObjects(restoredObjects);
       setEgoConfig(snap.egoConfig);
       setLidarConfig(snap.lidarConfig);
       setImuConfig(snap.imuConfig);
@@ -1628,12 +1857,17 @@ export default function App() {
         preset: snap.scenePreset,
         dims: snap.worldDims,
         seedVal: snap.seed,
-        objects: snap.customSceneObjects ?? [],
+        objects: restoredObjects,
+        lidar: snap.lidarConfig,
+        imu: snap.imuConfig,
         ego: snap.egoConfig,
         algo: snap.algorithmId,
         params: snap.slamParams,
         mode: snap.experimentMode,
       });
+      if (appModeRef.current === 'play' || drivingModeRef.current) {
+        await syncPhysicsWorldFromCurrentScene({ preset: snap.scenePreset, dims: snap.worldDims, objects: restoredObjects, carrier: snap.egoConfig.carrierType });
+      }
       appendLog('info', `已恢复工程快照 ${file.name}`);
     } catch (err) {
       appendLog('error', `恢复项目失败：${err instanceof Error ? err.message : String(err)}`);
@@ -1641,9 +1875,11 @@ export default function App() {
   };
 
   const handleCheckBridge = async () => {
+    const requestId = ++bridgeCheckId.current;
     setBridgeState((prev) => ({ ...prev, checking: true }));
     const client = new LocalBridgeClient(bridgeState.url, bridgeToken);
     const res = await client.checkHealth(2000);
+    if (requestId !== bridgeCheckId.current) return;
     if (res.ok) {
       setBridgeState((prev) => ({
         ...prev,
@@ -1682,10 +1918,10 @@ export default function App() {
   const gtPositions = useMemo(() => recordedFrames.map((f) => f.truth.pose.position), [recordedFrames]);
   const estPositions = useMemo(() => recordedFrames.map((f) => f.slamOutput.pose.position), [recordedFrames]);
   const evaluations = useMemo(() => recordedFrames.map((f) => f.evaluation), [recordedFrames]);
-  const gtTrajectory = useMemo(() => recordedFrames.map((f) => f.truth.pose), [recordedFrames]);
+  const gtTrajectory = useMemo(() => recordedFrames.some((f) => !f.evaluation.gtAvailable) ? [] : recordedFrames.map((f) => f.truth.pose), [recordedFrames]);
   const estTrajectory = useMemo(() => recordedFrames.map((f) => f.slamOutput.pose), [recordedFrames]);
 
-  const gtQuality: GroundTruthQuality = activeFrame?.gtQuality ?? 'exact_gt';
+  const gtQuality: GroundTruthQuality = !gtTrajectory.length ? 'no_gt' : activeFrame?.gtQuality ?? 'exact_gt';
   const summary = useMemo(
     () =>
       summarizeSequence({
@@ -1694,18 +1930,20 @@ export default function App() {
         evaluations,
         gtPositions,
         estPositions,
+        gtPoses: gtTrajectory,
+        estPoses: estTrajectory,
         degenerateFlags: recordedFrames.map((f) => f.slamOutput.isDegenerate),
         loopClosuresCount: recordedFrames.filter((f) => !!f.slamOutput.loopClosure).length,
         gtQuality,
         alignmentMode: 'none',
-        dataHash: activeDataset?.dataHash ?? `seed_${seed}`,
+        dataHash: (experimentMode === 'real_replay' || experimentMode === 'real_perturbation') ? activeDataset?.dataHash ?? 'unverified' : `live_seed_${seed}`,
         lastDopplerResiduals: activeFrame?.slamOutput.pointResiduals,
       }),
-    [algorithmId, evaluations, gtPositions, estPositions, recordedFrames, gtQuality, activeDataset, seed, activeFrame]
+    [algorithmId, evaluations, gtPositions, estPositions, gtTrajectory, estTrajectory, recordedFrames, gtQuality, activeDataset, seed, activeFrame, experimentMode]
   );
 
   const staticObjectsForViewport = useMemo(() => {
-    if (experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality') return [];
+    if (experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality' || experimentMode === 'real_replay' || experimentMode === 'real_perturbation') return [];
     return [...streamedStaticObjects, ...customObjects.filter((o) => !o.isDynamic)];
   }, [experimentMode, streamedStaticObjects, customObjects]);
 
@@ -1764,6 +2002,23 @@ export default function App() {
   };
 
   // PLAY MODE: Clean Full-Screen Interactive 4D LiDAR Driving & Challenge Sandbox
+  if (sceneLoading || sceneLoadError) {
+    return <main className="flex min-h-screen items-center justify-center bg-[#06101c] p-6 text-slate-100">
+      <section className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900/90 p-7 shadow-2xl">
+        <div className="mb-5 flex items-center gap-3 text-cyan-300"><Radar className="h-7 w-7" /><span className="font-semibold tracking-wide">FMCW-Sim</span></div>
+        <h1 className="text-2xl font-semibold">{sceneLoadError ? '街区未能加载' : 'Bistro · 写实街区'}</h1>
+        <p role={sceneLoadError ? 'alert' : 'status'} className="my-4 break-words text-sm leading-6 text-slate-300">{sceneLoadError || sceneLoading}</p>
+        {!sceneLoadError && <div aria-hidden="true" className="mb-5 h-1 animate-pulse rounded bg-cyan-500" />}
+        <p className="mb-5 text-xs leading-5 text-slate-400">首次打开需下载约 56 MiB 场景资源。载入后，车辆碰撞检测和激光扫描会使用同一份街区网格。</p>
+        <div className="flex flex-wrap gap-3">
+          {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset('bistro_exterior')}>重新加载</button>}
+          <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
+        </div>
+        <a href={`${import.meta.env.BASE_URL}assets/bistro/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型</a>
+      </section>
+    </main>;
+  }
+
   if (appMode === 'play') {
     const todOrder: TimeOfDayPreset[] = ['day', 'dusk', 'night'];
     return (
@@ -1788,6 +2043,7 @@ export default function App() {
           reconstructedSurfels={reconstructedWorld?.surfels ?? []}
           gtTrajectory={gtTrajectory}
           estTrajectory={estTrajectory}
+          externalTrajectory={externalComparison?.poses}
           plannedWaypoints={controllerRef.current.getPreviewPath()}
           physicsDebugColliders={physicsDebugColliders}
           physicsContactPoints={physicsTelemetry?.contactPoints ?? []}
@@ -1798,6 +2054,7 @@ export default function App() {
           onToggleZenMode={() => {}}
           simRunning={isRunning}
           playMode={true}
+          hideTerrain={scenePreset === 'bistro_exterior'}
           onRenderFps={setRenderFps}
           onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
           customRouteWaypoints={routeWaypoints}
@@ -1818,6 +2075,7 @@ export default function App() {
           onSelectScene={handleSelectScenePreset}
           carrierType={egoConfig.carrierType}
           onSelectCarrier={(nextType) => {
+            if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
             const nextEgo = { ...egoConfig, carrierType: nextType };
             setEgoConfig(nextEgo);
             if (physicsMgrRef.current) {
@@ -1870,27 +2128,14 @@ export default function App() {
           }}
           isRecordingDrive={isRecordingDrive}
           recordedDriveFramesCount={recordedDriveFramesCount}
-          sessionFramesCount={recordedFrames.length}
+          sessionFramesCount={isRecordingDrive ? recordedDriveFramesCount : lastRecordingDataset?.frameCount ?? recordedFrames.length}
           mapPointCount={Math.floor(accumulatedMapPoints.length / 3)}
           onToggleRecordDrive={() => {
             void handleToggleRecordDrive();
           }}
-          onExportRecordedDataset={() => {
-            const payload = exportRecordedSequenceJson({
-              scenePreset,
-              seed,
-              lidarConfig,
-              imuConfig,
-              egoConfig,
-              frames: recordedFrames,
-            });
-            triggerTextDownload(
-              `fmcw_sim_${scenePreset}_${recordedFrames.length}frames.fmcw4d.json`,
-              payload,
-              'application/json'
-            );
-            appendLog('info', `已导出 4D 采集序列数据集 (${recordedFrames.length} 帧)`);
-          }}
+          onExportRecordedDataset={handleExportFullDataset}
+          recordingSaving={recordingSaving}
+          storageNotice={storageNotice}
           onExportScanPcd={() => {
             const scan = activeFrame?.scan ?? [];
             triggerTextDownload(
@@ -1918,12 +2163,13 @@ export default function App() {
             appendLog('info', `已导出累积 3D 建图点云 .PCD (${Math.floor(accumulatedMapPoints.length / 3)} pts)`);
           }}
           onExportTrajectoryTum={() => {
+            const exportDataset = getExportDataset();
             const gtTum = exportTrajectoryToTum(
-              recordedFrames.map((f) => ({ timestamp: f.timestamp, pose: f.truth.pose })),
+              exportDataset.frames.filter((f) => f.referencePose).map((f) => ({ timestamp: f.timestamp, pose: f.referencePose! })),
               `FMCW-Sim Ground-Truth Trajectory (${scenePreset})`
             );
             const estTum = exportTrajectoryToTum(
-              recordedFrames.map((f) => ({ timestamp: f.timestamp, pose: f.slamOutput.pose })),
+              exportDataset.frames.filter((f) => f.estimatedPose).map((f) => ({ timestamp: f.timestamp, pose: f.estimatedPose! })),
               `FMCW-Sim SLAM Estimated Trajectory (${algorithmId})`
             );
             triggerTextDownload(`fmcw_gt_${scenePreset}.tum`, gtTum, 'text/plain');
@@ -1931,7 +2177,7 @@ export default function App() {
             appendLog('info', `已导出 GT 与 SLAM 轨迹 .TUM (${recordedFrames.length} 位姿)`);
           }}
           onExportImuCsv={() => {
-            const allImu = recordedFrames.flatMap((f) => f.imuSamples);
+            const allImu = getExportDataset().frames.flatMap((f) => f.imuSamples);
             triggerTextDownload(`fmcw_imu_${scenePreset}.csv`, exportImuToCsv(allImu), 'text/csv');
             appendLog('info', `已导出 IMU 惯导数据 .CSV (${allImu.length} 样本)`);
           }}
@@ -2040,7 +2286,16 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveView(item.id)}
+                onClick={() => {
+                  if (item.id === 'workbench') return setActiveView(item.id);
+                  if (recordingTransitionRef.current) return;
+                  if (isRecordingDriveRef.current) {
+                    void handleToggleRecordDrive().then(() => setActiveView(item.id));
+                  } else {
+                    setIsRunning(false);
+                    setActiveView(item.id);
+                  }
+                }}
                 className={`flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors ${
                   active
                     ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/70'
@@ -2060,6 +2315,7 @@ export default function App() {
             <>
               <button
                 type="button"
+                disabled={isRecordingDrive || recordingSaving}
                 onClick={handleToggleDrivingMode}
                 className={`flex items-center gap-1.5 whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
                   drivingMode
@@ -2080,6 +2336,13 @@ export default function App() {
                 </span>
               </button>
 
+              <button type="button" disabled={recordingSaving}
+                onClick={() => { void handleToggleRecordDrive(); }}
+                className={`flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${isRecordingDrive ? 'border-rose-400 bg-rose-600 text-white' : 'border-rose-700 bg-rose-950 text-rose-200'}`}
+                title={storageNotice}>
+                {isRecordingDrive ? <Square className="h-3 w-3 fill-current" /> : <Circle className="h-3 w-3" />}
+                {recordingSaving ? '保存中…' : isRecordingDrive ? `停止录制 · ${recordedDriveFramesCount}` : '录制序列'}
+              </button>
               <button
                 type="button"
                 onClick={() => setIsRunning((v) => !v)}
@@ -2147,6 +2410,12 @@ export default function App() {
           </button>
         </div>
       </header>
+      {externalComparison && activeView === 'workbench' && (
+        <div className="flex items-center justify-between gap-3 border-b border-purple-800 bg-purple-950/60 px-3 py-2 text-xs text-purple-200">
+          <span>紫色：{externalComparison.name} · {externalComparison.matched} 个时间匹配点 · {externalComparison.unmatched} 个未匹配。未做坐标对齐；右侧指标属于当前内置回放算法。</span>
+          <button className="shrink-0 underline" onClick={() => setExternalComparison(null)}>关闭对比</button>
+        </div>
+      )}
 
       {/* Main Content Workspace */}
       <main className="flex flex-1 overflow-hidden">
@@ -2158,6 +2427,14 @@ export default function App() {
                   locale={locale}
                   experimentMode={experimentMode}
                   onChangeExperimentMode={(mode) => {
+                    if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
+                    if ((mode === 'real_replay' || mode === 'real_perturbation') && !activeDataset?.frames.length) {
+                      setActiveView('datasets');
+                      setIsRunning(false);
+                      setStorageNotice('请先打开或导入一段观测序列。');
+                      return;
+                    }
+                    setDrivingMode(false);
                     setExperimentMode(mode);
                     resetSimulation({ mode });
                   }}
@@ -2165,11 +2442,13 @@ export default function App() {
                   onSelectScenePreset={handleSelectScenePreset}
                   worldDims={worldDims}
                   onChangeWorldDims={(dims) => {
+                    if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
                     setWorldDims(dims);
                     resetSimulation({ dims });
                   }}
                   seed={seed}
                   onChangeSeed={(s) => {
+                    if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
                     setSeed(s);
                     resetSimulation({ seedVal: s });
                   }}
@@ -2184,6 +2463,7 @@ export default function App() {
                   }
                   egoConfig={egoConfig}
                   onChangeEgoConfig={(cfg) => {
+                    if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
                     setEgoConfig(cfg);
                     if (cfg.mode === 'manual_drive') {
                       if (!drivingModeRef.current) {
@@ -2195,9 +2475,9 @@ export default function App() {
                     }
                   }}
                   lidarConfig={lidarConfig}
-                  onChangeLidarConfig={setLidarConfig}
+                  onChangeLidarConfig={(cfg) => { if (!isRecordingDrive && !recordingSaving) setLidarConfig(cfg); }}
                   imuConfig={imuConfig}
-                  onChangeImuConfig={setImuConfig}
+                  onChangeImuConfig={(cfg) => { if (!isRecordingDrive && !recordingSaving) setImuConfig(cfg); }}
                   onSaveProject={handleSaveProject}
                   onLoadProjectFile={handleLoadProjectFile}
                   onLog={(lvl, msg) => appendLog(lvl, msg)}
@@ -2238,6 +2518,7 @@ export default function App() {
                     reconstructedSurfels={reconstructedWorld?.surfels ?? []}
                     gtTrajectory={gtTrajectory}
                     estTrajectory={estTrajectory}
+                    externalTrajectory={externalComparison?.poses}
                     plannedWaypoints={controllerRef.current.getPreviewPath()}
                     physicsDebugColliders={physicsDebugColliders}
                     physicsContactPoints={physicsTelemetry?.contactPoints ?? []}
@@ -2247,7 +2528,7 @@ export default function App() {
                     zenMode={zenMode}
                     onToggleZenMode={() => setZenMode((v) => !v)}
                     simRunning={isRunning}
-                    hideTerrain={experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'}
+                    hideTerrain={scenePreset === 'bistro_exterior' || experimentMode !== 'synthetic_sim'}
                     onRenderFps={setRenderFps}
                     onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
                     customRouteWaypoints={routeWaypoints}
@@ -2319,6 +2600,9 @@ export default function App() {
 
                 {layers.multiViewportMode === 'triple_split' && (
                   <AuxPointCloudViewport
+                    layers={layers}
+                    externalTrajectory={externalComparison?.poses}
+                    dopplerSignConvention={lidarConfig.dopplerSignConvention}
                     locale={locale}
                     egoTruth={fallbackTruth}
                     latestScan={activeFrame?.scan ?? []}
@@ -2396,14 +2680,23 @@ export default function App() {
             datasets={datasets}
             activeDatasetId={activeDatasetId}
             reconstructedWorld={reconstructedWorld}
-            onAddDataset={(ds) => setDatasets((prev) => [ds, ...prev.filter((d) => d.id !== ds.id)])}
+            onAddDataset={handleAddDataset}
+            persistedDatasets={persistedDatasets}
+            recordingDatasetId={isRecordingDrive || recordingSaving ? recordingTemplateRef.current?.id : undefined}
+            onLoadPersistedDataset={handleLoadPersistedDataset}
+            onDeleteDataset={handleDeleteDataset}
+            onPersistDataset={handlePersistDataset}
+            storageNotice={storageNotice}
             onSelectDataset={setActiveDatasetId}
             onSetReconstructedWorld={setReconstructedWorld}
             onLaunchExperimentMode={(mode, dsId) => {
+              const dataset = datasets.find((item) => item.id === dsId);
+              if (!dataset?.frames.length) return;
+              setDrivingMode(false);
               setActiveDatasetId(dsId);
               setExperimentMode(mode);
               setActiveView('workbench');
-              setTimeout(() => resetSimulation({ mode }), 10);
+              resetSimulation({ mode, dataset });
             }}
           />
         )}
@@ -2415,7 +2708,13 @@ export default function App() {
             activeAlgorithmId={algorithmId}
             activeDatasetIntegrity={activeDataset?.integrity}
             bridgeConnected={bridgeState.connected}
+            activeExternalPluginId={activeExternalPluginId}
+            onActivateExternal={(plugin) => {
+              setActiveExternalPluginId(plugin.id);
+              setActiveView('export');
+            }}
             onActivateBuiltin={(id) => {
+              setActiveExternalPluginId(null);
               handleSelectAlgorithm(id);
               setActiveView('workbench');
             }}
@@ -2453,9 +2752,19 @@ export default function App() {
             bridgeState={bridgeState}
             bridgeToken={bridgeToken}
             onChangeBridgeToken={setBridgeToken}
-            onChangeBridgeUrl={(url) => setBridgeState((prev) => ({ ...prev, url }))}
+            onChangeBridgeUrl={(url) => {
+              ++bridgeCheckId.current;
+              setBridgeToken('');
+              setBridgeState({ url, connected: false, checking: false, health: null, lastError: null, lastCheckedAt: null });
+            }}
             onCheckBridge={handleCheckBridge}
             onSaveProject={handleSaveProject}
+            selectedDataset={activeDataset ?? undefined}
+            externalPlugins={algorithmPlugins.filter((plugin) => plugin.runtime !== 'builtin_ts')}
+            selectedExternalPluginId={activeExternalPluginId}
+            onExternalRunComplete={handleExternalRunComplete}
+            onImportExternalTrajectory={handleImportExternalTrajectory}
+            calibration={imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention)}
           />
         )}
 

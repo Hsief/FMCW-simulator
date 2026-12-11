@@ -61,7 +61,7 @@ function MiniLineChart({
       <div className="mb-1 flex items-center justify-between font-mono text-[10px]">
         <span className="text-slate-400">{title}</span>
         <span style={{ color }} className="font-semibold tabular-nums">
-          {latest.toFixed(3)} {unit}
+          {series.length ? `${latest.toFixed(3)} ${unit}` : 'N/A'}
         </span>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} className="h-[68px] w-full">
@@ -93,7 +93,7 @@ export const BottomTelemetryDock: React.FC<BottomTelemetryDockProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'charts' | 'console'>('charts');
 
-  const ateSeries = evaluations.map((e) => (e.gtAvailable ? e.atePositionError : 0));
+  const ateSeries = evaluations.every((e) => e.gtAvailable) ? evaluations.map((e) => e.atePositionError) : [];
   const dopSeries = evaluations.map((e) => e.meanDopplerResidual);
   const eigSeries = evaluations.map((e) => e.minEigenvalue);
   const rtSeries = evaluations.map((e) => e.runtimeMs);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ROS2 Bag / MCAP to FMCW-SLAM Studio Exporter & Live Bridge Playback Adapter.
+ROS2 Bag / MCAP reader skeleton. It opens a bag only; conversion/playback is not implemented.
 Requires local Ubuntu / WSL2 ROS2 environment (`rosbag2_py`, `sensor_msgs_py`).
 """
 
@@ -9,7 +9,7 @@ import os
 import sys
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description="Convert ROS2 Bag/MCAP PointCloud2 + Imu topics for FMCW-SLAM Studio")
     parser.add_argument("--bag", required=True, help="Path to ROS2 bag directory or .mcap file")
     parser.add_argument("--lidar-topic", default="/fmcw_lidar/points")
@@ -32,8 +32,9 @@ def main() -> None:
     converter_options = rosbag2_py.ConverterOptions("", "")
     reader = rosbag2_py.SequentialReader()
     reader.open(storage_options, converter_options)
-    print(f"Opened ROS2 bag: {args.bag} -> exporting {args.lidar_topic} and {args.imu_topic} to {args.out_dir}")
+    print(f"Opened ROS2 bag: {args.bag}. This skeleton does not export or stream messages yet.", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

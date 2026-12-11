@@ -11,7 +11,9 @@
  *  - Full Project Snapshot Save & Restore (.fmcwproj.json)
  */
 
+import { ImuSimulator } from './sensor';
 import { encodeLidarFrameBinary } from './bridgeClient';
+import { createRecordedDataset, serializeDatasetArchive } from './sequenceArchive';
 import type {
   BatchRunResult,
   EgoMotionConfig,
@@ -83,39 +85,7 @@ export function exportRecordedSequenceJson(params: {
   egoConfig: EgoMotionConfig;
   frames: RecordedFrame[];
 }): string {
-  return JSON.stringify(
-    {
-      format: 'fmcw-sim-dataset-v1',
-      exportedAt: new Date().toISOString(),
-      coordinateFrame: 'ROS REP-103 (+X forward, +Y left, +Z up)',
-      scenePreset: params.scenePreset,
-      seed: params.seed,
-      lidarConfig: params.lidarConfig,
-      imuConfig: params.imuConfig,
-      egoConfig: params.egoConfig,
-      frameCount: params.frames.length,
-      frames: params.frames.map((f) => ({
-        frameIndex: f.frameIndex,
-        timestamp: Number(f.timestamp.toFixed(6)),
-        groundTruthPose: f.truth.pose,
-        groundTruthVelocityWorld: f.truth.velocityWorld,
-        slamPose: f.slamOutput.pose,
-        pointCount: f.scan.length,
-        points: f.scan.map((p) => [
-          Number(p.x.toFixed(4)),
-          Number(p.y.toFixed(4)),
-          Number(p.z.toFixed(4)),
-          Number(p.intensity.toFixed(3)),
-          Number(p.doppler.toFixed(4)),
-          Number(p.timestamp.toFixed(6)),
-        ]),
-        imuCount: f.imuSamples.length,
-        imuSamples: f.imuSamples,
-      })),
-    },
-    null,
-    2
-  );
+  return serializeDatasetArchive(createRecordedDataset(params));
 }
 
 export function exportScanToPly(scan: LidarPoint[]): string {
@@ -188,6 +158,7 @@ export function exportCalibrationJson(lidarConfig: FmcwLidarConfig, imuConfig: I
       coordinate_frame: 'ROS REP-103 (+X forward, +Y left, +Z up)',
       quaternion_order: '[x, y, z, w]',
       doppler_convention: lidarConfig.dopplerSignConvention,
+      calibration: new ImuSimulator(imuConfig).getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention),
       carrier_mount: egoConfig?.mount ?? null,
       fmcw_lidar: lidarConfig,
       imu: imuConfig,
@@ -234,13 +205,13 @@ export function exportExperimentReportJson(params: {
 
 export function exportBatchResultsCsv(results: BatchRunResult[]): string {
   const lines = [
-    'label,algorithm_id,status,data_hash,frames,distance_m,ate_3d_rmse_m,ate_horiz_rmse_m,ate_max_m,ate_rot_rmse_deg,rpe_trans_rmse_m,rpe_10m_m,rpe_50m_m,endpoint_drift_m,endpoint_drift_pct,vel_rmse_mps,final_heading_drift_deg,mean_doppler_res_mps,min_eigenvalue_mean,cond_num_mean,degenerate_ratio,dynamic_f1,mean_runtime_ms,loop_closures',
+    'label,algorithm_id,status,data_hash,frames,distance_m,ate_3d_rmse_m,ate_horiz_rmse_m,ate_max_m,ate_rot_rmse_deg,rpe_trans_rmse_m,rpe_10m_m,rpe_50m_m,endpoint_drift_m,endpoint_drift_pct,vel_rmse_mps,final_heading_drift_deg,mean_doppler_res_mps,min_eigenvalue_mean,cond_num_mean,degenerate_ratio,dynamic_f1_micro,mean_runtime_ms,loop_closures,dynamic_precision_micro,dynamic_recall_micro,map_geom_error_m',
   ];
   const f = (v: number | null, d = 4) => (v === null ? 'N/A' : v.toFixed(d));
   for (const r of results) {
     const s = r.summary;
     lines.push(
-      `"${r.label}",${s.algorithmId},${r.status},${r.dataHash},${s.frameCount},${s.totalDistanceM.toFixed(3)},${f(s.ateRmse, 5)},${f(s.ateHorizontalRmse, 5)},${f(s.ateMax, 5)},${f(s.ateRotRmseDeg, 4)},${f(s.rpeTransRmse, 5)},${f(s.rpe10mTransRmse, 4)},${f(s.rpe50mTransRmse, 4)},${f(s.endpointDriftM, 4)},${f(s.endpointDriftPct, 2)},${f(s.velocityRmse, 5)},${f(s.finalHeadingDriftDeg, 4)},${s.meanDopplerResidual.toFixed(5)},${s.minEigenvalueMean.toFixed(3)},${s.conditionNumberMean.toFixed(2)},${s.degenerateFrameRatio.toFixed(4)},${f(s.dynamicF1, 4)},${s.meanRuntimeMs.toFixed(3)},${s.loopClosuresCount}`
+      `"${r.label.replace(/"/g, '""')}",${s.algorithmId},${r.status},${r.dataHash},${s.frameCount},${s.totalDistanceM.toFixed(3)},${f(s.ateRmse, 5)},${f(s.ateHorizontalRmse, 5)},${f(s.ateMax, 5)},${f(s.ateRotRmseDeg, 4)},${f(s.rpeTransRmse, 5)},${f(s.rpe10mTransRmse, 4)},${f(s.rpe50mTransRmse, 4)},${f(s.endpointDriftM, 4)},${f(s.endpointDriftPct, 2)},${f(s.velocityRmse, 5)},${f(s.finalHeadingDriftDeg, 4)},${s.meanDopplerResidual.toFixed(5)},${s.minEigenvalueMean.toFixed(3)},${s.conditionNumberMean.toFixed(2)},${s.degenerateFrameRatio.toFixed(4)},${f(s.dynamicF1, 4)},${s.meanRuntimeMs.toFixed(3)},${s.loopClosuresCount},${f(s.dynamicPrecisionMean, 4)},${f(s.dynamicRecallMean, 4)},${f(s.mapGeomErrorM, 5)}`
     );
   }
   return `${lines.join('\n')}\n`;
@@ -354,7 +325,7 @@ export function triggerTextDownload(filename: string, content: string, mimeType 
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function triggerBinaryDownload(filename: string, buffer: ArrayBuffer): void {
@@ -366,5 +337,5 @@ export function triggerBinaryDownload(filename: string, buffer: ArrayBuffer): vo
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

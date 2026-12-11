@@ -3,11 +3,11 @@
  *
  * CRITICAL SCIENTIFIC GUARANTEE:
  * When comparing multiple SLAM algorithms under identical scene/sensor/seed settings,
- * sensor scans and IMU streams are generated ONCE into a LockedObservationSequence (with FNV-1a dataHash)
+ * sensor scans and IMU streams are generated ONCE into a LockedObservationSequence (with complete canonical SHA-256 dataHash)
  * and fed identically into every compared algorithm — NEVER re-sampled per algorithm.
  */
 
-import { computeDataHash } from './dataset';
+import { hashCanonicalRecords } from './observationHash';
 import { evaluateFrame, summarizeSequence } from './evaluation';
 import { SeededRandom } from './math';
 import {
@@ -19,7 +19,7 @@ import {
   createDefaultSlamParams,
   createVehicleObject,
 } from './scenes';
-import { ImuSimulator, simulateFmcwScan } from './sensor';
+import { ImuSimulator, simulateFmcwScan, type FmcwScanSimulationResult } from './sensor';
 import { createSlamAlgorithm } from './slam/algorithms';
 import { WORLD_PRESET_META, WorldChunkManager } from './world';
 import type {
@@ -35,6 +35,7 @@ import type {
   LidarPoint,
   LidarPointTruth,
   Pose6D,
+  SceneObject,
   ScenePresetId,
   SensorCalibration,
   SlamAlgorithmId,
@@ -51,6 +52,7 @@ export interface LockedObservationFrame {
   scan: LidarPoint[];
   scanTruth: LidarPointTruth[];
   imuSamples: ImuSample[];
+  motionSampling?: FmcwScanSimulationResult['motionSampling'];
 }
 
 export interface LockedObservationSequence {
@@ -60,8 +62,12 @@ export interface LockedObservationSequence {
   frames: LockedObservationFrame[];
 }
 
-/** Generate an immutable, bit-for-bit deterministic sensor observation sequence for fair algorithm comparison */
-export function generateLockedObservationSequence(spec: BatchRunSpec): LockedObservationSequence {
+/** Generate shared observations; full canonical records are hashed without numeric rounding. */
+export function generateLockedObservationSequence(spec: BatchRunSpec, sceneObject?: SceneObject): LockedObservationSequence {
+  const bistro = spec.scenePreset === 'bistro_exterior';
+  if (bistro && (!sceneObject?.triMeshData || sceneObject.triMeshData.vertices.length < 9 || sceneObject.triMeshData.indices.length < 3)) {
+    throw new Error('Bistro batch execution requires its loaded triangle mesh. Load the scene asset before starting the worker.');
+  }
   const meta = WORLD_PRESET_META[spec.scenePreset];
   const dims = { ...meta.defaultDims, ...(spec.worldDims ?? {}) };
   const chunkMgr = new WorldChunkManager(spec.scenePreset, spec.seed, dims);
@@ -99,7 +105,6 @@ export function generateLockedObservationSequence(spec: BatchRunSpec): LockedObs
   const dt = 1 / Math.max(1, spec.lidarConfig.scanRateHz);
 
   const frames: LockedObservationFrame[] = [];
-  const hashSample: number[] = [];
 
   for (let f = 0; f < spec.totalFrames; f++) {
     const t = f * dt;
@@ -108,29 +113,36 @@ export function generateLockedObservationSequence(spec: BatchRunSpec): LockedObs
       truth.pose.position,
       spec.lidarConfig.maxRange + dims.chunkSizeM * 0.6
     );
-    const { scan, truth: scanTruth } = simulateFmcwScan({
+    const { scan, truth: scanTruth, motionSampling } = simulateFmcwScan({
       frameIndex: f,
       frameTimestamp: t,
       egoTruthAtStart: truth,
       trajectoryController: controller,
       egoConfig: spec.egoConfig,
-      sceneObjects: [...chunkStatic, ...dynamicActors],
+      sceneObjects: bistro ? [sceneObject!, ...dynamicActors] : [...chunkStatic, ...dynamicActors],
+      disableFlatGround: bistro,
       lidarConfig: spec.lidarConfig,
       rng,
       terrainPreset: spec.scenePreset,
       terrainAmpM: dims.terrainAmplitudeM,
     });
     const imuSamples = f === 0 ? [] : imuSim.generateSamples(t - dt, t, f, controller, spec.egoConfig, rng);
-    frames.push({ frameIndex: f, timestamp: t, dt, truth, scan, scanTruth, imuSamples });
-
-    for (let i = 0; i < Math.min(12, scan.length); i++) {
-      hashSample.push(scan[i].x, scan[i].y, scan[i].doppler);
-    }
+    frames.push({ frameIndex: f, timestamp: t, dt, truth, scan, scanTruth, imuSamples, motionSampling });
   }
 
   return {
     cacheKey: `${spec.scenePreset}_${spec.seed}_${spec.totalFrames}`,
-    dataHash: computeDataHash(hashSample),
+    dataHash: hashCanonicalRecords({
+      schema: 'fmcw-locked-observation-v2',
+      calibration,
+      scenePreset: spec.scenePreset,
+      seed: spec.seed,
+      lidarConfig: spec.lidarConfig,
+      imuConfig: spec.imuConfig,
+      egoConfig: spec.egoConfig,
+      worldDims: dims,
+      extraDynamicVehicles: spec.extraDynamicVehicles ?? 0,
+    }, frames),
     calibration,
     frames,
   };
@@ -146,11 +158,15 @@ export function runSingleBatchSpec(
     const seq = lockedSeq ?? generateLockedObservationSequence(spec);
     const algo = createSlamAlgorithm(spec.algorithmId);
     if (algo.initialize) algo.initialize(seq.calibration, spec.slamParams);
+    // Declared benchmark prior: all solvers receive the same exact initial pose.
+    // No subsequent pose/velocity/point labels are passed into processFrame.
     algo.reset(seq.frames[0].truth.pose, spec.slamParams);
 
     const evaluations: FrameEvaluation[] = [];
     const gtPositions: Vec3[] = [];
     const estPositions: Vec3[] = [];
+    const gtPoses: Pose6D[] = [];
+    const estPoses: Pose6D[] = [];
     const degenerateFlags: boolean[] = [];
     let prevTruth: GroundTruthState | null = null;
     let prevEstPose: Pose6D | null = null;
@@ -183,11 +199,14 @@ export function runSingleBatchSpec(
       evaluations.push(ev);
       gtPositions.push({ ...fr.truth.pose.position });
       estPositions.push({ ...out.pose.position });
+      gtPoses.push(structuredClone(fr.truth.pose));
+      estPoses.push(structuredClone(out.pose));
       degenerateFlags.push(out.isDegenerate);
 
       if (out.correctedTrajectory && out.correctedTrajectory.length === estPositions.length) {
         for (let i = 0; i < estPositions.length; i++) {
           estPositions[i] = { ...out.correctedTrajectory[i].position };
+          estPoses[i] = structuredClone(out.correctedTrajectory[i]);
           const dx = gtPositions[i].x - estPositions[i].x;
           const dy = gtPositions[i].y - estPositions[i].y;
           const dz = gtPositions[i].z - estPositions[i].z;
@@ -212,6 +231,8 @@ export function runSingleBatchSpec(
       evaluations,
       gtPositions,
       estPositions,
+      gtPoses,
+      estPoses,
       degenerateFlags,
       loopClosuresCount,
       gtQuality: 'exact_gt',
@@ -258,7 +279,8 @@ export function runSingleBatchSpec(
 /** Run a full batch queue sharing LockedObservationSequence across specs with identical observation signatures! */
 export function runLockedBatchSuite(
   specs: BatchRunSpec[],
-  onProgress?: (runIdx: number, totalRuns: number, label: string, frame: number, totalFrames: number) => void
+  onProgress?: (runIdx: number, totalRuns: number, label: string, frame: number, totalFrames: number) => void,
+  sceneObject?: SceneObject,
 ): BatchRunResult[] {
   const lockedCache = new Map<string, LockedObservationSequence>();
   const results: BatchRunResult[] = [];
@@ -277,7 +299,7 @@ export function runLockedBatchSuite(
     });
     let seq = lockedCache.get(obsKey);
     if (!seq) {
-      seq = generateLockedObservationSequence(spec);
+      seq = generateLockedObservationSequence(spec, sceneObject);
       lockedCache.set(obsKey, seq);
     }
     const res = runSingleBatchSpec(
@@ -310,7 +332,7 @@ export const EXPERIMENT_TEMPLATES: ExperimentTemplateInfo[] = [
   {
     id: 'noise_sensitivity',
     name: '测距 / Doppler 噪声与零偏敏感性扫描',
-    description: '系统扫描不同测距噪声、多普勒噪声与速度零偏对 FMCW-LIO 精度的影响。',
+    description: '系统扫描不同测距噪声、多普勒噪声与速度零偏对 Reference Doppler–IMU 精度的影响。',
   },
   {
     id: 'dynamic_environment',
@@ -356,8 +378,6 @@ export function buildBatchSpecsFromTemplate(params: {
 
   const batchLidar: FmcwLidarConfig = {
     ...lidarConfig,
-    rings: Math.min(lidarConfig.rings, 12),
-    azimuthSamples: Math.min(lidarConfig.azimuthSamples, 84),
   };
 
   if (templateId === 'multi_algo_compare') {
@@ -502,7 +522,7 @@ export function buildBatchSpecsFromTemplate(params: {
     },
     {
       id: 'abl_full_lio',
-      label: 'A3: 完整 FMCW-LIO (+IMU 融合)',
+      label: 'A3: 完整 Reference Doppler–IMU (+IMU 融合)',
       scenePreset: currentScene,
       seed,
       totalFrames: frames,

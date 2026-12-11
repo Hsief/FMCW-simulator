@@ -123,17 +123,19 @@ export function disposeObject3DResources(root: THREE.Object3D): void {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (mesh.userData?.isSharedAsset) return;
-    if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+    if (mesh.geometry && !mesh.geometry.userData?.isSharedAsset && typeof mesh.geometry.dispose === 'function') {
       mesh.geometry.dispose();
     }
     const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
     for (const m of mats) {
       if (!m || m.userData?.isSharedAsset) continue;
       const std = m as THREE.MeshStandardMaterial;
-      if (std.map && !sharedTextures.has(std.map)) std.map.dispose();
-      if (std.normalMap && !sharedTextures.has(std.normalMap)) std.normalMap.dispose();
-      if (std.roughnessMap && !sharedTextures.has(std.roughnessMap)) std.roughnessMap.dispose();
-      if (std.emissiveMap && !sharedTextures.has(std.emissiveMap)) std.emissiveMap.dispose();
+      if (!m.userData?.sharedTextures) {
+        if (std.map && !sharedTextures.has(std.map)) std.map.dispose();
+        if (std.normalMap && !sharedTextures.has(std.normalMap)) std.normalMap.dispose();
+        if (std.roughnessMap && !sharedTextures.has(std.roughnessMap)) std.roughnessMap.dispose();
+        if (std.emissiveMap && !sharedTextures.has(std.emissiveMap)) std.emissiveMap.dispose();
+      }
       m.dispose();
     }
   });
@@ -285,7 +287,7 @@ export function extractTriMeshFromObject3D(
   root: THREE.Object3D,
   reflectivity = 0.72,
   materialTag = 'imported_mesh',
-  maxTriangles = 40000
+  maxTriangles = Number.POSITIVE_INFINITY
 ): TriMeshData {
   root.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -294,7 +296,6 @@ export function extractTriMeshFromObject3D(
   let triCount = 0;
 
   root.traverse((node) => {
-    if (triCount >= maxTriangles) return;
     if ((node as THREE.Mesh).isMesh) {
       const mesh = node as THREE.Mesh;
       if (!mesh.geometry || !mesh.geometry.attributes.position) return;
@@ -303,12 +304,17 @@ export function extractTriMeshFromObject3D(
       cloned.applyMatrix4(relMat);
       const count = cloned.index ? cloned.index.count / 3 : cloned.attributes.position.count / 3;
       triCount += count;
+      if (triCount > maxTriangles) {
+        cloned.dispose();
+        geos.forEach((geo) => geo.dispose());
+        throw new Error(`Imported geometry exceeds the explicit ${maxTriangles} triangle limit. Simplify the asset before import; partial geometry is not used.`);
+      }
       geos.push(cloned);
     }
   });
 
   if (geos.length === 0) {
-    return mergeBufferGeometriesToTriMesh([new THREE.BoxGeometry(1, 1, 1)], reflectivity, materialTag);
+    throw new Error('The imported scene contains no triangle geometry.');
   }
   return mergeBufferGeometriesToTriMesh(geos, reflectivity, materialTag);
 }
@@ -1347,7 +1353,26 @@ export function buildHighFidelityObjectMesh(
 
   if (obj.importedAssetId && importedMeshes[obj.importedAssetId]) {
     const clone = importedMeshes[obj.importedAssetId].clone(true);
-    clone.scale.set(obj.scale?.x ?? 1, obj.scale?.y ?? 1, obj.scale?.z ?? 1);
+    clone.scale.multiply(new THREE.Vector3(obj.scale?.x ?? 1, obj.scale?.y ?? 1, obj.scale?.z ?? 1));
+    clone.traverse((node) => {
+      if (!(node as THREE.Mesh).isMesh) return;
+      const mesh = node as THREE.Mesh;
+      mesh.geometry.userData.isSharedAsset = true;
+      // Each view owns its material controls; cached geometry and textures stay alive.
+      mesh.userData.isSharedAsset = false;
+      const cloneMaterial = (source: THREE.Material) => {
+        const material = source.clone() as THREE.MeshStandardMaterial;
+        material.userData = { ...material.userData, isSharedAsset: false, sharedTextures: true };
+        material.wireframe = wireframe;
+        material.transparent = translucent || source.transparent;
+        material.opacity = source.opacity * opacity;
+        material.depthWrite = !translucent && source.depthWrite;
+        return material;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(cloneMaterial) : cloneMaterial(mesh.material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    });
     group.add(clone);
     return group;
   }

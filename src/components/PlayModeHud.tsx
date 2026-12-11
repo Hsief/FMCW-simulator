@@ -33,6 +33,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { meshRelief } from '../core/meshRelief';
 import { CHALLENGE_DEFINITIONS, CHALLENGE_LIST, type ChallengeId, type ChallengeRuntimeState } from '../core/challenges';
 import type { LoadedAssetStats } from '../core/assetManager';
 import type { RuntimePerformanceSnapshot } from '../core/performance';
@@ -95,7 +96,9 @@ interface PlayModeHudProps {
   sessionFramesCount: number;
   mapPointCount: number;
   onToggleRecordDrive: () => void;
-  onExportRecordedDataset: () => void;
+  onExportRecordedDataset: () => void | Promise<void>;
+  recordingSaving?: boolean;
+  storageNotice?: string;
   onExportScanPcd: () => void;
   onExportScanCsv: () => void;
   onExportMapPcd: () => void;
@@ -123,6 +126,7 @@ interface PlayModeHudProps {
 }
 
 const WORLD_IDS: ScenePresetId[] = [
+  'bistro_exterior',
   'large_city',
   'mountain_terrain',
   'highway',
@@ -183,6 +187,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   mapPointCount,
   onToggleRecordDrive,
   onExportRecordedDataset,
+  recordingSaving = false,
+  storageNotice,
   onExportScanPcd,
   onExportScanCsv,
   onExportMapPcd,
@@ -215,6 +221,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   const [saveOpen, setSaveOpen] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const prevRecordingRef = useRef(false);
   const minimapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const routeMapCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -253,7 +261,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     const h = canvas.height;
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const rangeM = 110;
+    const rangeM = scenePreset === 'bistro_exterior' ? 48 : 110;
     const scale = (Math.min(w, h) * 0.45) / rangeM;
 
     ctx.fillStyle = '#060B14';
@@ -262,7 +270,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     // Subtle radar rings
     ctx.strokeStyle = '#15243B';
     ctx.lineWidth = 1;
-    for (const r of [35, 70, 105]) {
+    for (const r of [rangeM / 3, rangeM * 2 / 3, rangeM]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
       ctx.stroke();
@@ -282,6 +290,18 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       if (Math.abs(dx) > rangeM + 20 || Math.abs(dy) > rangeM + 20) continue;
       const sx = cx - dy * scale;
       const sy = cy - dx * scale;
+      if (o.kind === 'custom_mesh' && o.triMeshData) {
+        const relief = meshRelief(o.triMeshData, o.rotationEuler);
+        if (relief) {
+          // Relief uses +X right, +Y up. Both driving maps point +X upward.
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(-Math.PI / 2);
+          ctx.drawImage(relief.canvas, relief.minX * scale, -relief.maxY * scale, relief.width * scale, relief.height * scale);
+          ctx.restore();
+          continue;
+        }
+      }
       const bw = Math.max(2, o.dimensions.y * scale);
       const bh = Math.max(2, o.dimensions.x * scale);
       ctx.fillRect(sx - bw * 0.5, sy - bh * 0.5, bw, bh);
@@ -387,7 +407,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   }, [egoTruth, staticObjects, dynamicStates, gtTrajectory, estTrajectory, activeDef, activeChallenge, routeWaypoints, routeClosedLoop, routeActiveIdx]);
 
   // Render Interactive 2D Click-to-Draw Route Planner Map when Route popover is open
-  const routeMapRangeM = 165;
+  const routeMapRangeM = scenePreset === 'bistro_exterior' ? 72 : 165;
   useEffect(() => {
     if (!routeOpen) return;
     const canvas = routeMapCanvasRef.current;
@@ -441,6 +461,18 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       if (Math.abs(dx) > routeMapRangeM * 1.4 || Math.abs(dy) > routeMapRangeM * 1.4) continue;
       const sx = cx - dy * scale;
       const sy = cy - dx * scale;
+      if (o.kind === 'custom_mesh' && o.triMeshData) {
+        const relief = meshRelief(o.triMeshData, o.rotationEuler);
+        if (relief) {
+          // Relief uses +X right, +Y up. Both driving maps point +X upward.
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(-Math.PI / 2);
+          ctx.drawImage(relief.canvas, relief.minX * scale, -relief.maxY * scale, relief.width * scale, relief.height * scale);
+          ctx.restore();
+          continue;
+        }
+      }
       const bw = Math.max(2, o.dimensions.y * scale);
       const bh = Math.max(2, o.dimensions.x * scale);
       ctx.fillRect(sx - bw * 0.5, sy - bh * 0.5, bw, bh);
@@ -737,6 +769,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
           <button
             type="button"
             onClick={onToggleRecordDrive}
+            disabled={recordingSaving}
             className={`flex items-center gap-1 rounded border px-1.5 py-1 text-[11px] font-semibold transition-colors ${
               isRecordingDrive
                 ? 'border-rose-400 bg-rose-700 text-white'
@@ -1292,7 +1325,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
 
           <div className="mb-2.5 grid grid-cols-3 gap-1.5 font-mono text-[10px] tabular-nums">
             <div className="rounded bg-slate-900 p-1.5">
-              <div className="text-slate-500">{locale === 'zh' ? '已缓存帧' : 'FRAMES'}</div>
+              <div className="text-slate-500">{locale === 'zh' ? '可导出帧' : 'EXPORT FRAMES'}</div>
               <div className="font-bold text-cyan-300">{sessionFramesCount}</div>
             </div>
             <div className="rounded bg-slate-900 p-1.5">
@@ -1305,6 +1338,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             </div>
           </div>
 
+          {storageNotice && <p className="mb-2 text-[11px] leading-relaxed text-slate-300">{storageNotice}</p>}
+          {exportError && <p role="alert" className="mb-2 text-[11px] text-rose-300">{exportError}</p>}
           {savedNotice && (
             <div className="mb-2 flex items-center gap-1.5 rounded border border-emerald-500/50 bg-emerald-950/80 px-2 py-1 text-[11px] text-emerald-200">
               <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -1316,6 +1351,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             <button
               type="button"
               onClick={onToggleRecordDrive}
+              disabled={recordingSaving}
               className={`flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
                 isRecordingDrive
                   ? 'bg-rose-600 text-white hover:bg-rose-500'
@@ -1336,15 +1372,22 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                onExportRecordedDataset();
-                notifySaved(locale === 'zh' ? '已下载 4D 采集数据集 (.fmcw4d.json)' : 'Downloaded 4D Dataset (.fmcw4d.json)');
+              disabled={exportBusy || sessionFramesCount === 0}
+              onClick={async () => {
+                setExportBusy(true);
+                setExportError(null);
+                try {
+                  await onExportRecordedDataset();
+                  notifySaved(locale === 'zh' ? '已发起下载，请在浏览器下载列表查看文件。' : 'Download started. Check your browser downloads.');
+                } catch (err) {
+                  setExportError(err instanceof Error ? err.message : String(err));
+                } finally { setExportBusy(false); }
               }}
-              className="flex items-center justify-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              className="flex items-center justify-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
               <span>
-                {locale === 'zh'
+                {exportBusy ? (locale === 'zh' ? '正在校验并准备下载…' : 'Verifying and preparing download…') : locale === 'zh'
                   ? `保存完整 4D 序列数据集 (.fmcw4d.json · ${sessionFramesCount}帧)`
                   : `Save Full 4D Sequence (.fmcw4d.json · ${sessionFramesCount}f)`}
               </span>

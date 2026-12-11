@@ -1,7 +1,7 @@
 /**
  * Pluggable Algorithm Hub Registry & Capability Declaration Engine.
  * Manages:
- *  1. Built-in JS/TS verified baseline & advanced FMCW-SLAM algorithms (7 real algorithms)
+ *  1. Built-in JS/TS reference algorithms
  *  2. Python Local Algorithm plugins (executed via Local Bridge Service)
  *  3. C++ Local Executable / Service plugins (e.g., FMCW-LIO, FAST-LIO2, KISS-ICP)
  *  4. ROS1 / ROS2 / Docker external algorithm containers
@@ -104,11 +104,11 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
   {
     id: 'builtin_lidar_imu_fusion',
     builtinId: 'lidar_imu_fusion',
-    name: 'FMCW LiDAR-IMU 紧耦合融合 (FMCW-LIO)',
-    shortName: 'FMCW-LIO',
+    name: 'Reference Doppler–IMU（浏览器参考实现）',
+    shortName: 'Ref. Doppler–IMU',
     version: '1.3.0',
     runtime: 'builtin_ts',
-    description: 'IMU 陀螺仪/加速度计中值预积分先验 + 外参变换 + 动态剔除 + 几何-多普勒紧耦合优化。',
+    description: '本项目 TypeScript 参考融合实现，使用 IMU、几何及 Doppler；不是官方 FMCW-LIO 代码复现。',
     capabilities: {
       usesDoppler: true,
       usesImu: true,
@@ -126,7 +126,7 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
     shortName: 'Submap+Loop+PGO',
     version: '1.3.0',
     runtime: 'builtin_ts',
-    description: '完整前端 FMCW-LIO + 关键帧滑窗子图 + 空间回环匹配 + 全局 6-DOF 位姿图优化(PGO)。',
+    description: '本项目参考 Doppler–IMU 前端、关键帧子图与回环位姿图实验实现。',
     capabilities: {
       usesDoppler: true,
       usesImu: true,
@@ -137,15 +137,27 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
     },
     status: 'ready',
   },
-  // External research algorithms via Local Bridge Service (honestly marked requires_bridge!)
+  {
+    id: 'ref_external_doppler',
+    name: 'Reference Doppler Translation (Python)',
+    shortName: 'Ref. Doppler [Py]',
+    version: '2.0.0',
+    runtime: 'python_local',
+    description: '可运行的纯 Python Cauchy IRLS 多普勒平移里程计示例。固定姿态，不融合 IMU、不建图；不是官方 FMCW-LIO 或 DICP。',
+    command: 'python3 bridge/sample_external_slam.py',
+    workingDir: '.',
+    outputDir: './outputs/reference_doppler',
+    capabilities: { usesDoppler: true, usesImu: false, outputsMap: false, outputsVelocity: true, outputsDynamicMask: false, supportsLoopClosure: false },
+    status: 'requires_bridge',
+  },
+  // Upstream integrations are planned until a real NDJSON adapter and native validation are supplied.
   {
     id: 'ext_fmcw_lio_cpp',
     name: 'FMCW-LIO (C++ / ROS2 External Node)',
     shortName: 'FMCW-LIO [C++]',
     version: '2.0.0-ext',
     runtime: 'ros_docker',
-    description: '外部 C++ / ROS2 FMCW-LIO 节点，通过本地桥接服务接收二进制点云流与 IMU 话题并返回 6-DOF 位姿。',
-    command: 'ros2 launch fmcw_lio mapping.launch.py use_doppler:=true',
+    description: '官方 FMCW-LIO 适配尚未提供；需要用户安装原仓库并编写 NDJSON/ROS 包装器。当前不可运行。',
     workingDir: '~/workspaces/fmcw_lio_ws',
     outputDir: './outputs/fmcw_lio',
     capabilities: {
@@ -156,7 +168,7 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
       outputsDynamicMask: true,
       supportsLoopClosure: false,
     },
-    status: 'requires_bridge',
+    status: 'unimplemented',
   },
   {
     id: 'ext_fast_lio2',
@@ -164,8 +176,7 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
     shortName: 'FAST-LIO2 [C++]',
     version: '1.0.0-ext',
     runtime: 'cpp_local',
-    description: '紧耦合迭代卡尔曼滤波 ikd-Tree LiDAR-IMU 里程计（无 Doppler 通道），通过本地桥接执行。',
-    command: './build/fastlio_mapping --config config/fmcw_studio.yaml',
+    description: '官方 FAST-LIO2 适配尚未提供；不是随项目附带的可运行基线。',
     workingDir: '~/workspaces/fast_lio2',
     outputDir: './outputs/fast_lio2',
     capabilities: {
@@ -176,7 +187,7 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
       outputsDynamicMask: false,
       supportsLoopClosure: false,
     },
-    status: 'requires_bridge',
+    status: 'unimplemented',
   },
   {
     id: 'ext_kiss_icp_py',
@@ -184,8 +195,7 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
     shortName: 'KISS-ICP [Py]',
     version: '1.1.0-ext',
     runtime: 'python_local',
-    description: '自适应阈值恒速模型纯几何点云里程计（Python 本地进程，无需 Doppler/IMU）。',
-    command: 'python3 bridge/example_python_algo.py --mode kiss_icp',
+    description: '官方 KISS-ICP 适配尚未提供；本项目 Doppler 示例不代表 KISS-ICP。',
     workingDir: './bridge',
     outputDir: './outputs/kiss_icp',
     capabilities: {
@@ -196,7 +206,7 @@ export const DEFAULT_ALGORITHM_PLUGINS: AlgorithmPluginEntry[] = [
       outputsDynamicMask: false,
       supportsLoopClosure: false,
     },
-    status: 'requires_bridge',
+    status: 'unimplemented',
   },
   {
     id: 'ext_wasm_simd_reserved',
@@ -224,7 +234,7 @@ export function checkAlgorithmDatasetCompatibility(
 ): { compatible: boolean; warnings: string[] } {
   const warnings: string[] = [];
   if (plugin.status === 'unimplemented') {
-    return { compatible: false, warnings: ['该加速模块当前标识为未实现。'] };
+    return { compatible: false, warnings: ['该适配器或加速模块尚未实现，当前不能作为可运行算法。'] };
   }
   if (plugin.capabilities.usesDoppler && !integrity.hasDoppler) {
     warnings.push('当前数据集缺失 Doppler 字段：使用 Doppler 的算法将无法获得速度约束，建议改用 P2Pl-ICP 或开启模式 C 重扫描。');

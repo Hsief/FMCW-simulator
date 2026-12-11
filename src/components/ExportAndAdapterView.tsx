@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Download,
   HardDriveDownload,
   PlugZap,
+  Play,
+  Square,
+  Upload,
   RefreshCw,
   Server,
   Terminal,
 } from 'lucide-react';
-import type { BridgeConnectionState } from '../core/bridgeClient';
+import { LocalBridgeClient, type BridgeConnectionState } from '../core/bridgeClient';
+import { externalTrajectoryToTum, parseExternalTum, runExternalDataset, type ExternalDatasetRun, type ExternalTrajectoryPoint } from '../core/externalAlgorithm';
 import {
   exportCalibrationJson,
   exportExperimentReportJson,
@@ -29,6 +33,9 @@ import type {
   SequenceMetricsSummary,
   SlamAlgorithmId,
   SlamAlgorithmParams,
+  AlgorithmPluginEntry,
+  ManagedDataset,
+  SensorCalibration,
 } from '../core/types';
 import type { Locale } from '../i18n';
 
@@ -50,6 +57,12 @@ interface ExportAndAdapterViewProps {
   onChangeBridgeUrl: (url: string) => void;
   onCheckBridge: () => Promise<void>;
   onSaveProject: () => void;
+  selectedDataset?: ManagedDataset | null;
+  externalPlugins?: AlgorithmPluginEntry[];
+  selectedExternalPluginId?: string | null;
+  calibration?: SensorCalibration;
+  onExternalRunComplete?: (run: ExternalDatasetRun) => void;
+  onImportExternalTrajectory?: (trajectory: ExternalTrajectoryPoint[], name: string) => void;
 }
 
 export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
@@ -70,8 +83,51 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
   onChangeBridgeUrl,
   onCheckBridge,
   onSaveProject,
+  selectedDataset,
+  externalPlugins = [],
+  selectedExternalPluginId,
+  calibration,
+  onExternalRunComplete,
+  onImportExternalTrajectory,
 }) => {
   const [statusMsg, setStatusMsg] = useState('');
+  const [externalPluginId, setExternalPluginId] = useState(selectedExternalPluginId ?? '');
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [externalRun, setExternalRun] = useState<ExternalDatasetRun | null>(null);
+  const [importedTrajectory, setImportedTrajectory] = useState<ExternalTrajectoryPoint[] | null>(null);
+  const abortRun = useRef<AbortController | null>(null);
+  const tumInput = useRef<HTMLInputElement>(null);
+  const runnablePlugins = externalPlugins.filter((p) => p.runtime !== 'builtin_ts' && p.status !== 'unimplemented');
+  useEffect(() => {
+    if (selectedExternalPluginId) setExternalPluginId(selectedExternalPluginId);
+  }, [selectedExternalPluginId]);
+  useEffect(() => () => abortRun.current?.abort(), []);
+
+  const handleRun = async () => {
+    const plugin = runnablePlugins.find((p) => p.id === externalPluginId);
+    if (!plugin || !selectedDataset) return;
+    const runCalibration = { ...calibration, ...selectedDataset.calibration };
+    if (!runCalibration.extrinsicLidarInImu || !Number.isFinite(runCalibration.scanPeriodSec) ||
+      !Number.isFinite(runCalibration.nominalTimeOffsetSec) || !Number.isFinite(runCalibration.gravity) || !runCalibration.dopplerSignConvention) {
+      setStatusMsg('选中的数据集缺少完整名义标定，请先提供外参与时间约定。');
+      return;
+    }
+    const controller = new AbortController();
+    abortRun.current = controller;
+    setRunning(true); setProgress(0); setExternalRun(null);
+    try {
+      const result = await runExternalDataset(new LocalBridgeClient(bridgeState.url, bridgeToken), plugin, selectedDataset,
+        runCalibration as SensorCalibration, { signal: controller.signal, onProgress: (count) => setProgress(count) });
+      // The overlay callback may switch views and unmount this panel. Let users download the run before navigating.
+      setExternalRun(result);
+      setStatusMsg(`${result.status === 'completed' ? '外部运行完成' : '运行已取消，保留已返回估计'}：${result.processedFrames}/${result.requestedFrames} 帧。${result.warnings.join(' ')}`);
+    } catch (error) {
+      setStatusMsg(`外部运行失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setRunning(false); abortRun.current = null;
+    }
+  };
 
   const allImu = recordedFrames.flatMap((f) => f.imuSamples);
   const scanPts = activeFrame?.scan ?? [];
@@ -101,6 +157,61 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left: Scientific File Exporters */}
           <div className="space-y-4 lg:col-span-6">
+            <div className="rounded border border-cyan-800 bg-[#0E131D] p-4 space-y-3">
+              <h2 className="text-xs font-semibold text-cyan-300">完整数据集 · 外部算法运行与轨迹导入</h2>
+              <p className="text-xs text-slate-400">
+                {selectedDataset ? `${selectedDataset.name} · ${selectedDataset.frames.length} 帧` : '请先在数据集中心选中已归档或导入的完整序列。'}
+                {' '}运行时只发送观测、IMU、实际时间与名义标定。
+              </p>
+              <select value={externalPluginId} onChange={(e) => setExternalPluginId(e.target.value)} disabled={running}
+                className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-2 text-xs">
+                <option value="">选择已实现的外部适配器</option>
+                {runnablePlugins.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+              </select>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <button type="button" onClick={handleRun}
+                  disabled={running || !bridgeState.connected || !bridgeToken.trim() || !selectedDataset?.frames.length || !externalPluginId}
+                  className="flex items-center gap-1.5 rounded bg-cyan-700 px-3 py-2 text-white disabled:opacity-40">
+                  <Play className="h-3.5 w-3.5" />运行选中的完整数据集
+                </button>
+                <button type="button" disabled={!running} onClick={() => abortRun.current?.abort()}
+                  className="flex items-center gap-1.5 rounded border border-slate-700 px-3 py-2 disabled:opacity-40">
+                  <Square className="h-3.5 w-3.5" />停止
+                </button>
+                <button type="button" disabled={!externalRun?.trajectory.length} onClick={() => externalRun && triggerTextDownload(
+                  `${externalRun.pluginId}_${externalRun.status}.tum`, externalTrajectoryToTum(externalRun.trajectory, externalRun.pluginName))}
+                  className="rounded border border-slate-700 px-3 py-2 disabled:opacity-40">下载估计 TUM</button>
+                <button type="button" disabled={!externalRun} onClick={() => externalRun && triggerTextDownload(
+                  `${externalRun.pluginId}_${externalRun.status}.run.json`, JSON.stringify(externalRun, null, 2), 'application/json')}
+                  className="rounded border border-slate-700 px-3 py-2 disabled:opacity-40">下载运行记录</button>
+                <button type="button" disabled={!externalRun?.trajectory.length || !onExternalRunComplete} onClick={() => {
+                  if (!externalRun || !onExternalRunComplete) return;
+                  try { onExternalRunComplete(externalRun); }
+                  catch (error) { setStatusMsg(`轨迹叠加失败：${(error as Error).message}`); }
+                }} className="rounded border border-violet-600 px-3 py-2 text-violet-200 disabled:opacity-40">在工作台叠加轨迹</button>
+              </div>
+              {running && <p role="status" className="font-mono text-xs text-cyan-300">已完成 {progress}/{selectedDataset?.frames.length} 帧；等待当前帧返回后再发送下一帧。</p>}
+              <input ref={tumInput} type="file" accept=".tum,.txt" className="hidden" onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                try {
+                  const trajectory = parseExternalTum(await file.text());
+                  onImportExternalTrajectory?.(trajectory, file.name);
+                  setImportedTrajectory(trajectory);
+                  setStatusMsg(`已导入估计轨迹 ${file.name}：${trajectory.length} 个时间戳，未修改参考真值。`);
+                } catch (error) { setStatusMsg(`轨迹导入失败：${(error as Error).message}`); }
+              }} />
+              <button type="button" onClick={() => tumInput.current?.click()}
+                className="flex items-center gap-1.5 rounded border border-emerald-700 px-3 py-2 text-xs text-emerald-300">
+                <Upload className="h-3.5 w-3.5" />导入离线算法的估计轨迹 (.tum / .txt)
+              </button>
+              {importedTrajectory && <p className="font-mono text-[11px] text-slate-400">
+                {importedTrajectory.length} poses · {importedTrajectory[0].timestamp.toFixed(6)}–{importedTrajectory[importedTrajectory.length - 1].timestamp.toFixed(6)} s
+              </p>}
+              <p className="text-[11px] leading-relaxed text-slate-500">纯网页使用：下载完整 .fmcw4d.json，在本地用 bridge/run_dataset.py 输出 TUM，再在这里导入。参考 Python 例程仅做固定姿态的 Doppler 平移里程计；官方 FMCW-LIO、FAST-LIO2、KISS-ICP 适配尚未提供。</p>
+              <p className="text-[11px] leading-relaxed text-slate-500">适配器文件在你本机的 --exec-dir 允许目录内运行，网页只注册命令并传输观测。若浏览器阻止网页连接本地服务，可使用上面的文件导出与离线运行流程。</p>
+            </div>
             <div className="rounded border border-slate-800 bg-[#0E131D] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
@@ -191,7 +302,7 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
 
                 <button
                   type="button"
-                  disabled={recordedFrames.length === 0}
+                  disabled={!recordedFrames.length || recordedFrames.some((f) => !f.evaluation.gtAvailable)}
                   onClick={() => {
                     triggerTextDownload(
                       `gt_trajectory_${scenePreset}.tum.txt`,
@@ -201,7 +312,7 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
                   }}
                   className="flex items-center justify-between rounded border border-slate-700 bg-slate-900 px-3 py-2 hover:border-cyan-500 disabled:opacity-40"
                 >
-                  <span>真值轨迹 (TUM .txt)</span>
+                  <span>{summary.gtQuality === 'no_gt' ? '无完整参考轨迹' : summary.gtQuality === 'reference_traj' ? '参考轨迹 (TUM .txt)' : '真值轨迹 (TUM .txt)'}</span>
                   <Download className="h-3.5 w-3.5 text-emerald-400" />
                 </button>
 
@@ -344,16 +455,15 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
                 </div>
                 <pre className="overflow-x-auto text-[10px] leading-relaxed text-slate-300">
 {`# 1. Start the hardened local bridge (prints ephemeral FMCW_BRIDGE_TOKEN)
-python3 bridge/bridge_server.py --port 8765
+python3 bridge/bridge_server.py --port 8765 --exec-dir . --allowed-origin https://hsief.github.io
 
 # 2. Verify security & real subprocess execution end-to-end
 python3 bridge/test_bridge.py
 
-# 3. Standalone external subprocess reference adapter (stdin/stdout JSON)
-python3 bridge/sample_external_slam.py
+# 3. Offline: downloaded browser archive -> actual adapter -> TUM estimate
+python3 bridge/run_dataset.py --input recording.fmcw4d.json --output outputs/reference.tum
 
-# 4. Stream a ROS2 bag (.db3/.mcap) to the local bridge
-python3 bridge/ros2_bag_adapter.py --bag /path/to/rosbag2`}
+# 4. Import outputs/reference.tum with the trajectory import button above`}
                 </pre>
               </div>
             </div>

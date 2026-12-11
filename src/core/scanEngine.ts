@@ -553,15 +553,20 @@ export function sensorSupportsDoppler(cfg: FmcwLidarConfig): boolean {
   return (cfg.modality ?? 'fmcw') === 'fmcw';
 }
 
-/**
- * Exact mathematical relation between frame rate, points per frame, and point rate.
- * NEVER silently decimates — explicitly flags when browser real-time budget is exceeded!
- */
+// One grid definition for the reported budget, profile import and emitted rays.
+// Imported research profiles may be denser than the interactive UI presets.
+function scanGrid(rings: number, azimuthSamples: number) {
+  return {
+    rings: Math.max(1, Math.min(128, Math.round(rings))),
+    azCount: Math.max(8, Math.min(2048, Math.round(azimuthSamples))),
+  };
+}
+
+/** Report the actual number of emitted beams, before hit tests and dropouts. */
 export function computeScanBudget(cfg: FmcwLidarConfig): ScanBudgetReport {
   const mech = resolveScanMechanism(cfg);
   const frameRateHz = Math.max(1, cfg.scanRateHz);
-  const rings = Math.max(1, Math.round(cfg.rings));
-  const azCount = Math.max(4, Math.round(cfg.azimuthSamples));
+  const { rings, azCount } = scanGrid(cfg.rings, cfg.azimuthSamples);
   const pointsPerFrame =
     mech === 'custom_schedule' && cfg.customSchedule && cfg.customSchedule.length > 0
       ? cfg.customSchedule.length
@@ -634,8 +639,7 @@ function computeEdgeAtten(azRad: number, elRad: number, hFovRad: number, vMinRad
 export function generateScanSchedule(cfg: FmcwLidarConfig, frameIndex: number): ScanRaySpec[] {
   const mech = resolveScanMechanism(cfg);
   const scanPeriod = 1 / Math.max(1, cfg.scanRateHz);
-  const rings = Math.max(1, Math.min(128, Math.round(cfg.rings)));
-  const azCount = Math.max(8, Math.min(512, Math.round(cfg.azimuthSamples)));
+  const { rings, azCount } = scanGrid(cfg.rings, cfg.azimuthSamples);
   const hFovRad = Math.max(5, Math.min(360, cfg.horizontalFovDeg)) * DEG2RAD;
   const vMinRad = cfg.verticalFovMinDeg * DEG2RAD;
   const vMaxRad = cfg.verticalFovMaxDeg * DEG2RAD;
@@ -991,11 +995,13 @@ export function importSensorProfileJson(jsonText: string, fallback: FmcwLidarCon
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid sensor profile JSON structure.');
   }
+  const { rings, azCount } = scanGrid(Number(raw.rings ?? fallback.rings), Number(raw.azimuthSamples ?? fallback.azimuthSamples));
+  if (!Number.isFinite(rings) || !Number.isFinite(azCount)) throw new Error('Invalid sensor resolution.');
   return {
     ...fallback,
     ...raw,
     scanRateHz: Math.max(1, Math.min(60, Number(raw.scanRateHz ?? fallback.scanRateHz))),
-    rings: Math.max(1, Math.min(128, Math.round(Number(raw.rings ?? fallback.rings)))),
-    azimuthSamples: Math.max(8, Math.min(512, Math.round(Number(raw.azimuthSamples ?? fallback.azimuthSamples)))),
+    rings,
+    azimuthSamples: azCount,
   };
 }

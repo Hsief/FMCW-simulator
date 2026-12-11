@@ -1,22 +1,35 @@
-# FMCW-SLAM Studio — Local Research Bridge Service
+# Local adapters and offline replay
 
-Run external **Python**, **C++**, **ROS2**, or **Docker** SLAM algorithms (such as `FMCW-LIO`, `FAST-LIO2`, `KISS-ICP`, or your own research code) locally on Ubuntu, WSL2, or Docker while using the browser-based **FMCW-SLAM Studio** as the digital twin & evaluation workstation.
+This directory runs real Python/C++ NDJSON adapters against recorded observations.
+The executable reference is a Doppler translation estimator with fixed orientation,
+not a complete SLAM implementation or official FMCW-LIO/DICP.
 
-## Quick Start (Ubuntu / WSL2)
+## Offline (no bridge server)
 
-```bash
-python3 bridge/bridge_server.py --host 127.0.0.1 --port 8765 --data-dir ./datasets
-```
+Download a full .fmcw4d.json archive, then run from the repository root:
 
-## Docker Deployment
+~~~bash
+python3 bridge/run_dataset.py --input recording.fmcw4d.json --output outputs/reference.tum
+~~~
 
-```bash
-docker build -f bridge/Dockerfile -t fmcw-slam-bridge .
-docker run --rm -p 8765:8765 -v $(pwd)/datasets:/workspace/datasets fmcw-slam-bridge
-```
+Import the result through Bridge / Export → Import external estimated trajectory.
+The .tum.run.json report contains counts, calibration and file hashes. Reference
+truth is not sent to the worker.
 
-## Binary Point Cloud Wire Protocol (`40 bytes / point`)
+## Browser-to-local
 
-- Header (`16 bytes`, Little-Endian): `uint32 magic (0x464D4357 'FMCW')`, `uint32 frameIndex`, `uint32 pointCount`, `uint32 version (1)`
-- Point Record (`40 bytes`, Little-Endian): `float32 x, y, z, intensity, doppler, rangeStd, dopplerStd`, `uint32 ring`, `int64 timestampNs`
-- Coordinates: **ROS REP-103** (`+X` forward, `+Y` left, `+Z` up), Quaternion order `(x, y, z, w)`, integer nanosecond timestamps preserved losslessly via `BigInt64Array` / `int64_t`.
+~~~bash
+python3 bridge/bridge_server.py --exec-dir . --allowed-origin https://hsief.github.io
+~~~
+
+Paste the startup Bearer token into the browser, choose a runnable adapter and a
+complete dataset, then run it from Bridge / Export. The token stays in page memory.
+
+~~~bash
+python3 bridge/test_bridge.py
+~~~
+
+See [the integration guide](../docs/algorithm-integration.md) for protocols,
+calibration, custom workers, limits and Docker. Official FMCW-LIO, FAST-LIO2 and
+KISS-ICP adapters remain unimplemented. example_cpp_adapter.cpp is a binary file
+decoder; ros2_bag_adapter.py is an unfinished bag-reader skeleton.

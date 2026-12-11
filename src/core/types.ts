@@ -28,8 +28,9 @@ export interface Twist6D {
   angular: Vec3;
 }
 
-/** 9 kilometer-scale research environments */
+/** Authored mesh street and kilometer-scale procedural environments. */
 export type ScenePresetId =
+  | 'bistro_exterior'
   | 'large_city'
   | 'mountain_terrain'
   | 'highway'
@@ -558,12 +559,22 @@ export interface FrameEvaluation {
   rpeRotErrorDeg: number;
   velocityError: number;
   angularVelocityErrorDeg: number;
+  /** Legacy numeric field above is 0 when unavailable; use this nullable vector error for research. */
+  angularVelocityVectorErrorDegPerSec?: number | null;
+  velocityGtAvailable?: boolean;
+  /** Preserve directions so a later SE(3) alignment also rotates estimated velocities. */
+  velocityPairWorld?: { truth: Vec3; estimate: Vec3 };
   headingDriftDeg: number;
   meanDopplerResidual: number;
   minEigenvalue: number;
   conditionNumber: number;
   dynamicPrecision: number;
   dynamicRecall: number;
+  /** Motion labels only (isDynamic); injected outliers are recorded separately. */
+  dynamicConfusion?: { tp: number; fp: number; fn: number; tn: number };
+  outlierTruthCount?: number;
+  rejectedOutlierCount?: number;
+  dynamicEvaluationAvailable?: boolean;
   runtimeMs: number;
   memoryMb: number | null;
 }
@@ -584,12 +595,17 @@ export interface SequenceMetricsSummary {
   rpeRotRmseDeg: number | null;
   rpe10mTransRmse: number | null;
   rpe50mTransRmse: number | null;
+  rpe10mRotRmseDeg?: number | null;
+  rpe50mRotRmseDeg?: number | null;
+  rpe10mPairs?: number;
+  rpe50mPairs?: number;
   endpointDriftM: number | null;
   endpointDriftPct: number | null;
   velocityRmse: number | null;
+  angularVelocityVectorRmseDegPerSec?: number | null;
   finalHeadingDriftDeg: number | null;
   meanDopplerResidual: number;
-  dopplerHistogramBins: number[]; // 12 bins across [-3, +3] m/s
+  dopplerHistogramBins: number[]; // 12 bins of residual magnitude across [0, 3] m/s
   mapGeomErrorM: number | null;
   minEigenvalueMean: number;
   conditionNumberMean: number;
@@ -597,6 +613,14 @@ export interface SequenceMetricsSummary {
   dynamicPrecisionMean: number | null;
   dynamicRecallMean: number | null;
   dynamicF1: number | null;
+  /** The legacy *Mean names now contain micro-averages from summed confusion counts. */
+  dynamicConfusion?: { tp: number; fp: number; fn: number; tn: number };
+  dynamicEvaluatedFrames?: number;
+  dynamicEvaluatedPoints?: number;
+  dynamicMetricDefinition?: string;
+  outlierTruthCount?: number;
+  rejectedOutlierCount?: number;
+  outlierRejectionRecall?: number | null;
   meanRuntimeMs: number;
   peakMemoryMb: number | null;
   gpuVramMb: number | null; // null in browser unless local bridge reports it
@@ -730,12 +754,17 @@ export interface DatasetSequenceFrame {
   imuSamples: ImuSample[];
   referencePose?: Pose6D;
   referenceVelocityWorld?: Vec3;
+  estimatedPose?: Pose6D;
+  groundTruthState?: GroundTruthState;
+  truthLabels?: LidarPointTruth[];
+  gtQuality?: GroundTruthQuality;
+  timestampNs?: string;
 }
 
 export interface ManagedDataset {
   id: string;
   name: string;
-  sourceFormat: 'pcd' | 'ply' | 'csv' | 'bin' | 'tum' | 'boreas_rt_sample' | 'fmcw_lio_sample' | 'recorded_drive';
+  sourceFormat: 'pcd' | 'ply' | 'csv' | 'bin' | 'tum' | 'boreas_rt_sample' | 'fmcw_lio_sample' | 'recorded_drive' | 'fmcw4d' | 'fmcwbin';
   createdAt: string;
   readOnly: boolean;
   dataHash: string;
@@ -747,6 +776,14 @@ export interface ManagedDataset {
   /** Optional accumulated map cloud (for Mode C reconstruction) */
   accumulatedPointsWorld?: Float32Array;
   calibration?: Partial<SensorCalibration>;
+  provenance?: 'synthetic' | 'imported' | 'recorded_simulation' | 'derived';
+  recordingConfig?: {
+    scenePreset?: ScenePresetId;
+    seed?: number;
+    lidarConfig?: FmcwLidarConfig;
+    imuConfig?: ImuConfig;
+    egoConfig?: EgoMotionConfig;
+  };
 }
 
 /** Mode B Perturbation Configuration */

@@ -214,10 +214,18 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
             {/* Dynamic Rejection & Resource Profile */}
             <div className="rounded border border-slate-800 bg-slate-950/70 p-2.5 font-mono text-[11px] space-y-1">
               <div className="flex justify-between">
-                <span className="text-slate-400">动态点检测 F1 / 剔除数</span>
+                <span className="text-slate-400" title="先汇总所有具有完整点级标签与预测掩码的帧的 TP/FP/FN，再计算 F1；无有效标签时为 N/A。">动态 F1（微平均）/ 剔除数</span>
                 <span className="text-slate-200">
                   {fmt(summary.dynamicF1, 3)} / {latestSlamOutput?.dynamicRejectedCount ?? 0} pts
                 </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">动态 Precision / Recall（微平均）</span>
+                <span className="text-slate-200">{fmt(summary.dynamicPrecisionMean, 3)} / {fmt(summary.dynamicRecallMean, 3)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400" title="尚未实现独立地图到参考表面的几何距离评分；不使用轨迹 ATE 代替。">地图几何误差</span>
+                <span className="text-slate-400">{summary.mapGeomErrorM === null ? '未计算' : fmt(summary.mapGeomErrorM, 3, ' m')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">单帧耗时 / 回环触发</span>

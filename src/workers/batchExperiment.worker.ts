@@ -4,11 +4,13 @@
  */
 
 import { generateLockedObservationSequence, runSingleBatchSpec, type LockedObservationSequence } from '../core/experimentRunner';
-import type { BatchRunResult, BatchRunSpec } from '../core/types';
+import type { BatchRunResult, BatchRunSpec, SceneObject } from '../core/types';
 
 export interface BatchWorkerRequest {
   type: 'run_batch';
   specs: BatchRunSpec[];
+  /** Structured clone of the loaded measurement mesh; never a Three.js root or transferred source buffer. */
+  bistroObject?: SceneObject;
 }
 
 export type BatchWorkerResponse =
@@ -58,7 +60,7 @@ self.onmessage = (event: MessageEvent<BatchWorkerRequest>) => {
 
       let lockedSeq = lockedCache.get(obsKey);
       if (!lockedSeq) {
-        lockedSeq = generateLockedObservationSequence(spec);
+        lockedSeq = generateLockedObservationSequence(spec, data.bistroObject);
         lockedCache.set(obsKey, lockedSeq);
       }
 

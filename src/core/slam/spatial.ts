@@ -242,6 +242,18 @@ export function estimateDopplerEgoVelocity(
   const residuals = new Float32Array(n);
   const dynamicMask = new Uint8Array(n);
 
+  // Auxiliary ToF returns provide geometry only. Their zero-valued placeholder
+  // must not act as a velocity measurement. Keep arrays indexed by raw point.
+  if (scan.some((p) => p.sensorId === 'tof_aux')) {
+    const result = estimateDopplerEgoVelocity(scan.filter((p) => p.sensorId !== 'tof_aux'), params, initialGuess);
+    for (let i = 0, j = 0; i < n; i++) {
+      if (scan[i].sensorId === 'tof_aux') continue;
+      residuals[i] = result.residuals[j];
+      dynamicMask[i] = result.dynamicMask[j++];
+    }
+    return { ...result, residuals, dynamicMask };
+  }
+
   if (n < 6) {
     return {
       velocityBody: initialGuess ? { ...initialGuess } : { x: 0, y: 0, z: 0 },

@@ -432,6 +432,7 @@ export function rebuildCollidersForObject(obj: SceneObject): SceneObject {
 
 /** Build persistent dynamic traffic & landmark actors for each of the 9 kilometer-scale worlds */
 export function buildDynamicActorsForPreset(preset: ScenePresetId, worldDims?: WorldDimensionsConfig): SceneObject[] {
+  if (preset === 'bistro_exterior') return [];
   const amp = worldDims?.terrainAmplitudeM ?? WORLD_PRESET_META[preset].defaultDims.terrainAmplitudeM;
 
   if (preset === 'large_city') {

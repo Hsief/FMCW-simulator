@@ -38,6 +38,7 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Set, Tuple
+from protocol import clean_calibration, clean_frame, clean_worker_response
 
 HEADER_FMT = "<IIII"  # magic, frameIndex, pointCount, version (16 bytes)
 POINT_FMT = "<fffffffIq"  # x, y, z, intensity, doppler, rangeStd, dopplerStd, ring, timestampNs (40 bytes)
@@ -60,6 +61,7 @@ ALLOWED_ORIGINS: Set[str] = {
 }
 ALLOWED_BIN_NAMES: Set[str] = {"python", "python3", os.path.basename(sys.executable)}
 FRAME_TIMEOUT_SEC = 5.0
+MAX_SESSIONS = 8
 
 
 def log_msg(msg: str) -> None:
@@ -91,17 +93,64 @@ def decode_binary_lidar_frame(payload: bytes) -> Tuple[int, int, List[Tuple[Any,
     magic, frame_idx, count, version = struct.unpack_from(HEADER_FMT, payload, 0)
     if magic != MAGIC:
         raise ValueError(f"Invalid magic 0x{magic:08x}, expected 0x{MAGIC:08x}")
+    if version != 1:
+        raise ValueError(f"Unsupported binary frame version {version}")
     if count > 400_000:
         raise ValueError(f"Point count {count} exceeds maximum 400,000 points per frame")
     expected = 16 + count * 40
-    if len(payload) < expected:
-        raise ValueError(f"Truncated binary frame: got {len(payload)} bytes, expected {expected}")
+    if len(payload) != expected:
+        raise ValueError(f"Binary length mismatch: got {len(payload)} bytes, expected exactly {expected}")
     pts: List[Tuple[Any, ...]] = []
     offset = 16
     for _ in range(count):
         pts.append(struct.unpack_from(POINT_FMT, payload, offset))
         offset += 40
     return frame_idx, version, pts
+
+
+def decode_frame_request(body: bytes, content_type: str, calibration: Dict[str, Any], legacy_imu_count: int = 0) -> Dict[str, Any]:
+    if content_type.split(';')[0] == 'application/json':
+        return clean_frame(json.loads(body.decode('utf-8')), calibration)
+    metadata: Dict[str, Any] = {}
+    if content_type.split(';')[0] == 'application/x-fmcw-frame-with-metadata':
+        if len(body) < 4:
+            raise ValueError('Binary envelope is shorter than its metadata length prefix')
+        metadata_size = struct.unpack_from('<I', body, 0)[0]
+        if metadata_size > len(body) - 20:
+            raise ValueError('Truncated binary metadata envelope')
+        metadata = json.loads(body[4:4 + metadata_size].decode('utf-8'))
+        if not isinstance(metadata, dict) or metadata.get('protocolVersion') != 2:
+            raise ValueError('Expected protocolVersion 2 envelope metadata')
+        body = body[4 + metadata_size:]
+    elif content_type.split(';')[0] != 'application/octet-stream':
+        raise ValueError('Unsupported frame Content-Type')
+    elif legacy_imu_count:
+        raise ValueError('X-Imu-Count is not IMU data; use the v2 binary envelope or JSON /frame endpoint')
+    frame_index, _, pts = decode_binary_lidar_frame(body)
+    timestamp = metadata.get('timestamp', min((p[8] for p in pts), default=0) / 1e9)
+    dt = metadata.get('dt', calibration.get('scanPeriodSec', 0.1))
+    offsets = metadata.get('pointTimeOffsets')
+    sensor_ids = metadata.get('pointSensorIds')
+    for values in (offsets, sensor_ids):
+        if values is not None and (not isinstance(values, list) or len(values) != len(pts)):
+            raise ValueError('Per-point metadata length must match binary pointCount')
+    points = [{
+        'x': p[0], 'y': p[1], 'z': p[2], 'intensity': p[3], 'doppler': p[4],
+        'rangeStd': p[5], 'dopplerStd': p[6], 'ring': p[7], 'timestampNs': str(p[8]),
+        'timestamp': p[8] / 1e9,
+        'timeOffset': offsets[i] if offsets is not None else p[8] / 1e9 - timestamp,
+        'sensorId': sensor_ids[i] if sensor_ids is not None else 'fmcw_main',
+    } for i, p in enumerate(pts)]
+    return clean_frame({'frameIndex': frame_index, 'timestamp': timestamp, 'dt': dt,
+                        'points': points, 'imuSamples': metadata.get('imuSamples', [])}, calibration)
+
+
+def validate_working_dir(value: str) -> str:
+    root = os.path.realpath(EXEC_ROOT_DIR)
+    path = os.path.realpath(os.path.join(root, value or '.'))
+    if os.path.commonpath([root, path]) != root or not os.path.isdir(path):
+        raise ValueError('workingDir must be an existing directory inside --exec-dir')
+    return path
 
 
 def validate_command_argv(command_str: str) -> List[str]:
@@ -127,7 +176,7 @@ def validate_command_argv(command_str: str) -> List[str]:
 
     if exe_base in ALLOWED_BIN_NAMES:
         # Resolve to current interpreter for reliability
-        resolved_exe = sys.executable if exe_base in ("python", "python3") else shutil.which(exe) or exe
+        resolved_exe = sys.executable
         if len(argv) < 2:
             raise ValueError("Python command must specify a script path inside the workspace")
         script_abs = os.path.realpath(os.path.join(exec_root_real, argv[1]) if not os.path.isabs(argv[1]) else argv[1])
@@ -149,7 +198,8 @@ def validate_command_argv(command_str: str) -> List[str]:
 class SubprocessAlgorithmWorker:
     """Manages an isolated external SLAM subprocess communicating via newline-delimited JSON."""
 
-    def __init__(self, argv: List[str], calibration: Dict[str, Any]) -> None:
+    def __init__(self, argv: List[str], calibration: Dict[str, Any], working_dir: Optional[str] = None,
+                 parameters: Optional[Dict[str, Any]] = None) -> None:
         self.argv = argv
         self.proc = subprocess.Popen(
             argv,
@@ -159,18 +209,27 @@ class SubprocessAlgorithmWorker:
             text=True,
             bufsize=1,
             shell=False,
+            cwd=working_dir,
+            env={k: v for k, v in os.environ.items() if k != "FMCW_BRIDGE_TOKEN"},
         )
         self._out_q: "queue.Queue[Optional[str]]" = queue.Queue()
         self._stderr_tail: List[str] = []
         self._lock = threading.Lock()
         self._closed = False
 
-        threading.Thread(target=self._read_stdout, daemon=True).start()
-        threading.Thread(target=self._read_stderr, daemon=True).start()
+        self._stdout_thread = threading.Thread(target=self._read_stdout, daemon=True)
+        self._stderr_thread = threading.Thread(target=self._read_stderr, daemon=True)
+        self._stdout_thread.start()
+        self._stderr_thread.start()
 
         # Send init message
-        init_resp = self.send_and_recv({"cmd": "init", "calibration": calibration}, timeout=FRAME_TIMEOUT_SEC)
-        if not init_resp.get("ok", False):
+        try:
+            init_resp = self.send_and_recv({"cmd": "init", "protocolVersion": 2, "calibration": calibration,
+                                           "parameters": parameters or {}}, timeout=FRAME_TIMEOUT_SEC)
+        except Exception:
+            self.close()
+            raise
+        if init_resp.get("ok") is not True:
             self.close()
             raise RuntimeError(f"External algorithm failed init: {init_resp}")
 
@@ -196,22 +255,48 @@ class SubprocessAlgorithmWorker:
             if self._closed or self.proc.poll() is not None:
                 raise RuntimeError(f"External worker exited early (code={self.proc.poll()}, stderr={self._stderr_tail[-3:]})")
             assert self.proc.stdin is not None
-            self.proc.stdin.write(json.dumps(payload, separators=(",", ":")) + "\n")
-            self.proc.stdin.flush()
+            # A worker that never reads stdin must not evade the timeout by filling the pipe.
+            write_done: "queue.Queue[Optional[Exception]]" = queue.Queue(maxsize=1)
+            def write_request() -> None:
+                try:
+                    self.proc.stdin.write(json.dumps(payload, separators=(",", ":"), allow_nan=False) + "\n")
+                    self.proc.stdin.flush()
+                    write_done.put(None)
+                except Exception as exc:
+                    write_done.put(exc)
+            deadline = time.monotonic() + timeout
+            writer = threading.Thread(target=write_request, daemon=True)
+            writer.start()
             try:
-                line = self._out_q.get(timeout=timeout)
+                write_error = write_done.get(timeout=timeout)
+                if write_error is not None:
+                    raise RuntimeError(f'Cannot write to external worker: {write_error}')
+                line = self._out_q.get(timeout=max(0.001, deadline - time.monotonic()))
             except queue.Empty:
+                # Terminate before closing a pipe whose writer may still be blocked.
+                self.proc.kill()
+                writer.join(timeout=1)
                 self.close()
                 raise TimeoutError(f"External algorithm timed out after {timeout:.1f}s")
             if line is None:
                 self.close()
                 raise RuntimeError(f"External worker closed stdout unexpectedly (stderr={self._stderr_tail[-3:]})")
-            return json.loads(line)
+            try:
+                response = json.loads(line)
+                if not isinstance(response, dict):
+                    raise ValueError('Expected one JSON object per stdout line')
+                return response
+            except (ValueError, TypeError) as exc:
+                self.close()
+                raise RuntimeError(f'Invalid worker stdout; write diagnostics to stderr: {exc}') from exc
 
     def close(self) -> None:
         if self._closed:
             return
         self._closed = True
+        if self._lock.locked() and self.proc.poll() is None:
+            # A stop/cancel may arrive while stdin is blocked or the worker is computing.
+            self.proc.kill()
         try:
             if self.proc.stdin and not self.proc.stdin.closed:
                 try:
@@ -230,6 +315,12 @@ class SubprocessAlgorithmWorker:
                 self.proc.wait(timeout=1.5)
             except Exception:
                 self.proc.kill()
+                self.proc.wait(timeout=1.5)
+        self._stdout_thread.join(timeout=1)
+        self._stderr_thread.join(timeout=1)
+        for stream in (self.proc.stdout, self.proc.stderr):
+            if stream and not stream.closed:
+                stream.close()
 
 
 def cleanup_all_sessions() -> None:
@@ -264,9 +355,12 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Frame-Index, X-Imu-Count")
+        # Chrome may preflight a public-site request to loopback. Still gated by the exact Origin allowlist.
+        if allowed_origin and self.headers.get('Access-Control-Request-Private-Network') == 'true':
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
 
     def _send_json(self, code: int, obj: Any, allowed_origin: Optional[str] = None) -> None:
-        body = json.dumps(obj).encode("utf-8")
+        body = json.dumps(obj, allow_nan=False).encode("utf-8")
         self.send_response(code)
         self._send_cors(allowed_origin)
         self.send_header("Content-Type", "application/json")
@@ -306,6 +400,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/health":
+            # Permit an unauthenticated availability check, but reject an incorrect supplied token.
+            if "Authorization" in self.headers and not self._check_bearer_auth(origin):
+                return
             gpu = detect_gpu()
             self._send_json(
                 200,
@@ -372,6 +469,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 if cmd:
                     # Validate command eagerly so unsafe commands fail at registration time
                     validate_command_argv(cmd)
+                else:
+                    raise ValueError('A concrete NDJSON adapter command is required')
+                validate_working_dir(plugin.get('workingDir') or '.')
                 REGISTERED_ALGORITHMS[pid] = plugin
                 log_msg(f"Registered external algorithm: {pid} (runtime={plugin.get('runtime', 'external')})")
                 self._send_json(200, {"ok": True, "message": f"Registered {pid}", "id": pid}, origin)
@@ -385,15 +485,22 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 if not isinstance(req, dict):
                     raise ValueError("Session start body must be a JSON object")
                 pid = str(req.get("pluginId") or "")
-                cal = req.get("calibration") if isinstance(req.get("calibration"), dict) else {}
+                cal = clean_calibration(req.get('calibration', {}))
                 plugin = REGISTERED_ALGORITHMS.get(pid)
                 if not plugin:
                     self._send_json(404, {"error": f"Algorithm '{pid}' is not registered"}, origin)
                     return
 
-                cmd = plugin.get("command") or plugin.get("launchCommand") or "python3 bridge/sample_external_slam.py"
+                with SESSIONS_LOCK:
+                    if len(SESSIONS) >= MAX_SESSIONS:
+                        self._send_json(429, {'error': 'Maximum concurrent sessions reached'}, origin)
+                        return
+                cmd = plugin.get("command") or plugin.get("launchCommand")
                 argv = validate_command_argv(cmd)
-                worker = SubprocessAlgorithmWorker(argv, cal)
+                parameters = json.loads(plugin.get('customParamsJson') or '{}')
+                if not isinstance(parameters, dict):
+                    raise ValueError('customParamsJson must contain an object')
+                worker = SubprocessAlgorithmWorker(argv, cal, validate_working_dir(plugin.get('workingDir') or '.'), parameters)
 
                 sid = uuid.uuid4().hex[:12]
                 with SESSIONS_LOCK:
@@ -402,8 +509,10 @@ class BridgeHandler(BaseHTTPRequestHandler):
                         "calibration": cal,
                         "worker": worker,
                         "frameCount": 0,
+                        'frameLock': threading.Lock(),
+                        'lastTimestamp': None,
                     }
-                log_msg(f"Started isolated subprocess session {sid} for '{pid}' ({' '.join(argv)})")
+                log_msg(f"Started isolated subprocess session {sid} for '{pid}'")
                 self._send_json(200, {"ok": True, "sessionId": sid, "mode": "subprocess"}, origin)
             except Exception as exc:
                 self._send_json(400, {"error": str(exc)}, origin)
@@ -423,7 +532,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "sessionId": sid}, origin)
             return
 
-        if self.path.startswith("/session/") and self.path.endswith("/frame_bin"):
+        if self.path.startswith("/session/") and (self.path.endswith("/frame_bin") or self.path.endswith('/frame')):
             sid = self.path.split("/")[2]
             with SESSIONS_LOCK:
                 sess = SESSIONS.get(sid)
@@ -431,27 +540,37 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"error": f"Unknown session {sid}"}, origin)
                 return
             t0 = time.perf_counter()
+            if not sess['frameLock'].acquire(blocking=False):
+                self._send_json(409, {'error': 'A frame is already being processed in this session'}, origin)
+                return
+            sent_to_worker = False
             try:
-                frame_idx, _ver, pts = decode_binary_lidar_frame(body)
-                dt = float(sess.get("calibration", {}).get("scanPeriodSec", 0.1))
-                # Forward decoded points [x, y, z, intensity, doppler, ring, tsNs] to isolated worker
-                compact_pts = [[p[0], p[1], p[2], p[3], p[4], p[7], p[8]] for p in pts]
+                frame = decode_frame_request(body, self.headers.get('Content-Type', ''), sess['calibration'],
+                                             int(self.headers.get('X-Imu-Count', '0')))
+                previous = sess['lastTimestamp']
+                if previous is None and self.headers.get('Content-Type', '').split(';')[0] != 'application/octet-stream' and frame['dt'] != 0:
+                    raise ValueError('The first frame must have dt=0')
+                if previous is not None:
+                    interval = frame['timestamp'] - previous
+                    if interval <= 0:
+                        raise ValueError('Frame timestamps must strictly increase')
+                    if abs(interval - frame['dt']) > 1e-6 * max(1, interval):
+                        raise ValueError('dt does not agree with the actual frame timestamps')
                 worker: SubprocessAlgorithmWorker = sess["worker"]
-                resp = worker.send_and_recv(
-                    {"cmd": "frame", "frameIndex": frame_idx, "dt": dt, "points": compact_pts},
-                    timeout=FRAME_TIMEOUT_SEC,
-                )
+                sent_to_worker = True
+                resp = clean_worker_response(worker.send_and_recv(frame, timeout=FRAME_TIMEOUT_SEC))
                 sess["frameCount"] += 1
+                sess['lastTimestamp'] = frame['timestamp']
                 runtime_ms = (time.perf_counter() - t0) * 1000.0
                 self._send_json(
                     200,
                     {
                         "ok": True,
-                        "frameIndex": frame_idx,
-                        "pointCount": len(pts),
-                        "pose": resp.get("pose"),
-                        "velocityBody": resp.get("velocityBody"),
-                        "inlierRatio": resp.get("inlierRatio"),
+                        "frameIndex": frame['frameIndex'],
+                        'timestamp': frame['timestamp'],
+                        "pointCount": len(frame['points']),
+                        'imuCount': len(frame['imuSamples']),
+                        **resp,
                         "runtimeMs": runtime_ms,
                     },
                     origin,
@@ -461,7 +580,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     SESSIONS.pop(sid, None)
                 self._send_json(504, {"error": str(exc)}, origin)
             except Exception as exc:
+                if sent_to_worker:
+                    with SESSIONS_LOCK:
+                        SESSIONS.pop(sid, None)
+                    sess['worker'].close()
                 self._send_json(400, {"error": str(exc)}, origin)
+            finally:
+                sess['frameLock'].release()
             return
 
         self._send_json(404, {"error": f"Unknown POST endpoint {self.path}"}, origin)
@@ -515,7 +640,7 @@ def main() -> None:
         allowed_origins=args.allowed_origin,
         allow_non_local=args.allow_non_local,
     )
-    log_msg(f"FMCW-Sim Local Bridge listening on http://{args.host}:{args.port}")
+    log_msg(f"FMCW-Sim Local Bridge listening on http://{args.host}:{server.server_port}")
     log_msg(f"Allowed exec root: {EXEC_ROOT_DIR}")
     log_msg(f"Allowed origins: {sorted(ALLOWED_ORIGINS)}")
     print(f"FMCW_BRIDGE_TOKEN={token}", flush=True)

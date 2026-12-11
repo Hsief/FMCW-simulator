@@ -22,9 +22,11 @@ interface AlgorithmHubViewProps {
   locale: Locale;
   plugins: AlgorithmPluginEntry[];
   activeAlgorithmId: SlamAlgorithmId;
+  activeExternalPluginId?: string | null;
   activeDatasetIntegrity?: DatasetFieldIntegrity;
   bridgeConnected: boolean;
   onActivateBuiltin: (id: SlamAlgorithmId) => void;
+  onActivateExternal?: (plugin: AlgorithmPluginEntry) => void;
   onAddPlugin: (plugin: AlgorithmPluginEntry) => void;
   onDeletePlugin: (id: string) => void;
   onPushPluginToBridge: (plugin: AlgorithmPluginEntry) => Promise<string>;
@@ -34,9 +36,11 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
   locale,
   plugins,
   activeAlgorithmId,
+  activeExternalPluginId,
   activeDatasetIntegrity,
   bridgeConnected,
   onActivateBuiltin,
+  onActivateExternal,
   onAddPlugin,
   onDeletePlugin,
   onPushPluginToBridge,
@@ -45,32 +49,39 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
   const [name, setName] = useState('Custom-FMCW-SLAM');
   const [shortName, setShortName] = useState('CustomSLAM');
   const [runtime, setRuntime] = useState<AlgorithmRuntimeKind>('python_local');
-  const [command, setCommand] = useState('python3 my_slam_node.py --config params.yaml');
-  const [workingDir, setWorkingDir] = useState('./bridge');
+  const [command, setCommand] = useState('python3 bridge/sample_external_slam.py');
+  const [workingDir, setWorkingDir] = useState('.');
   const [outputDir, setOutputDir] = useState('./outputs/custom');
   const [usesDoppler, setUsesDoppler] = useState(true);
-  const [usesImu, setUsesImu] = useState(true);
+  const [usesImu, setUsesImu] = useState(false);
   const [paramsJson, setParamsJson] = useState('{\n  "voxel_size": 0.4,\n  "doppler_weight": 2.0\n}');
   const [notice, setNotice] = useState('');
 
   const handleCreate = () => {
     if (!name.trim()) return;
+    try {
+      const parsed = JSON.parse(paramsJson);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    } catch {
+      setNotice(locale === 'zh' ? '超参数必须是有效 JSON 对象。' : 'Parameters must be a valid JSON object.');
+      return;
+    }
     const entry: AlgorithmPluginEntry = {
       id: `custom_${Date.now()}`,
       name: name.trim(),
       shortName: shortName.trim() || name.trim().slice(0, 14),
       version: '1.0.0-custom',
       runtime,
-      description: '用户自定义注册外部 SLAM 算法插件，通过本地桥接服务接收二进制点云流与 IMU 数据。',
+      description: '用户提供的 NDJSON 适配器；使用选中的完整数据集进行本地逐帧运行。',
       command,
       workingDir,
       outputDir,
       capabilities: {
         usesDoppler,
         usesImu,
-        outputsMap: true,
+        outputsMap: false,
         outputsVelocity: true,
-        outputsDynamicMask: usesDoppler,
+        outputsDynamicMask: false,
         supportsLoopClosure: false,
       },
       status: runtime === 'wasm_reserved' ? 'unimplemented' : 'requires_bridge',
@@ -98,7 +109,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
             </h1>
             <p className="mt-1 text-xs text-slate-400">
               {locale === 'zh'
-                ? '统一管理内置可验证 TS 算法与外部科研算法节点（FMCW-LIO、FAST-LIO2、KISS-ICP 及自定义节点），严格声明算法能力并检测与当前数据集的字段兼容性。'
+                ? '内置参考算法可在浏览器运行；已实现的外部 NDJSON 适配器可运行完整数据集。官方算法占位项尚未适配时会明确标出。'
                 : 'Manage built-in TS algorithms and external Python/C++/ROS2/Docker nodes with explicit capability declarations and dataset compatibility checks.'}
             </p>
           </div>
@@ -150,11 +161,11 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                 <select value={runtime} onChange={(e) => setRuntime(e.target.value as AlgorithmRuntimeKind)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5">
                   <option value="python_local">Python 本地进程 (Local Bridge)</option>
                   <option value="cpp_local">C++ 本地可执行程序 (Local Bridge)</option>
-                  <option value="ros_docker">ROS1 / ROS2 / Docker 容器</option>
+                  <option value="ros_docker">ROS / Docker（需要用户提供 NDJSON 包装器）</option>
                 </select>
               </label>
               <label className="space-y-1 sm:col-span-2">
-                <span className="text-slate-400">启动命令 (CLI / ros2 launch)</span>
+                <span className="text-slate-400">NDJSON 适配器命令（路径相对 --exec-dir）</span>
                 <input value={command} onChange={(e) => setCommand(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
               </label>
               <label className="space-y-1">
@@ -191,7 +202,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
           {plugins.map((plugin) => {
             const isBuiltin = plugin.runtime === 'builtin_ts' && plugin.builtinId;
-            const isActive = isBuiltin && plugin.builtinId === activeAlgorithmId;
+            const isActive = isBuiltin ? !activeExternalPluginId && plugin.builtinId === activeAlgorithmId : plugin.id === activeExternalPluginId;
             const compat = activeDatasetIntegrity ? checkAlgorithmDatasetCompatibility(plugin, activeDatasetIntegrity) : null;
 
             return (
@@ -290,13 +301,18 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                       {isActive ? '当前已激活' : '在三维工作台激活'}
                     </button>
                   ) : plugin.status === 'requires_bridge' ? (
-                    <button
-                      type="button"
-                      onClick={() => handleRegisterBridge(plugin)}
-                      className="rounded border border-amber-600/70 bg-amber-950/40 px-3 py-1 text-xs text-amber-200 hover:bg-amber-900/50"
-                    >
-                      {bridgeConnected ? '推送至本地桥接注册' : '需启动本地桥接服务 (127.0.0.1:8765)'}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={!onActivateExternal}
+                        onClick={() => onActivateExternal?.(plugin)}
+                        className="rounded bg-cyan-700 px-3 py-1 text-xs text-white disabled:opacity-40">
+                        {isActive ? '已选中外部适配器' : '选中并打开数据集运行'}
+                      </button>
+                      <button type="button" disabled={!bridgeConnected}
+                        onClick={() => handleRegisterBridge(plugin)}
+                        className="rounded border border-amber-600/70 px-2 py-1 text-xs text-amber-200 disabled:opacity-40">
+                        推送注册
+                      </button>
+                    </div>
                   ) : (
                     <span className="font-mono text-[11px] text-slate-500">预留接口 · 未实现</span>
                   )}

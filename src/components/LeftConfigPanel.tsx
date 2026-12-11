@@ -329,7 +329,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
 
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {locale === 'zh' ? '大规模三维世界预设 (9 个真实米制环境)' : 'Kilometer-Scale 3D Worlds (9 Presets)'}
+                {locale === 'zh' ? `三维场景（${presetIds.length} 个预设）` : `3D Worlds (${presetIds.length} Presets)`}
               </label>
               <div className="space-y-1.5">
                 {presetIds.map((pid) => {

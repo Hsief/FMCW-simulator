@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   Database,
   FileUp,
+  Download,
+  Save,
+  Trash2,
   Layers,
   Play,
   ShieldCheck,
@@ -12,12 +15,13 @@ import {
 } from 'lucide-react';
 import {
   buildBuiltInSampleDataset,
-  computeDataHash,
   createDefaultCsvMapping,
   createDefaultPerturbationConfig,
   createPerturbedDataset,
   inspectDatasetIntegrity,
   parseBinaryLidar,
+  hasFmcwBinaryHeader,
+  parseFmcwBinary,
   parseCsvPointCloud,
   parseImuCsv,
   parsePcdAscii,
@@ -25,6 +29,8 @@ import {
   parseTumTrajectory,
   type CsvColumnMapping,
 } from '../core/dataset';
+import { computeDatasetSha256, downloadDatasetArchive, newArchiveId, parseSequenceArchive } from '../core/sequenceArchive';
+import { datasetStorageEstimate, requestPersistentDatasetStorage, type StoredDatasetMetadata } from '../core/datasetStorage';
 import { reconstructDatasetToSurfels } from '../core/reconstruction';
 import type {
   ExperimentMode,
@@ -43,6 +49,12 @@ interface DatasetCenterViewProps {
   onSelectDataset: (id: string) => void;
   onSetReconstructedWorld: (world: ReconstructedWorldSummary) => void;
   onLaunchExperimentMode: (mode: ExperimentMode, datasetId: string) => void;
+  persistedDatasets?: StoredDatasetMetadata[];
+  onLoadPersistedDataset?: (id: string) => Promise<unknown> | void;
+  onDeleteDataset?: (id: string) => Promise<unknown> | void;
+  onPersistDataset?: (dataset: ManagedDataset) => Promise<unknown> | void;
+  storageNotice?: string;
+  recordingDatasetId?: string | null;
 }
 
 export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
@@ -54,6 +66,12 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
   onSelectDataset,
   onSetReconstructedWorld,
   onLaunchExperimentMode,
+  persistedDatasets = [],
+  onLoadPersistedDataset,
+  onDeleteDataset,
+  onPersistDataset,
+  storageNotice,
+  recordingDatasetId = null,
 }) => {
   const [csvMap, setCsvMap] = useState<CsvColumnMapping>(createDefaultCsvMapping);
   const [binFloats, setBinFloats] = useState<4 | 5 | 6>(6);
@@ -61,39 +79,120 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
   const [surfelVoxelM, setSurfelVoxelM] = useState<number>(1.1);
   const [uploadNotice, setUploadNotice] = useState<string>('');
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [capacity, setCapacity] = useState<Awaited<ReturnType<typeof datasetStorageEstimate>> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void datasetStorageEstimate().then((estimate) => { if (active) setCapacity(estimate); }).catch(() => { if (active) setCapacity(null); });
+    return () => { active = false; };
+  }, [persistedDatasets.length, persistedDatasets[0]?.persistedAt]);
 
   const activeDs = datasets.find((d) => d.id === activeDatasetId) ?? datasets[0] ?? null;
 
   const handleLoadBuiltIn = (kind: 'fmcw_lio_sample' | 'boreas_rt_sample') => {
     setLoadingSample(kind);
-    setTimeout(() => {
-      const ds = buildBuiltInSampleDataset(kind);
-      onAddDataset(ds);
-      onSelectDataset(ds.id);
-      setUploadNotice(
-        locale === 'zh'
-          ? `已加载内置真实格式数据集：${ds.name}（${ds.frameCount} 帧，${ds.totalPoints} 点，Hash: ${ds.dataHash}）`
-          : `Loaded sample dataset: ${ds.name} (${ds.frameCount} frames, ${ds.totalPoints} pts)`
-      );
-      setLoadingSample(null);
+    setTimeout(async () => {
+      try {
+        const ds = buildBuiltInSampleDataset(kind);
+        ds.dataHash = await computeDatasetSha256(ds);
+        onAddDataset(ds);
+        onSelectDataset(ds.id);
+        setUploadNotice(locale === 'zh'
+          ? `已生成合成演示数据：${ds.name}（${ds.frameCount} 帧，${ds.totalPoints} 点）。这不是 FMCW-LIO/Boreas-RT 实测数据。`
+          : `Generated synthetic demonstration: ${ds.name}. This is not a measured FMCW-LIO/Boreas-RT dataset.`);
+      } catch (error) { setUploadNotice(error instanceof Error ? error.message : String(error)); }
+      finally { setLoadingSample(null); }
     }, 20);
   };
+
+  const runStorageAction = async (label: string, action: () => Promise<unknown> | void) => {
+    setBusy(label);
+    try { await action(); }
+    catch (error) { setUploadNotice(error instanceof Error ? error.message : String(error)); }
+    finally { setBusy(null); }
+  };
+
+  const exportActiveDataset = async () => {
+    if (!activeDs) return;
+    await runStorageAction('export', async () => {
+      const ds = { ...activeDs, dataHash: await computeDatasetSha256(activeDs) };
+      downloadDatasetArchive(ds);
+      setUploadNotice(`已请求下载完整 ${ds.frameCount} 帧、${ds.totalPoints.toLocaleString()} 点。请在浏览器下载列表确认文件保存结果。`);
+    });
+  };
+
+  const requestRetention = () => runStorageAction('retention', async () => {
+    const granted = await requestPersistentDatasetStorage();
+    const fresh = await datasetStorageEstimate();
+    setCapacity({ ...fresh, persistent: granted });
+    setUploadNotice(granted
+      ? '浏览器已允许长期保留此网站数据。手动清理网站数据仍会删除本地记录，重要数据请下载备份。'
+      : '浏览器未批准长期保留。当前数据仍受浏览器空间回收策略限制，请下载文件备份。');
+  });
 
   const handleFileUpload = async (ev: React.ChangeEvent<HTMLInputElement>) => {
     const files = ev.target.files;
     if (!files || files.length === 0) return;
+    setBusy('import');
 
     try {
       const fileList = Array.from(files);
       const primary = fileList[0];
       const ext = primary.name.split('.').pop()?.toLowerCase() ?? '';
 
-      if (ext === 'pcd' || ext === 'ply' || ext === 'csv' || ext === 'bin') {
+      if (ext === 'json') {
+        const ds = await parseSequenceArchive(await primary.text(), primary.name);
+        if (ds.id === recordingDatasetId) throw new Error('该 ID 正在录制，请先结束录制再导入同一个数据集。');
+        const prior = persistedDatasets.find((record) => record.id === ds.id) ?? datasets.find((record) => record.id === ds.id);
+        if (prior && prior.dataHash !== ds.dataHash) {
+          // A portable archive can come from another browser. Never overwrite a
+          // different local recording merely because an imported ID collided.
+          ds.id = `ds_import_${newArchiveId()}`;
+          ds.name = `${ds.name} (导入副本)`;
+        }
+        onAddDataset(ds);
+        onSelectDataset(ds.id);
+        setUploadNotice(`已校验完整序列：${ds.frameCount} 帧、${ds.totalPoints.toLocaleString()} 点；${ds.dataHash}`);
+        return;
+      }
+
+      const csvText = ext === 'csv' ? await primary.text() : null;
+      const isImu = csvText !== null && (/^\s*[^\r\n]*\b(?:ax_mps2|sensor_id|gx_rads)\b/i.test(csvText) || primary.name.toLowerCase().includes('imu'));
+      if (isImu) {
+        if (!activeDs) throw new Error('请先选择需要关联 IMU 的数据集。');
+        const imus = parseImuCsv(csvText!).sort((a, b) => a.timestamp - b.timestamp);
+        if (imus.length === 0) throw new Error('IMU 文件没有有效样本。');
+        const period = activeDs.calibration?.scanPeriodSec ?? (activeDs.frames.length > 1 ? activeDs.frames[1].timestamp - activeDs.frames[0].timestamp : 0.1);
+        let cursor = 0;
+        let attached = 0;
+        const frames = activeDs.frames.map((frame, i) => {
+          const start = i ? activeDs.frames[i - 1].timestamp : frame.timestamp - period;
+          while (cursor < imus.length && imus[cursor].timestamp <= start) cursor++;
+          const samples = [] as typeof imus;
+          while (cursor < imus.length && imus[cursor].timestamp <= frame.timestamp) samples.push(imus[cursor++]);
+          attached += samples.length;
+          return { ...frame, imuSamples: samples };
+        });
+        if (attached === 0) throw new Error('IMU 时间戳与帧区间没有重叠；请先统一时间基准。');
+        const ds: ManagedDataset = { ...activeDs, id: `${activeDs.id}_imu_${Date.now()}`, name: `${activeDs.name} + IMU`, provenance: 'derived', frames,
+          integrity: inspectDatasetIntegrity({ frames, hasIntensity: activeDs.integrity.hasIntensity, hasDoppler: activeDs.integrity.hasDoppler, hasPerPointTimestamp: activeDs.integrity.hasPerPointTimestamp, hasRing: activeDs.integrity.hasRing }) };
+        ds.dataHash = await computeDatasetSha256(ds);
+        onAddDataset(ds); onSelectDataset(ds.id);
+        setUploadNotice(`已按时间区间关联 ${attached}/${imus.length} 条 IMU 样本。区间外 ${imus.length - attached} 条未挂载。`);
+        return;
+      }
+
+      if (ext === 'pcd' || ext === 'ply' || ext === 'csv' || ext === 'bin' || ext === 'fmcwbin') {
         let points = [] as ReturnType<typeof parsePcdAscii>['points'];
         let hasIntensity = false;
         let hasDoppler = false;
         let hasTimestamp = false;
         let hasRing = false;
+        let frameIndex = 0;
+        let timestamp = 0;
+        let timestampNs: string | undefined;
+        let nativeBinary = false;
 
         if (ext === 'pcd') {
           const parsed = parsePcdAscii(await primary.text(), csvMap.dopplerSignFlip);
@@ -108,21 +207,32 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
           hasIntensity = parsed.hasIntensity;
           hasDoppler = parsed.hasDoppler;
           hasTimestamp = parsed.hasTimestamp;
+          hasRing = parsed.hasRing;
         } else if (ext === 'csv') {
-          const parsed = parseCsvPointCloud(await primary.text(), csvMap);
+          const parsed = parseCsvPointCloud(csvText!, csvMap);
           points = parsed.points;
           hasIntensity = parsed.hasIntensity;
           hasDoppler = parsed.hasDoppler;
           hasTimestamp = parsed.hasTimestamp;
+          hasRing = parsed.hasRing === true;
         } else {
-          const parsed = parseBinaryLidar(await primary.arrayBuffer(), binFloats, csvMap.dopplerSignFlip);
-          points = parsed.points;
-          hasIntensity = true;
-          hasDoppler = parsed.hasDoppler;
-          hasTimestamp = parsed.hasTimestamp;
+          const buffer = await primary.arrayBuffer();
+          nativeBinary = ext === 'fmcwbin' || hasFmcwBinaryHeader(buffer);
+          if (nativeBinary) {
+            const parsed = parseFmcwBinary(buffer, csvMap.dopplerSignFlip);
+            ({ points, frameIndex, timestamp, timestampNs, hasIntensity, hasDoppler, hasTimestamp, hasRing } = parsed);
+          } else {
+            const parsed = parseBinaryLidar(buffer, binFloats, csvMap.dopplerSignFlip);
+            points = parsed.points;
+            hasIntensity = true;
+            hasDoppler = parsed.hasDoppler;
+            hasTimestamp = parsed.hasTimestamp;
+          }
         }
 
-        const frames = [{ frameIndex: 0, timestamp: 0, points, imuSamples: [] }];
+        if (points.length === 0) throw new Error('文件中没有有效点。');
+        if (!nativeBinary && hasTimestamp) timestamp = points.reduce((t, p) => Math.min(t, p.timestamp), Infinity);
+        const frames = [{ frameIndex, timestamp, timestampNs, points, imuSamples: [] }];
         const integrity = inspectDatasetIntegrity({
           frames,
           hasIntensity,
@@ -139,10 +249,11 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
         const ds: ManagedDataset = {
           id: `ds_user_${Date.now()}`,
           name: primary.name,
-          sourceFormat: ext as ManagedDataset['sourceFormat'],
+          sourceFormat: nativeBinary ? 'fmcwbin' : ext as ManagedDataset['sourceFormat'],
+          provenance: 'imported',
           createdAt: new Date().toISOString(),
           readOnly: true,
-          dataHash: computeDataHash(coords),
+          dataHash: 'pending_full_sha256',
           frameCount: 1,
           totalPoints: points.length,
           durationSec: 0,
@@ -150,21 +261,32 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
           frames,
           accumulatedPointsWorld: coords,
         };
+        if (nativeBinary) ds.integrity.warnings.push('Native binary v1 stores one scan; frame start/timeOffset are referenced to the earliest point. IMU, calibration and poses require a full sequence archive.');
+        ds.dataHash = await computeDatasetSha256(ds);
         onAddDataset(ds);
         onSelectDataset(ds.id);
         setUploadNotice(`成功解析 ${primary.name}：${points.length} 点（Doppler=${hasDoppler ? '有' : '缺失'}，Hash=${ds.dataHash}）`);
-      } else if (ext === 'txt' && activeDs) {
+      } else if ((ext === 'txt' || ext === 'tum') && activeDs) {
         // Attach TUM reference trajectory to active dataset
         const poses = parseTumTrajectory(await primary.text());
         if (poses.length === 0) throw new Error('未解析到有效 TUM 位姿行 (timestamp tx ty tz qx qy qz qw)');
-        const updatedFrames = activeDs.frames.map((f, idx) => ({
-          ...f,
-          referencePose: poses[Math.min(idx, poses.length - 1)].pose,
-        }));
+        poses.sort((a, b) => a.timestamp - b.timestamp);
+        let nearest = 0;
+        let matched = 0;
+        const tolerance = Math.max(0.01, (activeDs.calibration?.scanPeriodSec ?? 0.1) / 2);
+        const updatedFrames = activeDs.frames.map((f) => {
+          while (nearest + 1 < poses.length && Math.abs(poses[nearest + 1].timestamp - f.timestamp) <= Math.abs(poses[nearest].timestamp - f.timestamp)) nearest++;
+          const referencePose = Math.abs(poses[nearest].timestamp - f.timestamp) <= tolerance ? poses[nearest].pose : undefined;
+          if (referencePose) matched++;
+          return { ...f, referencePose, referenceVelocityWorld: undefined, groundTruthState: undefined,
+            gtQuality: referencePose ? 'reference_traj' as const : 'no_gt' as const };
+        });
+        if (matched === 0) throw new Error(`TUM 与帧时间戳无匹配（容差 ${tolerance} 秒），请统一时间基准。`);
         const updated: ManagedDataset = {
           ...activeDs,
-          id: `${activeDs.id}_tum`,
+          id: `${activeDs.id}_tum_${newArchiveId()}`,
           name: `${activeDs.name} + TUM`,
+          provenance: 'derived',
           frames: updatedFrames,
           integrity: inspectDatasetIntegrity({
             frames: updatedFrames,
@@ -174,28 +296,30 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
             hasRing: activeDs.integrity.hasRing,
           }),
         };
+        updated.dataHash = await computeDatasetSha256(updated);
         onAddDataset(updated);
         onSelectDataset(updated.id);
-        setUploadNotice(`已挂载 ${poses.length} 条 TUM 参考位姿至新派生数据集。`);
-      } else if (primary.name.toLowerCase().includes('imu') && activeDs) {
-        const imus = parseImuCsv(await primary.text());
-        setUploadNotice(`已解析 ${imus.length} 条 IMU 样本记录。`);
+        setUploadNotice(`已按时间戳匹配 ${matched}/${activeDs.frameCount} 帧 TUM 参考位姿（容差 ${tolerance} 秒）；不再按行号填充。`);
       } else {
-        setUploadNotice(`暂不支持格式 .${ext}；请上传 .pcd / .ply / .csv / .bin 或 TUM .txt（ROS bag 请使用本地 bridge/ros2_bag_adapter.py）。`);
+        setUploadNotice(`不支持 .${ext}；请上传完整 .fmcw4d.json、单帧 .fmcwbin/.pcd/.ply/.csv/.bin 或 TUM .txt。`);
       }
     } catch (err) {
       setUploadNotice(`解析失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       ev.target.value = '';
+      setBusy(null);
     }
   };
 
-  const handleGeneratePerturbation = () => {
+  const handleGeneratePerturbation = async () => {
     if (!activeDs) return;
-    const derived = createPerturbedDataset(activeDs, pertCfg);
-    onAddDataset(derived);
-    onSelectDataset(derived.id);
-    setUploadNotice(`已生成模式 B 非破坏性扰动副本：${derived.name}（原数据集保持只读未修改）`);
+    await runStorageAction('perturb', async () => {
+      const derived = createPerturbedDataset(activeDs, pertCfg);
+      derived.dataHash = await computeDatasetSha256(derived);
+      onAddDataset(derived);
+      onSelectDataset(derived.id);
+      setUploadNotice(`已生成模式 B 非破坏性扰动副本：${derived.name}（原数据集保持只读未修改）`);
+    });
   };
 
   const handleReconstructSurfels = () => {
@@ -215,35 +339,35 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
           <div>
             <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-100">
               <Database className="h-5 w-5 text-cyan-400" />
-              {locale === 'zh' ? '真实数据集管理中心 · 模式 A / B / C / D 实验引擎' : 'Real Dataset Management Center · Modes A / B / C / D'}
+              {locale === 'zh' ? '数据集中心 · 仿真录制与本地导入' : 'Dataset Center · Recordings and Local Imports'}
             </h1>
             <p className="mt-1 text-xs text-slate-400">
               {locale === 'zh'
-                ? '支持 PCD / PLY / CSV / BIN / TUM / IMU 真实导入与字段完整性审计；严禁伪造缺失 Doppler/时间戳/真值；支持非破坏性扰动与 PCA Surfel 重建重扫描。'
-                : 'Real PCD/PLY/CSV/BIN/TUM/IMU ingestion with strict field integrity audit (never fabricates missing Doppler/timestamps/GT), Mode B perturbation, and Mode C/D Surfel reconstruction.'}
+                ? '完整序列支持导入、浏览器本地保存与下载；浏览器存储属于当前网址和浏览器，不会上传到 GitHub 或云端。下载文件可独立备份。'
+                : 'Import, store and download full sequences. Browser storage belongs to this site and browser; it is not uploaded to GitHub or a cloud service.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={loadingSample !== null}
+              disabled={loadingSample !== null || busy !== null}
               onClick={() => handleLoadBuiltIn('fmcw_lio_sample')}
               className="rounded border border-cyan-500/60 bg-cyan-950/60 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/70"
             >
-              {loadingSample === 'fmcw_lio_sample' ? '加载中...' : '加载 FMCW-LIO 室内地库样本 (45帧)'}
+              {loadingSample === 'fmcw_lio_sample' ? '生成中...' : '生成合成地库演示 (45帧)'}
             </button>
             <button
               type="button"
-              disabled={loadingSample !== null}
+              disabled={loadingSample !== null || busy !== null}
               onClick={() => handleLoadBuiltIn('boreas_rt_sample')}
               className="rounded border border-indigo-500/60 bg-indigo-950/60 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-900/70"
             >
-              {loadingSample === 'boreas_rt_sample' ? '加载中...' : '加载 Boreas-RT 都市样本 (45帧)'}
+              {loadingSample === 'boreas_rt_sample' ? '生成中...' : '生成合成都市演示 (45帧)'}
             </button>
             <label className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-500">
               <FileUp className="h-3.5 w-3.5 text-cyan-400" />
-              <span>导入本地点云 / TUM (.pcd/.ply/.csv/.bin/.txt)</span>
-              <input type="file" accept=".pcd,.ply,.csv,.bin,.txt" onChange={handleFileUpload} className="hidden" />
+              <span>{busy === 'import' ? '正在解析与校验...' : '导入完整序列 / 点云 / IMU / TUM'}</span>
+              <input type="file" accept=".json,.fmcwbin,.pcd,.ply,.csv,.bin,.txt,.tum" disabled={busy !== null} onChange={handleFileUpload} className="hidden" />
             </label>
           </div>
         </div>
@@ -253,10 +377,36 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
             {uploadNotice}
           </div>
         )}
+        {storageNotice && (
+          <div role="status" className="rounded border border-amber-800/80 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">{storageNotice}</div>
+        )}
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Column: Dataset Library + CSV/BIN Import Mapping */}
           <div className="space-y-4 lg:col-span-4">
+            <div className="space-y-2 rounded border border-slate-800 bg-[#0E131D] p-4 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-semibold text-slate-200">当前网站的浏览器存储</h2>
+                <span className="text-[10px] text-slate-500">IndexedDB · 本机</span>
+              </div>
+              <div className="font-mono text-[11px] text-slate-300">
+                {capacity?.usage != null && capacity?.quota != null
+                  ? `已用约 ${(capacity.usage / 1048576).toFixed(1)} MiB / 配额约 ${(capacity.quota / 1073741824).toFixed(2)} GiB`
+                  : '浏览器未提供可用的存储空间估算'}
+              </div>
+              {capacity?.usage != null && capacity?.quota != null && capacity.quota > 0 && (
+                <progress className="h-1.5 w-full accent-cyan-400" value={capacity.usage} max={capacity.quota} aria-label="网站存储使用量" />
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400">{capacity?.persistent === true ? '长期保留已获批准' : capacity?.persistent === false ? '普通存储，可能被浏览器回收' : '长期保留状态不可用'}</span>
+                {capacity?.persistent !== true && (
+                  <button type="button" disabled={busy !== null || capacity?.canRequest !== true} onClick={() => void requestRetention()} className="rounded border border-cyan-800 px-2 py-1 text-[11px] text-cyan-300 disabled:opacity-50">
+                    {capacity?.canRequest === false ? '当前浏览器不支持长期保留' : '申请长期保留'}
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500">配额包括此网站的全部存储，并非剩余磁盘空间。清理网站数据仍会移除记录。</p>
+            </div>
             <div className="rounded border border-slate-800 bg-[#0E131D] p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -266,7 +416,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
               </div>
               {datasets.length === 0 ? (
                 <div className="rounded border border-dashed border-slate-800 p-5 text-center text-xs text-slate-500">
-                  尚未加载真实数据集。可点击上方按钮加载 FMCW-LIO / Boreas-RT 样本，或导入本地 .pcd/.ply/.csv/.bin 点云文件。
+                  尚未加载数据。可生成合成演示、导入完整序列，或打开下方已保存的数据集。
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -291,11 +441,29 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                           <span>帧数: {ds.frameCount}</span>
                           <span>总点数: {ds.totalPoints.toLocaleString()}</span>
                           <span>Doppler: {ds.integrity.hasDoppler ? 'YES' : 'NO'}</span>
-                          <span>Hash: {ds.dataHash}</span>
+                          <span>来源: {ds.provenance === 'synthetic' || ['fmcw_lio_sample', 'boreas_rt_sample'].includes(ds.sourceFormat) ? '合成演示' : ds.provenance === 'derived' ? '派生数据' : ds.provenance === 'recorded_simulation' || ds.sourceFormat === 'recorded_drive' ? '仿真录制' : '用户导入'}</span>
+                          <span>{persistedDatasets.some((stored) => stored.id === ds.id && stored.dataHash === ds.dataHash) ? '已保存到此浏览器' : '内存版本 · 请保存或下载'}</span>
+                          <span className="break-all">Hash: {ds.dataHash}</span>
                         </div>
                       </button>
                     );
                   })}
+                </div>
+              )}
+              {persistedDatasets.length > 0 && (
+                <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
+                  <h3 className="text-xs font-semibold text-slate-300">此浏览器已保存 ({persistedDatasets.length})</h3>
+                  <p className="text-[11px] text-slate-500">这里只读取目录；打开数据集时才加载点云。清理网站数据或更换浏览器不会保留这些记录。</p>
+                  {persistedDatasets.map((stored) => (
+                    <div key={stored.id} className="rounded border border-slate-800 p-2 text-xs">
+                      <div className="truncate text-slate-200">{stored.name}</div>
+                      <div className="mt-1 text-[10px] text-slate-400">{stored.frameCount} 帧 · {stored.totalPoints.toLocaleString()} 点 · {(stored.bytes / 1048576).toFixed(1)} MiB · {stored.id === recordingDatasetId ? '正在录制：此处显示已落盘帧' : stored.status === 'recording' ? '未结束录制：已落盘部分可恢复' : '完整保存'}</div>
+                      <div className="mt-2 flex gap-2">
+                        {onLoadPersistedDataset && <button type="button" disabled={busy !== null || stored.frameCount === 0 || stored.id === recordingDatasetId} onClick={() => void runStorageAction('load', () => onLoadPersistedDataset(stored.id))} className="rounded border border-cyan-800 px-2 py-1 text-cyan-300 disabled:opacity-50">打开 / 恢复</button>}
+                        {onDeleteDataset && <button type="button" disabled={busy !== null || stored.id === recordingDatasetId} onClick={() => void runStorageAction('delete', () => onDeleteDataset(stored.id))} className="rounded border border-rose-900 px-2 py-1 text-rose-300 disabled:opacity-50">删除本地记录</button>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -357,7 +525,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                 </label>
               </div>
               <p className="mt-2.5 text-[11px] text-slate-500">
-                ROS1/ROS2 bag (.bag / .db3 / .mcap) 请在 Ubuntu/WSL 本地运行 <code className="text-cyan-400">bridge/ros2_bag_adapter.py</code> 流式接入。
+                完整录制请选择 .fmcw4d.json。原生 .fmcwbin 自动识别文件头；每点 Float32 数只适用于无文件头的通用 BIN。ROS bag 需本地转换。
               </p>
             </div>
           </div>
@@ -375,7 +543,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                         字段完整性审计 — {activeDs.name}
                       </h2>
                       <p className="font-mono text-[11px] text-slate-400">
-                        Hash: {activeDs.dataHash} · GT 状态: {activeDs.integrity.gtQuality} · {activeDs.integrity.dopplerSignHint}
+                        <span className="break-all">Hash: {activeDs.dataHash}</span> · GT 状态: {activeDs.integrity.gtQuality} · {activeDs.integrity.dopplerSignHint}
                       </p>
                     </div>
                     <button
@@ -384,8 +552,14 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       className="flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      启动模式 A：直接真实数据回放
+                      启动模式 A：观测序列回放
                     </button>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" disabled={busy !== null} onClick={() => void exportActiveDataset()} className="flex items-center gap-1 rounded border border-cyan-700 px-3 py-1.5 text-xs text-cyan-200 disabled:opacity-50"><Download className="h-3.5 w-3.5" />下载完整序列 ({activeDs.frameCount} 帧)</button>
+                    {onPersistDataset && <button type="button" disabled={busy !== null || activeDs.id === recordingDatasetId} onClick={() => void runStorageAction('save', () => onPersistDataset(activeDs))} className="flex items-center gap-1 rounded border border-emerald-800 px-3 py-1.5 text-xs text-emerald-300 disabled:opacity-50"><Save className="h-3.5 w-3.5" />保存到此浏览器</button>}
+                    {onDeleteDataset && <button type="button" disabled={busy !== null || activeDs.id === recordingDatasetId} onClick={() => void runStorageAction('delete', () => onDeleteDataset(activeDs.id))} className="flex items-center gap-1 rounded border border-rose-900 px-3 py-1.5 text-xs text-rose-300 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />删除数据集</button>}
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7 font-mono text-[11px]">
