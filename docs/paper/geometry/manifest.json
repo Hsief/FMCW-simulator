@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "status": "pass",
+  "native_sha256": "c4041644c1fcf63c833ca9f6be78f9bb4abee71bb4879b0011af863a143db05c",
+  "python": "3.12.7",
+  "numpy": "1.26.4",
+  "scipy": "1.13.1",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "script_sha256": "4e0101975ab62046f8ae1caf022a88664d62d5c5e11f7cd559c474887f7498c1",
+  "sha256": {
+    "cpp_core/cli/imu_start.csv": "8a3fea26b291fed2b7bee857038ff1db9f954a2f9d62d1e4429362ce31751aa7",
+    "docs/official/paired.json": "4c4f548dc4ed4a6b1b59fa9a30d9c6541600fe23fdc2d440b17ebfd97a26d0ee",
+    "cpp_core/cli/dataset.cpp": "bbe0265354a139fa7c8b161090cf33b2a1f8a5a875dc50539a0073f37896e4b5",
+    "validation/oracle_motion.py": "a7ee72dc91b36dc09f7cadafe2dbf3f55d51a7371cbb9ac32368ec13d5d9196a",
+    "validation/verify.py": "8e0b4ce1f1dfa64be1020851fb33fe6d3ea25651a9f685402f2b0732c046222b"
+  },
+  "rank_threshold_relative": 1e-10,
+  "arm_m": [
+    0.0,
+    0.0,
+    1.65
+  ],
+  "rotation_scale_m": [
+    5.0,
+    10.0,
+    20.0
+  ],
+  "travel_min_mps": 0.5,
+  "seeds": [
+    "ideal",
+    "17",
+    "43",
+    "113",
+    "271",
+    "997"
+  ],
+  "algorithm": "5c21d1bef29a63946c2ef556dc0882fb7868c57e",
+  "official_run": 49110281101,
+  "scenes": {
+    "street": {
+      "analyzed_scans": 199,
+      "reserved_tail": 1,
+      "analyzed_hits": 549086,
+      "audit": {
+        "status": "pass",
+        "scope": "native-v1 numerical replay only",
+        "sha256": {
+          "config.json": "39232c501a938da0299a265c4bcff786aeb318b63427fbd0a7aa88ca4f3583d7",
+          "poses.csv": "fd2395d6f302d26e874dd95632819e7bed49cefce7b0104f809951b4afe23f74",
+          "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+          "imu.csv": "885d6f8004965398bf52541d9a8ecce8fe97233d7ee2c68f4edd10ee7097a42b",
+          "obs.csv": "a9a02599420dfbed7c56ea824397d3e98cfe33f38468933326f6ed9318b8ab15",
+          "tof.csv": "1353ed9525bcd4d8ce0c21cbd6e2f17ede302c43c83a71a4c5ce5cd657c8970b",
+          "truth.csv": "b7becc8be41c3efdd1ad421a59e9b2707c55c074e4f0b0517b2c158030f6bf67",
+          "trajectory.csv": "8a3fea26b291fed2b7bee857038ff1db9f954a2f9d62d1e4429362ce31751aa7"
+        },
+        "scene": "street",
+        "trajectory": "pose_csv",
+        "pattern": "rotating",
+        "frames": 200,
+        "level": 0,
+        "rays": 576000,
+        "actor_hits": 0,
+        "hits": 551830,
+        "misses": 24170,
+        "observed": 551830,
+        "imu": 4000,
+        "max_absolute_difference": {
+          "pose_index": 0.0,
+          "pose_time_s": 0.0,
+          "body_m": 7.105427357601002e-15,
+          "quaternion_norm": 1.1102230246251565e-16,
+          "rotation_matrix": 2.220446049250313e-16,
+          "body_mps": 1.3322676295501878e-15,
+          "imu_time_s": 3.552713678800501e-15,
+          "specific_mps2": 9.259260025373806e-14,
+          "gyro_radps": 6.522560269672795e-16,
+          "first_hit_frame_ray_ring": 0.0,
+          "beam_dt_s": 0.0,
+          "emission_s": 0.0,
+          "truth_local_m": 8.526512829121202e-13,
+          "first_range_m": 8.526512829121202e-13,
+          "radial_mps": 2.220446049250313e-15,
+          "world_hit_m": 9.094947017729282e-13,
+          "object_id": 0.0,
+          "dynamic": 0.0,
+          "target_mps": 0.0,
+          "shared_tof": 0.0,
+          "observed_frame_ray_ring": 0.0,
+          "fp32_encoding": 0.0,
+          "observed_dt_s": 0.0,
+          "observed_xyz_m": 1.492554019932868e-05,
+          "observed_range_m": 1.5054930656788201e-05,
+          "observed_doppler_mps": 1.1920919762431481e-07
+        }
+      },
+      "crown_sensitivity": {
+        "rays": 0,
+        "scans": 0,
+        "changed_ranks": 0,
+        "largest_eigenvalue_shift": 0.0
+      },
+      "frozen_twist": {
+        "rank_twist": 3,
+        "max_null_error_mps": 0.0,
+        "pitch_rate_0.1_radps_x_lever_arm_mps": 0.165
+      }
+    },
+    "tunnel": {
+      "analyzed_scans": 199,
+      "reserved_tail": 1,
+      "analyzed_hits": 572960,
+      "audit": {
+        "status": "pass",
+        "scope": "native-v1 numerical replay only",
+        "sha256": {
+          "config.json": "075db368adadc888c95b4c328c7279555f85b93d751b0a1bc11942786f55b54d",
+          "poses.csv": "fd2395d6f302d26e874dd95632819e7bed49cefce7b0104f809951b4afe23f74",
+          "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+          "imu.csv": "885d6f8004965398bf52541d9a8ecce8fe97233d7ee2c68f4edd10ee7097a42b",
+          "obs.csv": "663e748fcde07bc30f88191e3a15db109b1e50a5031c4f61b864cb0b2f782e58",
+          "tof.csv": "6af73ce734f5a31af9d5397b5af6c13564f327973d6cd9725cb1e01fee536cee",
+          "truth.csv": "04b17fda2b5f74a70b5ec3dcca91e269bb07d8c9015b7b3dc4802a9f11c084b2",
+          "trajectory.csv": "8a3fea26b291fed2b7bee857038ff1db9f954a2f9d62d1e4429362ce31751aa7"
+        },
+        "scene": "tunnel",
+        "trajectory": "pose_csv",
+        "pattern": "rotating",
+        "frames": 200,
+        "level": 0,
+        "rays": 576000,
+        "actor_hits": 0,
+        "hits": 575839,
+        "misses": 161,
+        "observed": 575839,
+        "imu": 4000,
+        "max_absolute_difference": {
+          "pose_index": 0.0,
+          "pose_time_s": 0.0,
+          "body_m": 7.105427357601002e-15,
+          "quaternion_norm": 1.1102230246251565e-16,
+          "rotation_matrix": 2.220446049250313e-16,
+          "body_mps": 1.3322676295501878e-15,
+          "imu_time_s": 3.552713678800501e-15,
+          "specific_mps2": 9.259260025373806e-14,
+          "gyro_radps": 6.522560269672795e-16,
+          "first_hit_frame_ray_ring": 0.0,
+          "beam_dt_s": 0.0,
+          "emission_s": 0.0,
+          "truth_local_m": 1.0231815394945443e-12,
+          "first_range_m": 1.0516032489249483e-12,
+          "radial_mps": 2.220446049250313e-15,
+          "world_hit_m": 1.0516032489249483e-12,
+          "object_id": 0.0,
+          "dynamic": 0.0,
+          "target_mps": 0.0,
+          "shared_tof": 0.0,
+          "observed_frame_ray_ring": 0.0,
+          "fp32_encoding": 0.0,
+          "observed_dt_s": 0.0,
+          "observed_xyz_m": 1.4889501471770927e-05,
+          "observed_range_m": 1.5211873517273489e-05,
+          "observed_doppler_mps": 1.1920919762431481e-07
+        }
+      },
+      "crown_sensitivity": {
+        "rays": 424,
+        "scans": 27,
+        "changed_ranks": 0,
+        "largest_eigenvalue_shift": 0.015424570807067717
+      },
+      "frozen_twist": {
+        "rank_twist": 3,
+        "max_null_error_mps": 0.0,
+        "pitch_rate_0.1_radps_x_lever_arm_mps": 0.165
+      }
+    }
+  },
+  "summary_sha256": "ee3258f7a85b1217d05e7d82facc2ee773e9159ec13f338e54773a2fad7793b2",
+  "scans_sha256": "b106dd90d4c60a7ed6603927478f328d3e59c56b78570ecebc40acd989d55abe"
+}
