@@ -35,6 +35,8 @@ export type ScenePresetId =
   | 'warehouse_w01'
   | 'freight_c03'
   | 'gallery_t04'
+  | 'alpine_pass'
+  | 'ridge_loop'
   | 'urban_xl'
   | 'garage_xl'
   | 'warehouse_xl'

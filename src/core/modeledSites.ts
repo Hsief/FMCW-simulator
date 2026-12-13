@@ -3,6 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BISTRO_ASSET_ID, loadBistroAsset } from './bistroAsset';
 import { MeshBvhRegistry } from './meshBvh';
 import { isXLSite, XL_SITES } from './xlSites';
+import { HILL_SITES, hillRoute, isHillSite, type HillId } from './hillSites';
+import { createHillMesh } from './hillMesh';
+import { createHillScenery } from './hillScenery';
 import { createDistrict } from './xlDistrict';
 import { T04, createGalleryT04 } from './galleryT04';
 import type { SceneObject, ScenePresetId } from './types';
@@ -33,8 +36,8 @@ export function isPackagedSite(id: ScenePresetId): id is SiteId {
   return Object.hasOwn(AISLE_SITES, id);
 }
 
-export function isModeledSite(id: ScenePresetId): id is SiteId | 'bistro_exterior' {
-  return id === 'bistro_exterior' || isPackagedSite(id);
+export function isModeledSite(id: ScenePresetId): id is SiteId | HillId | 'bistro_exterior' {
+  return id === 'bistro_exterior' || isPackagedSite(id) || isHillSite(id);
 }
 
 export function isIndoorSite(id?: ScenePresetId | null): boolean {
@@ -43,13 +46,13 @@ export function isIndoorSite(id?: ScenePresetId | null): boolean {
 
 export function builtInAssetId(id: ScenePresetId): string | undefined {
   if (id === 'bistro_exterior') return BISTRO_ASSET_ID;
-  return isPackagedSite(id) ? `${id}_web_v1` : undefined;
+  return isPackagedSite(id) || isHillSite(id) ? `${id}_web_v1` : undefined;
 }
 
 /** Use the same indexed geometry for Rapier and the LiDAR BVH. A wrong or
  * partial file must fail visibly, never fall back to a different experiment. */
-export function registerSiteModel(id: SiteId, model: THREE.Object3D): LoadedSite {
-  const site = AISLE_SITES[id];
+export function registerSiteModel(id: SiteId | HillId, model: THREE.Object3D): LoadedSite {
+  const site = isHillSite(id) ? HILL_SITES[id] : AISLE_SITES[id];
   const assetId = builtInAssetId(id)!;
   const root = new THREE.Group();
   root.name = assetId;
@@ -65,15 +68,19 @@ export function registerSiteModel(id: SiteId, model: THREE.Object3D): LoadedSite
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   const d = bounds.getSize(new THREE.Vector3());
-  if (triangles !== site.triangles || !d.toArray().every(Number.isFinite)
-    || Math.abs(d.x - site.width) > 1 || Math.abs(d.y - site.length) > 1
-    || Math.abs(bounds.min.z) > 0.5 || bounds.max.z < 4) {
+  const mismatch = isHillSite(id)
+    ? triangles < 90000 || triangles > 510000 || d.z < 80
+      || hillRoute(id).some(p => !bounds.containsPoint(new THREE.Vector3(p.x,p.y,p.z)))
+    : triangles !== AISLE_SITES[id].triangles
+      || Math.abs(d.x - AISLE_SITES[id].width) > 1 || Math.abs(d.y - AISLE_SITES[id].length) > 1
+      || Math.abs(bounds.min.z) > 0.5 || bounds.max.z < 4;
+  if (mismatch || !d.toArray().every(Number.isFinite)) {
     throw new Error(`${site.name} 模型尺寸或网格不匹配 (${d.toArray().join(' × ')} m, ${triangles} triangles)`);
   }
 
   // Display-only aisle lighting. The supplied GLBs contain emissive fixtures,
   // but Blender's preview lights are intentionally excluded from the files.
-  if (site.indoor && !isXLSite(id)) {
+  if (isIndoorSite(id) && !isXLSite(id)) {
     const garage = id === 'garage_p02';
     for (const x of [-18, -6, 6, 18]) {
       const light = new THREE.PointLight(garage ? 0xe0f2ff : 0xffefdc, garage ? 22 : 95, garage ? 11 : 17);
@@ -96,14 +103,23 @@ export function registerSiteModel(id: SiteId, model: THREE.Object3D): LoadedSite
   return { root, object };
 }
 
-const pending = new Map<SiteId, Promise<LoadedSite>>();
+const pending = new Map<SiteId | HillId, Promise<LoadedSite>>();
 
 export async function loadModeledSite(id: ScenePresetId, onProgress?: (label: string) => void): Promise<LoadedSite> {
   if (id === 'bistro_exterior') return loadBistroAsset(onProgress);
-  if (!isPackagedSite(id)) throw new Error(`No authored mesh for ${id}`);
+  if (!isPackagedSite(id) && !isHillSite(id)) throw new Error(`No authored mesh for ${id}`);
   const cached = pending.get(id);
   if (cached) return cached;
   const request = (async () => {
+    if (isHillSite(id)) {
+      onProgress?.(HILL_SITES[id].name + ' · 铺设带坡度的曲面道路');
+      if (typeof window !== 'undefined') await new Promise(resolve => setTimeout(resolve, 30));
+      const surface = createHillMesh(id);
+      surface.add(createHillScenery(id));
+      onProgress?.('建立扫描索引与碰撞网格');
+      if (typeof window !== 'undefined') await new Promise(resolve => setTimeout(resolve, 30));
+      return registerSiteModel(id, surface);
+    }
     if (isXLSite(id)) {
       onProgress?.(XL_SITES[id].name + ' · 构建路网、扫描与碰撞网格');
       if (typeof window !== 'undefined') await new Promise(resolve => setTimeout(resolve, 20));

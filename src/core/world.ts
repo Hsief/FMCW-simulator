@@ -10,6 +10,8 @@
  *   completely independent of rendering LOD or camera frustum culling.
  */
 
+import { hillGround } from './hillMesh';
+import { HILL_SITES, hillRoute, isHillSite, type HillId } from './hillSites';
 import { XL_SITES, isXLSite, type XLSite } from './xlSites';
 import { AISLE_SITES, isModeledSite } from './modeledSites';
 import type { CachedMeshBvhEntry } from './meshBvh';
@@ -63,6 +65,22 @@ function largeSite(id: XLSite): WorldPresetMeta {
   return { ...meta, defaultSpeed: site.speed };
 }
 
+// Heights are already embedded in the mesh and waypoints. The amplitude
+// slider belongs to the legacy analytical heightfields only.
+function passMeta(id: HillId): WorldPresetMeta {
+  const site = HILL_SITES[id];
+  const route = hillRoute(id);
+  const extent = (k: 'x'|'y') => 2 * Math.ceil(Math.max(...route.map(p=>Math.abs(p[k]))) + 710);
+  return {
+    id, nameZh:site.name, nameEn:site.nameEn, subtitleZh:site.zh, subtitleEn:site.en,
+    challengeTagZh:'发卡弯 · 纵坡与横坡 · 遮挡',
+    defaultDims:{ widthM:extent('x'), lengthM:extent('y'), chunkSizeM:120, terrainAmplitudeM:0, densityScale:1 },
+    defaultSpeed:site.speed, recommendedLoop:true, hasTerrain:false, isEnclosed:false,
+    defaultWaypoints:route.filter((_, i)=> i%2 === 0).map(({x,y,z})=>({x,y,z:z+1.8})),
+    skyColorHex:'#a8cde2', fogDensity:.0016,
+  };
+}
+
 export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
   bistro_exterior: {
     id: 'bistro_exterior', nameZh: 'Bistro · 写实街区', nameEn: 'Bistro · Detailed Street',
@@ -89,6 +107,8 @@ export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
     ],
     hasTerrain: false, isEnclosed: false, skyColorHex: '#A8CEEA', fogDensity: 0.0012,
   },
+  alpine_pass: passMeta('alpine_pass'),
+  ridge_loop: passMeta('ridge_loop'),
   garage_p02: siteMeta('garage_p02', 'P02 · Parking garage',
     '沿地下车道穿过两排列柱，扫描停放的车辆、吊牌和顶棚管道。',
     'Drive past parked vehicles, repeating columns, suspended signs and ceiling ducts.',
@@ -321,6 +341,7 @@ export function evaluateTerrainHeight(
   y: number,
   amplitudeM: number
 ): number {
+  if (isHillSite(preset)) return hillGround(preset, x, y);
   if (amplitudeM <= 0.01) return 0;
   if (preset === 'mountain_terrain') {
     // Carve a smooth mountain highway road valley along y_road(x) = 32 * sin(x / 170)
@@ -366,7 +387,7 @@ export function evaluateTerrainNormal(
   y: number,
   amplitudeM: number
 ): Vec3 {
-  if (amplitudeM <= 0.01) return { x: 0, y: 0, z: 1 };
+  if (!isHillSite(preset) && amplitudeM <= 0.01) return { x: 0, y: 0, z: 1 };
   const eps = 0.5;
   const hx =
     (evaluateTerrainHeight(preset, x + eps, y, amplitudeM) -
@@ -1304,12 +1325,26 @@ function siteSpawns(id: keyof typeof AISLE_SITES): SpawnPointPreset[] {
   ];
 }
 
+function hillSpawns(id: HillId): SpawnPointPreset[] {
+  const path = hillRoute(id);
+  const crest = path.reduce((a,b) => a.z>b.z ? a : b);
+  const descent = path.reduce((a,b) => a.grade<b.grade ? a : b);
+  const valley = path.reduce((a,b) => a.z<b.z ? a : b);
+  return [path[0], crest, descent, valley].map(({x,y,z,tx,ty},i)=>({
+    id:id+'_'+i, position:{x,y,z:z+.86}, yawRad:Math.atan2(ty,tx),
+    labelZh:['发卡弯入口','山脊最高点','连续下坡','谷底爬坡'][i],
+    labelEn:['Hairpin approach','Summit','Steep descent','Valley floor'][i],
+  }));
+}
+
 /** Curated spawn points across presets for instant open-world driving & UAV flight */
 export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPreset[]>> = {
   bistro_exterior: [
     { id: 'bistro_entry', labelEn: 'Bistro entry', labelZh: 'Bistro 街口', position: { x: 20.7, y: -32.9, z: 0.86 }, yawRad: 2.725, recommendedCarrier: 'vehicle' },
     { id: 'bistro_return', labelEn: 'Return street', labelZh: '街区返程', position: { x: 3.7, y: 26.3, z: 0.86 }, yawRad: -1.808, recommendedCarrier: 'vehicle' },
   ],
+  alpine_pass: hillSpawns('alpine_pass'),
+  ridge_loop: hillSpawns('ridge_loop'),
   garage_p02: siteSpawns('garage_p02'),
   warehouse_w01: siteSpawns('warehouse_w01'),
   freight_c03: siteSpawns('freight_c03'),

@@ -11,6 +11,7 @@
  */
 
 import { CARRIER_PRESETS, switchCarrier } from './carriers';
+import { isHillSite } from './hillSites';
 import { isIndoorSite, isModeledSite } from './modeledSites';
 import {
   DEG2RAD,
@@ -918,7 +919,7 @@ export class EgoTrajectoryController {
     const nx = this.manualPose.position.x + vx * dt;
     const ny = this.manualPose.position.y + vy * dt;
     const groundZ =
-      this.terrainPreset && this.terrainAmplitudeM > 0.01
+      this.terrainPreset && (this.terrainAmplitudeM > 0.01 || isHillSite(this.terrainPreset))
         ? evaluateTerrainHeight(this.terrainPreset, nx, ny, this.terrainAmplitudeM)
         : 0;
     const profile = CARRIER_PRESETS[carrierType];
@@ -1134,6 +1135,7 @@ export class EgoTrajectoryController {
       return speed * tt + (speed > 0.5 ? 0.25 * Math.sin(0.45 * tt) : 0);
     };
 
+    const hill = this.terrainPreset && isHillSite(this.terrainPreset) ? this.terrainPreset : null;
     const posAt = (time: number): Vec3 => {
       const p = this.samplePositionAtArcLength(arcAt(time));
       const terrainZ =
@@ -1141,7 +1143,7 @@ export class EgoTrajectoryController {
           ? evaluateTerrainHeight(this.terrainPreset, p.x, p.y, this.terrainAmplitudeM)
           : 0;
       const indoor = this.terrainPreset && isIndoorSite(this.terrainPreset);
-      const baseZ = config.carrierType === 'uav' && !indoor ? Math.max(terrainZ + 6.0, terrainZ + p.z) : terrainZ + p.z;
+      const baseZ = config.carrierType === 'uav' && !indoor && !hill ? Math.max(terrainZ + 6.0, terrainZ + p.z) : terrainZ + p.z;
       if (config.enable6DofPitchRoll) {
         const heaveAmp = config.carrierType === 'uav' ? 0.65 : config.carrierType === 'handheld' ? 0.08 : 0.14;
         return {
@@ -1183,8 +1185,19 @@ export class EgoTrajectoryController {
     let rollRate = 0;
     let pitchRate = 0;
 
-    // Terrain slope pitch/roll conformance on mountain/forest worlds
-    if (this.terrainPreset && this.terrainAmplitudeM > 0.01 && config.carrierType !== 'uav') {
+    // For absolute-height mesh routes use Rz(yaw) Ry(pitch) Rx(roll).
+    // The transformed body +Z must coincide with the measured road normal.
+    if (hill && config.carrierType !== 'uav') {
+      const tilt = (p:Vec3, yaw:number) => {
+        const n = evaluateTerrainNormal(hill,p.x,p.y,0);
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        return { pitch: Math.atan2(c*n.x+s*n.y,n.z), roll: Math.asin(s*n.x-c*n.y) };
+      };
+      const before = tilt(pPrev,yawPrev), after = tilt(pNext,yawNext);
+      ({pitch,roll} = tilt(pCurr,yawCurr));
+      rollRate = (after.roll-before.roll)/(2*eps);
+      pitchRate = (after.pitch-before.pitch)/(2*eps);
+    } else if (this.terrainPreset && this.terrainAmplitudeM > 0.01 && config.carrierType !== 'uav') {
       const nrm = evaluateTerrainNormal(this.terrainPreset, pCurr.x, pCurr.y, this.terrainAmplitudeM);
       const fwdX = Math.cos(yawCurr), fwdY = Math.sin(yawCurr);
       const leftX = -fwdY, leftY = fwdX;

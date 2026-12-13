@@ -14,6 +14,7 @@
  *    unloaded colliders.
  */
 
+import { hillRoute, isHillSite } from './hillSites';
 import { isXLSite, XL_SITES } from './xlSites';
 import { CARRIER_PRESETS, physicsMount, spawnHeight } from './carriers';
 import {
@@ -308,10 +309,25 @@ export class PhysicsWorldManager {
       this.syncTerrainPatch(position);
     }
 
-    const q = quatFromEulerZYX(0, 0, yawRad);
+    let q = quatFromEulerZYX(0, 0, yawRad);
+    if (this.carrierType === 'vehicle' && isHillSite(this.terrainPreset)) {
+      // Initialize on the local road plane so the nose does not intersect
+      // the upslope. All subsequent attitudes come from integrated torques.
+      let nearest = 6;
+      for (const p of hillRoute(this.terrainPreset)) {
+        const d = Math.hypot(p.x-position.x, p.y-position.y);
+        if (d >= nearest) continue;
+        nearest = d;
+        const angle = yawRad - Math.atan2(p.ty,p.tx);
+        const g = p.grade * Math.cos(angle) + p.bank * Math.sin(angle);
+        const b = p.bank * Math.cos(angle) - p.grade * Math.sin(angle);
+        q = quatFromEulerZYX(Math.atan(b / Math.hypot(1,g)), -Math.atan(g), yawRad);
+      }
+    }
     const profile = CARRIER_PRESETS[this.carrierType];
     this.egoHalfExtents = { ...profile.half };
     this.egoMassKg = profile.mass;
+    const suspended = this.carrierType === 'vehicle' && isHillSite(this.terrainPreset);
     this.gait = new GaitState();
     this.collectiveN = this.egoMassKg * 9.81;
     if (this.carrierType === 'uav') {
@@ -339,7 +355,7 @@ export class PhysicsWorldManager {
         // The angular servo already damps yaw-rate error. The historical
         // 2.6 s^-1 passive term prevents the XL car taking the 12 m corners.
         // Leave compact carriers and pre-XL recording physics unchanged.
-        .setAngularDamping(this.carrierType === 'vehicle' && isXLSite(this.terrainPreset) ? .35 : 2.6)
+        .setAngularDamping(suspended || (this.carrierType === 'vehicle' && isXLSite(this.terrainPreset)) ? .35 : 2.6)
         .setCcdEnabled(true);
       if (this.carrierType !== 'vehicle') bodyDesc.enabledRotations(false, false, true);
       this.egoBody = this.world.createRigidBody(bodyDesc);
@@ -349,13 +365,17 @@ export class PhysicsWorldManager {
       const radius = Math.max(profile.half.x, profile.half.y);
       const human = this.carrierType === 'handheld' || this.carrierType === 'backpack';
       if (human) this.egoHalfExtents = { x: radius, y: radius, z: profile.half.z };
+      // On graded roads spring-loaded wheel contacts carry the vehicle.
+      // The CCD hull retains the same roof and footprint with 16 cm of
+      // clearance underneath. The mass centre and optical mount stay fixed.
+      const lift = suspended ? .08 : 0;
       const shape = human
         ? RAPIER.ColliderDesc.capsule(profile.half.z - radius, radius)
             .setRotation(quatFromEulerZYX(Math.PI / 2, 0, 0))
         : RAPIER.ColliderDesc.roundCuboid(
             this.egoHalfExtents.x - rBorder,
             this.egoHalfExtents.y - rBorder,
-            this.egoHalfExtents.z - rBorder,
+            this.egoHalfExtents.z - rBorder - lift,
             rBorder
           );
       const colDesc = shape
@@ -363,6 +383,13 @@ export class PhysicsWorldManager {
         .setFriction(0.02) // Low belly sliding friction; real tire traction/braking/cornering come from wheel-ray forces!
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0.08);
+      if (suspended) {
+        // Principal moments of the original uniform cuboid, in kg m².
+        const {x,y,z} = profile.half, m = profile.mass;
+        colDesc.setTranslation(0, 0, lift).setMassProperties(m, {x:0,y:0,z:-lift}, {
+          x: m * (y*y + z*z)/3, y: m * (x*x + z*z)/3, z: m * (x*x + y*y)/3,
+        }, {x:0, y:0, z:0, w:1});
+      }
       this.egoCollider = this.world.createCollider(colDesc, this.egoBody);
     }
 
@@ -775,7 +802,10 @@ export class PhysicsWorldManager {
     let avgNx = 0,
       avgNy = 0,
       avgNz = 0;
-    const maxRayDist = this.egoHalfExtents.z + 0.55;
+    const suspended = isHillSite(this.terrainPreset);
+    let wheelLoad = 0;
+    let springMoment = { x:0, y:0, z:0 };
+    const maxRayDist = this.egoHalfExtents.z + (suspended ? .12 : .55);
 
     for (const [wx, wy] of wheelOffsets) {
       const wOff = quatRotateVec(q, { x: wx, y: wy, z: 0 });
@@ -793,10 +823,31 @@ export class PhysicsWorldManager {
         this.egoBody
       );
       if (hit) {
+        if (suspended) {
+          // Four unilateral spring-dampers on the actual collision mesh.
+          // At the nominal .62 m body height each supports one quarter of
+          // weight and downforce. Suspension reacts to pitch and roll rates
+          // via the normal velocity at the corresponding attachment.
+          if (hit.normal.z < .5 || vecDot(hit.normal, up) < .5) continue;
+          const result: {timeOfImpact?: number; toi?: number} = hit;
+          const distance = result.timeOfImpact ?? result.toi!;
+          const vz = vecDot(vecAdd(linVel, vecCross(angVel, wOff)), hit.normal);
+          const preload = this.egoMassKg * (9.81 + 1.4) / 4;
+          const force = Math.min(4 * preload, preload + 60000 * (this.egoHalfExtents.z - distance) - 8000 * vz);
+          if (force <= 0) continue;
+          const reaction = {x: hit.normal.x*force, y: hit.normal.y*force, z: hit.normal.z*force};
+          body.addForceAtPoint(reaction, ray.origin, true);
+          springMoment = vecAdd(springMoment, vecCross(wOff, reaction));
+          wheelLoad += force;
+          avgNx += reaction.x;
+          avgNy += reaction.y;
+          avgNz += reaction.z;
+        } else {
+          avgNx += hit.normal.x;
+          avgNy += hit.normal.y;
+          avgNz += hit.normal.z;
+        }
         hitCount++;
-        avgNx += hit.normal.x;
-        avgNy += hit.normal.y;
-        avgNz += hit.normal.z;
       }
     }
 
@@ -862,11 +913,16 @@ export class PhysicsWorldManager {
 
     // Lateral tire cornering grip force (resists lateral slip while allowing physical collision knockback)
     const maxLatForce = input.handbrake ? 7500 : 24000;
-    const lateralDemand = Math.max(-maxLatForce, Math.min(maxLatForce, -vLat * 14500));
+    const parking = suspended && Math.abs(vFwd) < .1 && input.throttle <= .02 && input.reverse <= .02;
+    // Approximate static tyre grip when parked, including the downhill
+    // component of gravity. The same friction disk limits this hold.
+    if (parking) fLong = mass * (9.81 * fwdTangent.z - 16 * vFwd);
+    const lateralHold = parking ? mass * 9.81 * leftTangent.z : 0;
+    const lateralDemand = Math.max(-maxLatForce, Math.min(maxLatForce, lateralHold - vLat * 14500));
 
     // Subtle downforce on ramps/slopes to keep wheels planted cleanly
     const downForce = -mass * 1.4;
-    const loadPerKg = 9.81 * Math.max(0, groundNormal.z) - downForce / mass;
+    const loadPerKg = suspended ? wheelLoad / mass : 9.81 * Math.max(0, groundNormal.z) - downForce / mass;
     const grip = tireContact(fLong, lateralDemand, mass * loadPerKg, this.dynamics.tireMu);
     fLong = grip.longitudinal - vFwd * (140 + 14 * Math.abs(vFwd));
     const fLat = grip.lateral;
@@ -877,6 +933,18 @@ export class PhysicsWorldManager {
 
     // Ackermann steering yaw torque (proportional to speed & steering angle; zero turn when stopped!)
     const targetYawRate = steeringRate(vFwd, this.steeringAngleRad, loadPerKg, this.dynamics);
+    if (suspended) {
+      // Apply the steering moment about the contact normal. The four
+      // suspension rays, not the old alignment servo, set pitch and roll.
+      // A warped deck puts the four springs on slightly different normals.
+      // At rest static friction also resists their net twisting moment.
+      const twist = parking ? vecDot(springMoment, groundNormal) : 0;
+      const limit = parking ? Math.min(9500, .78 * Math.max(0, wheelLoad*this.dynamics.tireMu -
+        Math.hypot(grip.longitudinal, grip.lateral))) : 9500;
+      const moment = Math.max(-limit, Math.min(limit, (targetYawRate - vecDot(angVel, groundNormal)) * 14000 - twist));
+      body.addTorque({x: moment*groundNormal.x, y: moment*groundNormal.y, z: moment*groundNormal.z}, true);
+      return;
+    }
     const yawRateErr = targetYawRate - angVel.z;
     const tauZ = Math.max(-9500, Math.min(9500, yawRateErr * 4800));
 
@@ -1230,6 +1298,10 @@ export class PhysicsWorldManager {
       quaternion: egoPose.quaternion,
       halfExtents: { ...this.egoHalfExtents },
     });
+    if (this.carrierType === 'vehicle' && isHillSite(this.terrainPreset)) {
+      items[0].position = vecAdd(egoPose.position, quatRotateVec(egoPose.quaternion, {x:0,y:0,z:.08}));
+      items[0].halfExtents.z -= .08;
+    }
 
     for (const rec of this.dynamicActors.values()) {
       const p = rec.body.translation();

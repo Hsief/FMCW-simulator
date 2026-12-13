@@ -1,3 +1,4 @@
+import { isHillSite } from './hillSites';
 import { isIndoorSite, isPackagedSite } from './modeledSites';
 import { WORLD_PRESET_META } from './world';
 import type { CarrierType, EgoMotionConfig, ScenePresetId, Vec3 } from './types';
@@ -54,6 +55,7 @@ export const CARRIER_TYPES = Object.keys(CARRIER_PRESETS) as CarrierType[];
 // Indoor take-off points leave room for suspended ducts and rails.
 export function spawnHeight(type: CarrierType, scene: ScenePresetId, requestedUavZ = 8): number {
   if (type !== 'uav') return CARRIER_PRESETS[type].half.z + .025;
+  if (isHillSite(scene)) return 3.5;
   if (scene === 'gallery_t04' || scene === 'tunnel_xl') return 3;
   if (isIndoorSite(scene)) return scene === 'garage_p02' || scene === 'garage_xl' ? 1.8 : 3;
   if (scene === 'freight_c03') return 6;
@@ -71,7 +73,7 @@ function defaultPath(scene: ScenePresetId, type: CarrierType): Vec3[] {
   const p = CARRIER_PRESETS[type];
   const route = WORLD_PRESET_META[scene].defaultWaypoints;
   if (type === 'uav' && scene === 'uav_airspace') return route.map(w => ({ ...w }));
-  const z = type === 'uav' && isPackagedSite(scene)
+  const z = type === 'uav' && (isPackagedSite(scene) || isHillSite(scene))
     ? spawnHeight(type, scene) : p.defaultHeightM - p.leverArm.z;
   return route.map(w => ({ ...w, z: scene === 'uav_airspace' ? z : z + (w.z - route[0].z) }));
 }
@@ -87,7 +89,7 @@ export function switchCarrier(cfg: EgoMotionConfig, next: CarrierType, scene: Sc
     matches(defaultPath(scene, cfg.carrierType));
   return {
     ...cfg, carrierType: next,
-    targetSpeed: isPackagedSite(scene) ? Math.min(p.defaultSpeed, WORLD_PRESET_META[scene].defaultSpeed) : p.defaultSpeed,
+    targetSpeed: isPackagedSite(scene) || isHillSite(scene) ? Math.min(p.defaultSpeed, WORLD_PRESET_META[scene].defaultSpeed) : p.defaultSpeed,
     customWaypoints: presetPath ? defaultPath(scene, next) : cfg.customWaypoints,
     mount: { ...cfg.mount, leverArm: { ...p.leverArm } },
   };

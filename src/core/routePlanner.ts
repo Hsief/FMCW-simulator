@@ -8,6 +8,8 @@
  */
 
 import { CARRIER_PRESETS, spawnHeight } from './carriers';
+import { hillRoute, isHillSite } from './hillSites';
+import { followHillLoop } from './hillControl';
 import { isXLSite, northernCircuit, XL_SITES } from './xlSites';
 import { isPackagedSite, AISLE_SITES } from './modeledSites';
 import { createZeroDrivingInput } from './physics';
@@ -79,6 +81,23 @@ export function buildRouteTemplates(
   origin: Vec3,
   carrierType: CarrierType
 ): RouteTemplatePreset[] {
+  if (isHillSite(scenePreset)) {
+    const samples = hillRoute(scenePreset);
+    const height = carrierType === 'uav' ? spawnHeight(carrierType, scenePreset) : .2;
+    let nearest = 0, best = Infinity;
+    samples.forEach(({x,y}, i) => {
+      const d = Math.hypot(origin.x - x, origin.y - y);
+      if (d < best) { nearest = i; best = d; }
+    });
+    // Return to the nearest station. Decimate equally around the seam so
+    // the last segment never shrinks to a tiny leftover chord.
+    const count = Math.ceil(samples.length / 2);
+    const waypoints = Array.from({ length: count }, (_, i) => {
+      const {x,y,z} = samples[(nearest + Math.round((i+1) * samples.length / count)) % samples.length];
+      return { x, y, z: z + height };
+    });
+    return [{ id: 'hill_loop', labelZh: '山路起伏环线', labelEn: 'Mountain circuit', closedLoop: true, waypoints }];
+  }
   if (isPackagedSite(scenePreset)) {
     // Start from either authored spawn. Stay beneath the garage signage
     // and the gantry instead of using the city flight altitude.
@@ -212,6 +231,10 @@ export function computeRouteAutopilotInput(params: {
   let idx = Math.max(0, Math.min(waypoints.length - 1, params.currentWaypointIndex));
   const pos = egoTruth.pose.position;
   const yaw = extractYawFromQuat(egoTruth.pose.quaternion);
+  if (params.scenePreset && isHillSite(params.scenePreset) && closedLoop &&
+      waypoints.length >= 3 && (carrierType === 'vehicle' || carrierType === 'uav')) {
+    return followHillLoop(egoTruth, carrierType, waypoints, idx, targetSpeedMps, yaw, zero);
+  }
   const fwdSpeed = egoTruth.velocityBody.x;
   const compact = carrierType !== 'vehicle' && carrierType !== 'uav';
   const arriveRadius = compact ? 0.55 : carrierType === 'uav' ? 3.8 : 4.6;
