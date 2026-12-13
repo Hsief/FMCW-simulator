@@ -9,21 +9,22 @@ const fs = require('node:fs');
   fs.mkdirSync(dir, {recursive: true});
   const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']});
   try {
-    const page = await browser.newPage({ viewport: {width: 1440, height: 900} });
-    const seen = new Set(), errors = [];
-    page.setDefaultTimeout(60000);
-    page.on('pageerror', e => errors.push(e.message));
-    page.on('response', r => {
-      const u = new URL(r.url());
-      if (u.origin !== base.origin || !u.pathname.includes('/assets/')) return;
-      if (!u.href.startsWith(base.href) || !r.ok()) errors.push([r.status(), u.pathname]);
-      else seen.add(u.pathname.slice(base.pathname.length));
-    });
     for (const [query, assets, shot] of [
       ['', ['assets/bistro/bistro.gltf', 'assets/carriers/wagon.glb'], 'bistro'],
       ['?scene=gallery_t04&carrier=quadruped', ['assets/carriers/quadruped.glb'], 't04'],
     ]) {
-      seen.clear();
+      // Each direct link must work from a cold browser profile. Require actual
+      // downloads instead of depending on a CSS or worker cache from the other page.
+      const page = await browser.newPage({ viewport: {width: 1440, height: 900} });
+      const seen = new Set(), errors = [];
+      page.setDefaultTimeout(60000);
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('response', r => {
+        const u = new URL(r.url());
+        if (u.origin !== base.origin || !u.pathname.includes('/assets/')) return;
+        if (!u.href.startsWith(base.href) || !r.ok()) errors.push([r.status(), u.pathname]);
+        else seen.add(u.pathname.slice(base.pathname.length));
+      });
       const res = await page.goto(new URL(query, base).href, {waitUntil:'domcontentloaded'});
       assert.equal(res.status(), 200);
       await page.getByRole('button',{name:/快速操作/}).waitFor();
@@ -38,6 +39,8 @@ const fs = require('node:fs');
       await page.screenshot({path:dir+'/'+shot+'.png'});
       console.log('Verified', page.url(), 'assets', [...seen].sort(), 'catalogue', db);
       assert.deepEqual(errors, []);
+      assert([...seen].some(path=>path.endsWith('.css')), 'Stylesheet not downloaded');
+      await page.close();
     }
     console.log('PASS published page checks');
   } finally { await browser.close(); }
