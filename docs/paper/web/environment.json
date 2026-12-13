@@ -1,0 +1,23 @@
+{
+  "started": "2026-12-13T13:57:54.155Z",
+  "cpu": "AMD Ryzen 9 9950X 16-Core Processor            ",
+  "threads": 32,
+  "ram": 100555771904,
+  "os": "Windows 11 Pro",
+  "kernel": "10.0.26200",
+  "node": "v24.13.0",
+  "pw": "1.62.1",
+  "seconds": 1800,
+  "index": "72f91708deee9f8fdc17c93bca706db48eecdb647809de060e5d1614faaab7c3",
+  "js": {
+    "assets/app.js": "2e3e5171a6db94f2d28c17456bcbacd1ab16ef9c25f1c451dfb8a3d41df9c2ad",
+    "assets/computeWorker.js": "5dc3d5eaaccec8cf599d6671ddd404ef9309df875f3a54905b549331bc5207c8"
+  },
+  "browser": "158.0.8127.108",
+  "renderer": {
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5090 (0x00002B85) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "sw": "0",
+    "width": 1280,
+    "height": 720
+  }
+}

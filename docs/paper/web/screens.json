@@ -1,0 +1,141 @@
+{
+  "index": "72f91708deee9f8fdc17c93bca706db48eecdb647809de060e5d1614faaab7c3",
+  "viewport": {
+    "width": 1440,
+    "height": 840
+  },
+  "browser": "158.0.8127.108",
+  "js": {
+    "assets/app.js": "2e3e5171a6db94f2d28c17456bcbacd1ab16ef9c25f1c451dfb8a3d41df9c2ad",
+    "assets/computeWorker.js": "5dc3d5eaaccec8cf599d6671ddd404ef9309df875f3a54905b549331bc5207c8"
+  },
+  "quality": 89,
+  "shots": {
+    "city": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl",
+      "operation": "third person",
+      "utc": "2026-12-13T14:04:05.368Z",
+      "hash": "e33032adb91b356718746af06d1607974d3a0ee08151b656719052fe3617de31",
+      "bytes": 211860
+    },
+    "city-scan": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl",
+      "operation": "third person with scan",
+      "utc": "2026-12-13T14:04:05.830Z",
+      "hash": "efc1a8642c610f914c424cbfb950ad7fb99b928e617933404327dec8166033e4",
+      "bytes": 232872
+    },
+    "tunnel": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=tunnel_xl",
+      "operation": "first person",
+      "utc": "2026-12-13T14:04:09.727Z",
+      "hash": "4f3c1015fdb3bb06c33b669f6b9166a4ea881157eff8573ea2d4a704a9509753",
+      "bytes": 183166
+    },
+    "tunnel-scan": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=tunnel_xl",
+      "operation": "first person with scan",
+      "utc": "2026-12-13T14:04:10.153Z",
+      "hash": "dbb5184578cec7c4d5cda990dbe4d6cb55bbcdc7b5c5efc9567e8468838d3839",
+      "bytes": 199656
+    },
+    "alpine": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=alpine_pass&fraction=0.37",
+      "operation": "third person",
+      "utc": "2026-12-13T14:04:14.443Z",
+      "hash": "bdffe4b3b8f6d6b091070ceced63372810e357fc96fbd6999a629e9cefbbef4c",
+      "bytes": 275549
+    },
+    "alpine-b": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=alpine_pass&fraction=0.67",
+      "operation": "third person",
+      "utc": "2026-12-13T14:04:18.395Z",
+      "hash": "500a60d2f8d68921f565f541527b7b9be6747773b65c27177f09e58666d11ea9",
+      "bytes": 268904
+    },
+    "uav": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl&carrier=uav",
+      "operation": "third person, hold E for 3.1 s",
+      "utc": "2026-12-13T14:04:25.668Z",
+      "hash": "798c76e718c481587b3f940a7e4be1df0b43de36a51d0a0ac098d8832e5e7f57",
+      "bytes": 224784
+    },
+    "quadruped": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=garage_xl&carrier=quadruped",
+      "operation": "third person",
+      "utc": "2026-12-13T14:04:29.571Z",
+      "hash": "0f7b925fb5128c17fd7a3f3f5346985329b83462f7b54ad319d3b187d7bbad4c",
+      "bytes": 157764
+    },
+    "bistro": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=bistro_exterior",
+      "operation": "third person",
+      "utc": "2026-12-13T14:04:43.857Z",
+      "hash": "9d33db68f46575a4dfaecc12058d0695079419ea0b3f0b88e0833b8d8f634691",
+      "bytes": 245001
+    },
+    "doppler": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl",
+      "operation": "cruise, quick actions > Doppler scan",
+      "utc": "2026-12-13T14:04:58.731Z",
+      "hash": "209a0134489fd3173433de70b7d2cea1a1923957fa089f4c167a8a66ff3500a2",
+      "bytes": 131916
+    },
+    "map": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl",
+      "operation": "cruise, quick actions > Accumulated map",
+      "utc": "2026-12-13T14:05:05.731Z",
+      "hash": "4d1a0100ba23b088e51b72b44e56a936f82dd71d34415f5ba8c5eb9bcfe5ba1b",
+      "bytes": 100744
+    },
+    "workbench": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl",
+      "operation": "Research, preserving the accumulated map",
+      "utc": "2026-12-13T14:05:06.773Z",
+      "hash": "2f6f638dffe2fa3b8555263511ef60c6798a6c1e398df7dae72c69e6fd8b2223",
+      "bytes": 205437
+    },
+    "studio": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=bistro_exterior",
+      "operation": "Research",
+      "utc": "2026-12-13T14:05:19.830Z",
+      "hash": "f9fe9cbaeb6c0efeebe29ec747ff29c408c5a6271adad1110cd271c0dda61f0b",
+      "bytes": 266819
+    },
+    "doppler-dense": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl#share=eyJ2IjoxLCJtb2RlIjoicGxheSIsInNjZW5lIjoidXJiYW5feGwiLCJzZWVkIjoyMDI2LCJ0b2QiOiJkYXkiLCJ3ZWF0aGVyIjoiY2xlYXIiLCJjYXJyaWVyIjoidmVoaWNsZSIsInRyYWpNb2RlIjoiY2xvc2VkX2xvb3AiLCJzcGVlZCI6MTEsImFsZyI6ImxpZGFyX2ltdV9mdXNpb24iLCJsaWRhciI6eyJyaW5ncyI6NjQsImF6aW11dGhTYW1wbGVzIjoyNDAsInNjYW5SYXRlSHoiOjEwfSwiYmxpbmREcml2aW5nIjpmYWxzZX0",
+      "operation": "urban grid, 64 rings, 240 columns, accelerate 8.8 s, Doppler scan",
+      "utc": "2026-12-13T14:06:40.365Z",
+      "hash": "9315e3a2d8b15cdaad0748f20166be49de2545865530f79af653e5b6553cf8e0",
+      "bytes": 215781
+    },
+    "map-dense": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl#share=eyJ2IjoxLCJtb2RlIjoicGxheSIsInNjZW5lIjoidXJiYW5feGwiLCJzZWVkIjoyMDI2LCJ0b2QiOiJkYXkiLCJ3ZWF0aGVyIjoiY2xlYXIiLCJjYXJyaWVyIjoidmVoaWNsZSIsInRyYWpNb2RlIjoiY2xvc2VkX2xvb3AiLCJzcGVlZCI6MTEsImFsZyI6ImxpZGFyX2ltdV9mdXNpb24iLCJsaWRhciI6eyJyaW5ncyI6NjQsImF6aW11dGhTYW1wbGVzIjoyNDAsInNjYW5SYXRlSHoiOjEwfSwiYmxpbmREcml2aW5nIjpmYWxzZX0",
+      "operation": "same frame, top-down map overlay",
+      "utc": "2026-12-13T14:06:40.821Z",
+      "hash": "ee13b03b9f10a2e3d3467dbabf6a6313e9551473b015dcb55f156ce5a8409514",
+      "bytes": 124012
+    },
+    "workbench-dense": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl#share=eyJ2IjoxLCJtb2RlIjoicGxheSIsInNjZW5lIjoidXJiYW5feGwiLCJzZWVkIjoyMDI2LCJ0b2QiOiJkYXkiLCJ3ZWF0aGVyIjoiY2xlYXIiLCJjYXJyaWVyIjoidmVoaWNsZSIsInRyYWpNb2RlIjoiY2xvc2VkX2xvb3AiLCJzcGVlZCI6MTEsImFsZyI6ImxpZGFyX2ltdV9mdXNpb24iLCJsaWRhciI6eyJyaW5ncyI6NjQsImF6aW11dGhTYW1wbGVzIjoyNDAsInNjYW5SYXRlSHoiOjEwfSwiYmxpbmREcml2aW5nIjpmYWxzZX0",
+      "operation": "same frame, Research",
+      "utc": "2026-12-13T14:06:41.837Z",
+      "hash": "fb1181cdd10ad35dbced7bc1177c9aaec91fde58ef86bb7be84e23df725e3adb",
+      "bytes": 221579
+    },
+    "passage": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=tunnel_xl",
+      "operation": "first person with W held for 12 s",
+      "utc": "2026-12-13T14:05:07.116Z",
+      "hash": "62c24e12189725df3b21fc68508352b7185675b39862c2bf384225157b28d84b",
+      "bytes": 198983
+    },
+    "passage-b": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=tunnel_xl",
+      "operation": "first person with W held for 21 s",
+      "utc": "2026-12-13T14:05:16.527Z",
+      "hash": "bfddbffa6fd16e5bb37e3c5790b39859f66b2f0691de82d4e707224c6ce6440d",
+      "bytes": 202346
+    }
+  }
+}

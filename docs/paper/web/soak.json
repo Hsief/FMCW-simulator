@@ -1,0 +1,41 @@
+{
+  "success": true,
+  "draw_stats": {
+    "gaps": 277740,
+    "draw_hz": 154.17,
+    "p50_ms": 5.5,
+    "p95_ms": 17.4,
+    "p99_ms": 29.4,
+    "max_ms": 237.8,
+    "over_50_ms": 34,
+    "over_100_ms": 29,
+    "stationary_pct": 0.0,
+    "px_p95": 0.00069,
+    "px_p99": 0.0018,
+    "px_max": 0.01477,
+    "held_shift_px1": 0,
+    "range_delta_max_m": 0.00105,
+    "large_steps": 96,
+    "large_steps_px_max": 0.001
+  },
+  "elapsed_s": 1801.5382,
+  "host_monotonic_s": 1801.6124,
+  "started": "2026-12-13T13:57:54.155Z",
+  "ended": "2026-12-13T14:27:55.769Z",
+  "intervals": 178,
+  "minutes": 30,
+  "hud_samples": 31,
+  "gaps_over_100ms_within_500ms_after_trigger": 29,
+  "js_heap_peak_B": 737914272,
+  "js_heap_end_B": 304380364,
+  "first_five_min_heap_median_B": 295189304.0,
+  "last_five_min_heap_median_B": 344665596.0,
+  "context_losses": 0,
+  "errors": [],
+  "files": {
+    "samples.jsonl": "761b4c584da1ec8ca5999b0084778ee6d68dbfb784c00a611f24194a0a9900d0",
+    "hud.jsonl": "0024cb3dadf40b8081bcb5f6a8819de1cb2ef1ed3ef33ed5335e4fefaa0f2685",
+    "frames.csv": "c1dbd48841206a04cd4b285dd956f56e97e63d8f2ae08988018e5bf702614885",
+    "soak.json": "bde94335413e2200df5f4a798068c98cd04ac2702ce30439830d7261f01b8bad"
+  }
+}
