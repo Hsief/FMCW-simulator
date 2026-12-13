@@ -45,9 +45,25 @@
 
 </div>
 
-## Web preview with six carrier models and thirteen scenes
+## Integrated development build
 
-[Carrier and scene guide](asset_packs/README.md) · The vehicle menu now includes a mapping car, hexacopter, rover, handheld scanner, quadruped and backpack. Three additional textured meshes cover a parking garage, logistics warehouse and freight yard. Each contributes geometry to scanning, physics and batch evaluation. Run the branch locally to see these changes. This frontend uses the existing web simulator. The native Level 0 core lives on a separate branch.
+[Validation and outstanding work (中文)](docs/VALIDATION.zh-CN.md) · [T04 mesh parity](docs/SITE_PARITY.md)
+
+The link above opens the stable deployment. This branch ships the interactive Three.js/Rapier simulator, a separate C++17 measurement library and the Python evaluation kit. Use **Alt+K** to pause, switch views, download the active frame’s nominal beam schedule or inspect a native report. For English navigation append `?lang=en` to the local URL. Some advanced views still use Chinese labels.
+
+| Task | Entry point |
+| --- | --- |
+| Drive through the street or try the overhead wire course | [Studio guide (中文)](docs/STUDIO.zh-CN.md) · [T04 geometry and probes](docs/SITES.md) · [Motion models](docs/CARRIERS.md) |
+| Build and exercise the C++ engine | [Build](cpp_core/README.md) · [Windows package](docs/WINDOWS.md) · [Conventions](docs/SPEC_CONTRACT.md) |
+| Generate measurements and score an external estimator | [Research kit](docs/RESEARCH_KIT.md) · [Synthetic study](docs/NATIVE_EXPERIMENTS.md) |
+| Understand uncertainty | [Level 1](docs/MEASUREMENT.md) · [Experimental optics](docs/OPTICS.md) |
+| Reproduce the validation | [Development guide](docs/INTEGRATION.md) · [Parity](docs/PARITY.md) · [Native benchmark](docs/NATIVE_BENCH.md) · [Resource notices](docs/RESOURCES.md) |
+
+The CLI operates on independent test fixtures. The exchange transfers one nominal scan schedule, with its ordering and offsets. Historical web IMU timing and gravity differ from native P1. The tests describe synthetic behavior. There is no fitted digital twin of a physical instrument.
+
+## Web preview with six carrier models and fourteen scenes
+
+[Carrier and scene guide](asset_packs/README.md) · The vehicle menu now includes a mapping car, hexacopter, rover, handheld scanner, quadruped and backpack. Three additional textured meshes cover a parking garage, logistics warehouse and freight yard. Each contributes geometry to scanning, physics and batch evaluation. Run the branch locally to see these changes. T04 adds a fourth site with a covered section, industrial yards and suspended cables.
 
 [Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
 
@@ -243,7 +259,7 @@ Open **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-si
 ### Option 2: Run Locally (3 Commands)
 
 ```bash
-git clone --single-branch --branch feat/web-carriers-and-scenes https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+git clone --single-branch --branch feat/next-gen-fmcw-simulator https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
 npm install && npm run dev
 ```

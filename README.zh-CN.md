@@ -45,9 +45,25 @@
 
 </div>
 
-## 6 个载体模型和 13 个场景预设
+## 综合开发版
 
-[载体与场景说明](asset_packs/README.md) · 顶部菜单可以切换测绘车、六旋翼无人机、移动机器人、手持扫描仪、四足机器人和测绘背包。新增地下停车场、物流仓库及集装箱货场，网格参与扫描、碰撞和批量实验。网页仍使用原有仿真引擎，独立 C++ 核心位于另一分支。
+[本轮验证报告与未完成项](docs/VALIDATION.zh-CN.md) · [T04 三角网格逐点核验](docs/SITE_PARITY.md)
+
+上方在线按钮仍指向稳定站。此分支把网页工作台、C++17 双精度物理核心和 Python 评价程序放在同一仓库。启动后按 **Alt+K** 暂停，选择场景、切换点云视图、下载名义扫描表或查看原生实验结果。
+
+| 我想做什么 | 从哪里开始 |
+|---|---|
+| 驾驶、采集和回放 | [中文使用手册](docs/STUDIO.zh-CN.md) · [T04 试验场](docs/SITES.md) · [载体模型](docs/CARRIERS.md) |
+| 编译 C++ 或运行示例 | [构建方法](cpp_core/README.md) · [Windows 使用说明](docs/WINDOWS.md) · [坐标与符号](docs/SPEC_CONTRACT.md) |
+| 生成数据并接入算法 | [实验工具](docs/RESEARCH_KIT.md) · [合成实验结果](docs/NATIVE_EXPERIMENTS.md) |
+| 核对传感器误差 | [统计模型](docs/MEASUREMENT.md) · [实验性光学模型](docs/OPTICS.md) |
+| 复现验证与检查许可 | [开发者指南](docs/INTEGRATION.md) · [逐点对照](docs/PARITY.md) · [原生基准](docs/NATIVE_BENCH.md) · [资源许可](docs/RESOURCES.md) |
+
+网页与原生端仍各自运行。网页传给原生端的是单帧扫描表，原生端使用独立场景和轨迹。两端的 IMU 时窗与重力常数存在明确差异。所有新增误差参数均为仿真设定，尚未用真实设备标定。
+
+## 6 个载体模型和 14 个场景预设
+
+[载体与场景说明](asset_packs/README.md) · 顶部菜单可以切换测绘车、六旋翼无人机、移动机器人、手持扫描仪、四足机器人和测绘背包。新增地下停车场、物流仓库及集装箱货场，网格参与扫描、碰撞和批量实验。T04 增加了厂区、廊道与三种线径的悬空线。
 
 [中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
 
@@ -224,7 +240,7 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 ### 方式二：本地 3 条命令运行
 
 ```bash
-git clone --single-branch --branch feat/web-carriers-and-scenes https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+git clone --single-branch --branch feat/next-gen-fmcw-simulator https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
 npm install && npm run dev
 ```
