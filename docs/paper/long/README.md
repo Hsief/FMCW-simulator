@@ -98,3 +98,11 @@ for k, v in m.items():
 print("Verified full lap", m["poses"], m["path_m"])
 PY
 ~~~
+
+## Independent full-rate implementation
+
+[Job 151106191052](https://github.com/Hsief/FMCW-simulator/actions/runs/49122315973/job/151106191052) additionally ran [a second scorer](../../../benchmarks/odometry/independent.py) with no imports from the simulation or the original evaluator. It fits the natural spline in a B-spline basis, aligns the estimated increments to reference world axes, uses relative quaternion magnitudes for rotation errors and differentiates the local position interpolants via weighted secants. It verified input digests and 14 quantities on 19 trajectories. Maximum absolute ATE difference was 1.82e-12 m. The additional log is in independent.txt in the release tracks archive. After extracting the archive as raw, run the following from the release checkout.
+
+~~~sh
+python -B benchmarks/odometry/independent.py raw
+~~~
