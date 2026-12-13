@@ -1,0 +1,44 @@
+// Verify the public entry, actual browser requests and the isolated recording catalogue.
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+(async () => {
+  const base = new URL(process.argv[2]);
+  const dir = process.argv[3];
+  assert(base.pathname.endsWith('/FMCW-simulator/next/'));
+  fs.mkdirSync(dir, {recursive: true});
+  const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']});
+  try {
+    const page = await browser.newPage({ viewport: {width: 1440, height: 900} });
+    const seen = new Set(), errors = [];
+    page.setDefaultTimeout(60000);
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('response', r => {
+      const u = new URL(r.url());
+      if (u.origin !== base.origin || !u.pathname.includes('/assets/')) return;
+      if (!u.href.startsWith(base.href) || !r.ok()) errors.push([r.status(), u.pathname]);
+      else seen.add(u.pathname.slice(base.pathname.length));
+    });
+    for (const [query, assets, shot] of [
+      ['', ['assets/bistro/bistro.gltf', 'assets/carriers/wagon.glb'], 'bistro'],
+      ['?scene=gallery_t04&carrier=quadruped', ['assets/carriers/quadruped.glb'], 't04'],
+    ]) {
+      seen.clear();
+      const res = await page.goto(new URL(query, base).href, {waitUntil:'domcontentloaded'});
+      assert.equal(res.status(), 200);
+      await page.getByRole('button',{name:/快速操作/}).waitFor();
+      await page.getByRole('button',{name:'暂停',exact:true}).waitFor();
+      await page.waitForFunction(() => /[1-9][0-9]* pts/.test(document.body.innerText));
+      for(let i=0; i<60 && assets.some(p=>!seen.has(p)); i++) await page.waitForTimeout(500);
+      for(const file of assets) assert(seen.has(file), 'Missing resource '+file+' from '+[...seen]);
+      const db = await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
+      assert(!db.includes('fmcw-studio-sequences'));
+      assert(db.includes('fmcw-studio-sequences-next'));
+      await page.waitForTimeout(1500);
+      await page.screenshot({path:dir+'/'+shot+'.png'});
+      console.log('Verified', page.url(), 'assets', [...seen].sort(), 'catalogue', db);
+      assert.deepEqual(errors, []);
+    }
+    console.log('PASS published page checks');
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -17,7 +17,9 @@ export interface StoredDatasetMetadata extends Omit<ManagedDataset, 'frames' | '
 }
 interface StoredFrame { datasetId: string; generation: string; index: number; frame: DatasetSequenceFrame; sha256: string }
 interface StoredMap { datasetId: string; generation: string; index: number; data: Float32Array }
-const DB_NAME = 'fmcw-studio-sequences';
+// GitHub Pages paths share an origin. Keep the preview's catalogue separate.
+const DB_NAME = import.meta.env?.VITE_FMCW_PREVIEW === 'true'
+  ? 'fmcw-studio-sequences-next' : 'fmcw-studio-sequences';
 const FRAME_BATCH_SIZE = 16;
 const MAP_CHUNK_FLOATS = 65536;
 

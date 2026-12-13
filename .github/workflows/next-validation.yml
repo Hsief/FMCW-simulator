@@ -84,6 +84,106 @@ jobs:
             build/Testing/Temporary/LastTest.log
           retention-days: 14
 
+  preview:
+    if: github.event_name == 'push' && endsWith(github.event.head_commit.message, '[publish-preview]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: dev
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 0ad94f58c4c1cb66a24b14cb090a234593647ce2
+          path: stable
+      - name: Preserve the stable release byte for byte
+        run: python3 dev/scripts/pages_stable.py stable site/FMCW-simulator
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Build only the preview from the development branch
+        working-directory: dev
+        env:
+          VITE_BASE_PATH: /FMCW-simulator/next/
+          VITE_FMCW_PREVIEW: 'true'
+        run: |
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run build
+          mv dist ../site/FMCW-simulator/next
+          printf '%s\n' "$GITHUB_SHA" > ../site/FMCW-simulator/next/revision.txt
+      - name: Exercise both entry points at the final subpath
+        run: |
+          npm install --prefix "$RUNNER_TEMP/smoke" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/smoke/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/smoke/node_modules"
+          python3 -m http.server 4180 --directory site --bind 127.0.0.1 > "$RUNNER_TEMP/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 6 --retry-delay 1 --retry-connrefused http://127.0.0.1:4180/FMCW-simulator/ -o stable.html
+          cmp stable.html site/FMCW-simulator/index.html
+          node dev/scripts/validate_pages.cjs http://127.0.0.1:4180/FMCW-simulator/next/ preflight
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/FMCW-simulator
+          retention-days: 3
+
+  publish:
+    needs: [verify, rosbag, preview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://hsief.github.io/FMCW-simulator/next/
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Refuse to deploy over changes to either branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = '0ad94f58c4c1cb66a24b14cb090a234593647ce2'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+      - uses: actions/deploy-pages@v4
+
+  check-live:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check stable root, published revision, Bistro and T04 in Chromium
+        run: |
+          root='https://hsief.github.io/FMCW-simulator/'
+          npm install --prefix "$RUNNER_TEMP/smoke" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/smoke/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/smoke/node_modules"
+          for n in {1..24}; do
+            if test "$(curl -fsS "${root}next/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA"; then break; fi
+            sleep 5
+          done
+          test "$(curl -fsS "${root}next/revision.txt?rev=$GITHUB_SHA")" = "$GITHUB_SHA"
+          curl -fsS "$root" | grep -F 'index-B0g4y2aD.js'
+          node scripts/validate_pages.cjs "${root}next/" published
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published-preview
+          path: published/
+          retention-days: 14
+
   rosbag:
     runs-on: ubuntu-24.04
     container: ros:humble-ros-base-jammy
