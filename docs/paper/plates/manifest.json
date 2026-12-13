@@ -1,0 +1,52 @@
+{
+  "index": "72f91708deee9f8fdc17c93bca706db48eecdb647809de060e5d1614faaab7c3",
+  "js": {
+    "assets/app.js": "2e3e5171a6db94f2d28c17456bcbacd1ab16ef9c25f1c451dfb8a3d41df9c2ad",
+    "assets/computeWorker.js": "5dc3d5eaaccec8cf599d6671ddd404ef9309df875f3a54905b549331bc5207c8"
+  },
+  "capture": "Original WebGL JPEGs, 1440x840. Local compatibility build. See benchmarks/web/screens.cjs.",
+  "shots": {
+    "workbench-dense": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl#share=eyJ2IjoxLCJtb2RlIjoicGxheSIsInNjZW5lIjoidXJiYW5feGwiLCJzZWVkIjoyMDI2LCJ0b2QiOiJkYXkiLCJ3ZWF0aGVyIjoiY2xlYXIiLCJjYXJyaWVyIjoidmVoaWNsZSIsInRyYWpNb2RlIjoiY2xvc2VkX2xvb3AiLCJzcGVlZCI6MTEsImFsZyI6ImxpZGFyX2ltdV9mdXNpb24iLCJsaWRhciI6eyJyaW5ncyI6NjQsImF6aW11dGhTYW1wbGVzIjoyNDAsInNjYW5SYXRlSHoiOjEwfSwiYmxpbmREcml2aW5nIjpmYWxzZX0",
+      "operation": "same frame, Research",
+      "utc": "2026-12-13T14:06:41.837Z",
+      "hash": "fb1181cdd10ad35dbced7bc1177c9aaec91fde58ef86bb7be84e23df725e3adb",
+      "bytes": 221579
+    },
+    "uav": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl&carrier=uav",
+      "operation": "third person, hold E for 3.1 s",
+      "utc": "2026-12-13T14:04:25.668Z",
+      "hash": "798c76e718c481587b3f940a7e4be1df0b43de36a51d0a0ac098d8832e5e7f57",
+      "bytes": 224784
+    },
+    "alpine": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=alpine_pass&fraction=0.37",
+      "operation": "third person",
+      "utc": "2026-12-13T14:04:14.443Z",
+      "hash": "bdffe4b3b8f6d6b091070ceced63372810e357fc96fbd6999a629e9cefbbef4c",
+      "bytes": 275549
+    },
+    "passage": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=tunnel_xl",
+      "operation": "first person with W held for 12 s",
+      "utc": "2026-12-13T14:05:07.116Z",
+      "hash": "62c24e12189725df3b21fc68508352b7185675b39862c2bf384225157b28d84b",
+      "bytes": 198983
+    },
+    "doppler-dense": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl#share=eyJ2IjoxLCJtb2RlIjoicGxheSIsInNjZW5lIjoidXJiYW5feGwiLCJzZWVkIjoyMDI2LCJ0b2QiOiJkYXkiLCJ3ZWF0aGVyIjoiY2xlYXIiLCJjYXJyaWVyIjoidmVoaWNsZSIsInRyYWpNb2RlIjoiY2xvc2VkX2xvb3AiLCJzcGVlZCI6MTEsImFsZyI6ImxpZGFyX2ltdV9mdXNpb24iLCJsaWRhciI6eyJyaW5ncyI6NjQsImF6aW11dGhTYW1wbGVzIjoyNDAsInNjYW5SYXRlSHoiOjEwfSwiYmxpbmREcml2aW5nIjpmYWxzZX0",
+      "operation": "urban grid, 64 rings, 240 columns, accelerate 8.8 s, Doppler scan",
+      "utc": "2026-12-13T14:06:40.365Z",
+      "hash": "9315e3a2d8b15cdaad0748f20166be49de2545865530f79af653e5b6553cf8e0",
+      "bytes": 215781
+    },
+    "map-dense": {
+      "url": "https://fmcw.test/FMCW-simulator/next/?renderer=webgl&scene=urban_xl#share=eyJ2IjoxLCJtb2RlIjoicGxheSIsInNjZW5lIjoidXJiYW5feGwiLCJzZWVkIjoyMDI2LCJ0b2QiOiJkYXkiLCJ3ZWF0aGVyIjoiY2xlYXIiLCJjYXJyaWVyIjoidmVoaWNsZSIsInRyYWpNb2RlIjoiY2xvc2VkX2xvb3AiLCJzcGVlZCI6MTEsImFsZyI6ImxpZGFyX2ltdV9mdXNpb24iLCJsaWRhciI6eyJyaW5ncyI6NjQsImF6aW11dGhTYW1wbGVzIjoyNDAsInNjYW5SYXRlSHoiOjEwfSwiYmxpbmREcml2aW5nIjpmYWxzZX0",
+      "operation": "same frame, top-down map overlay",
+      "utc": "2026-12-13T14:06:40.821Z",
+      "hash": "ee13b03b9f10a2e3d3467dbabf6a6313e9551473b015dcb55f156ce5a8409514",
+      "bytes": 124012
+    }
+  }
+}
