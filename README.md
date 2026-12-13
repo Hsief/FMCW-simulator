@@ -47,6 +47,8 @@
 
 ## Integrated development build
 
+**Before testing a new algorithm, read the [data validity and reproduction guide](docs/reliability/README.md).** The built-in native measurements can be checked against a second implementation. The tested statistical model did not reproduce the magnitude of the improvements measured on real Doppler data. Run `python docs/reliability/hand_check.py` to verify both six-ray examples without simulator dependencies. See the [held-out evaluation](docs/DATA_VALIDITY.zh-CN.md).
+
 **Research validation** · [Chinese evidence report](docs/SOFTWAREX_PILOT.zh-CN.md) · [Native 6-DoF tracks](docs/NATIVE_TRAJECTORY.md) · [Shared mountain meshes](docs/SITE_IMPORT.md) · [IMU clocks](docs/IMU_PARITY.md)
 
 - [Real data protocol](docs/REAL_INPUT.md) and [held-out errors](docs/RESIDUAL_PILOT.zh-CN.md) cover six short Boreas-RT windows. Conditional resampling reduced marginal distribution distance while underestimating tail risk and equivalent velocity disturbances.

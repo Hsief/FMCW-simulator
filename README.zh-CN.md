@@ -47,6 +47,8 @@
 
 ## 综合开发版
 
+**用自己的算法做实验前，请先查看 [数据适用范围与实测复核](docs/DATA_VALIDITY.zh-CN.md)。** 目前可以复核规定场景中的理想测量和受控误差，不能据此推断换装真实设备后的算法收益。用 Python 运行 `python docs/reliability/hand_check.py` 即可从六条射线检查距离、遮挡、速度和时钟，无需安装仿真器。参见 [全量验算与盲测导出](docs/reliability/README.md)。
+
 **科研复现** · [中文版验证报告](docs/SOFTWAREX_PILOT.zh-CN.md) · [六自由度轨迹](docs/NATIVE_TRAJECTORY.md) · [山路网格互通](docs/SITE_IMPORT.md) · [IMU 时间约定](docs/IMU_PARITY.md)
 
 - [真实数据验证](docs/RESIDUAL_PILOT.zh-CN.md)使用六个 Boreas-RT 短窗口。条件模型缩小了边际分布差异，仍低估长尾和弱约束方向的等效速度扰动。

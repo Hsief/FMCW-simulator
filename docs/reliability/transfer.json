@@ -1,0 +1,265 @@
+{
+  "protocol": "fb08bda",
+  "model_sha256": "bde3678702f20279e91d09ef80cbf0ba04a6fe25ae2aa595f0bc6e9ac2850510",
+  "units": "m/s",
+  "drives": [
+    {
+      "sequence": "boreas-2024-12-04-14-59",
+      "scan_manifest_sha256": "bd349537a48ad1877a7ed8d708499fbecc441f9ae038f3bab691c71e135c7094",
+      "frames": 300,
+      "sampled": 307200,
+      "used": 307200,
+      "min_points": 1024,
+      "persistent": 77912,
+      "outside_train_marginals": 0.6330143229166667,
+      "real": {
+        "ols": 0.4397549584620769,
+        "huber": 0.3567969599947227,
+        "delta": -0.08295799846735419,
+        "interval": [
+          -0.17623159791861692,
+          0.005134311912146538
+        ]
+      },
+      "fixed": {
+        "ols": 0.1773301929105504,
+        "huber": 0.17782806166383938,
+        "delta": 0.0004978687532889714,
+        "interval": [
+          0.00011803601018881075,
+          0.0009146507742494564
+        ],
+        "transfer_gap": 0.08345586722064316,
+        "transfer_gap_interval": [
+          -0.004529743638799861,
+          0.17666614071497824
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.04458642317367016
+      },
+      "conditional": {
+        "ols": 0.17313036842722213,
+        "huber": 0.1738605468637964,
+        "delta": 0.0007301784365742747,
+        "interval": [
+          -0.0003296534189274433,
+          0.0017674897351127878
+        ],
+        "transfer_gap": 0.08368817690392846,
+        "transfer_gap_interval": [
+          -0.00487232628881482,
+          0.17720366821678543
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.02188361702192362
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-04",
+      "scan_manifest_sha256": "2d323a33780b9e2656694035cb8e34dc53098c6a25cf19ec7d96ef5876597d11",
+      "frames": 300,
+      "sampled": 307200,
+      "used": 307200,
+      "min_points": 1024,
+      "persistent": 62237,
+      "outside_train_marginals": 0.40261393229166664,
+      "real": {
+        "ols": 1.4443571020500086,
+        "huber": 0.3780200266197284,
+        "delta": -1.0663370754302801,
+        "interval": [
+          -2.020741054465868,
+          -0.09495013610987356
+        ]
+      },
+      "fixed": {
+        "ols": 0.3135376316509687,
+        "huber": 0.31367855916670706,
+        "delta": 0.00014092751573835383,
+        "interval": [
+          -0.00029328841355075115,
+          0.0005679509753607146
+        ],
+        "transfer_gap": 1.0664780029460186,
+        "transfer_gap_interval": [
+          0.09497848397997227,
+          2.020508244210749
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.04538213982541708
+      },
+      "conditional": {
+        "ols": 0.31099347499093544,
+        "huber": 0.3110581020214603,
+        "delta": 6.46270305248442e-05,
+        "interval": [
+          -0.0009917277695752915,
+          0.00097569898690764
+        ],
+        "transfer_gap": 1.066401702460805,
+        "transfer_gap_interval": [
+          0.0950211550034558,
+          2.019951705846884
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.023064115183950247
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-10",
+      "scan_manifest_sha256": "ec0fdb85036cbd60005aad389e5fc73c1150e890811c0feebdd57d5e3027593a",
+      "frames": 300,
+      "sampled": 307200,
+      "used": 307200,
+      "min_points": 1024,
+      "persistent": 46861,
+      "outside_train_marginals": 0.19970052083333334,
+      "real": {
+        "ols": 0.9145742986282944,
+        "huber": 0.14381256811719464,
+        "delta": -0.7707617305110998,
+        "interval": [
+          -0.8920464462897129,
+          -0.6385408901031328
+        ]
+      },
+      "fixed": {
+        "ols": 0.12105079285062634,
+        "huber": 0.12128577297602831,
+        "delta": 0.00023498012540197621,
+        "interval": [
+          -0.00021158755858119056,
+          0.0007582123985918816
+        ],
+        "transfer_gap": 0.7709967106365018,
+        "transfer_gap_interval": [
+          0.6383301692374991,
+          0.8922815744199014
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.015395603297503193
+      },
+      "conditional": {
+        "ols": 0.1265897482817896,
+        "huber": 0.1236438546223638,
+        "delta": -0.0029458936594257967,
+        "interval": [
+          -0.004172763575669688,
+          -0.0016320066907300889
+        ],
+        "transfer_gap": 0.767815836851674,
+        "transfer_gap_interval": [
+          0.6347526631740984,
+          0.8895752640417461
+        ],
+        "direction": "supported",
+        "persistent_mean_w1": 0.003174974415902082
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-19",
+      "scan_manifest_sha256": "da18fa8b9d903cac2f12212c70daaeb93920e7c2913d6abf110dbafbb85525ba",
+      "frames": 300,
+      "sampled": 307200,
+      "used": 307200,
+      "min_points": 1024,
+      "persistent": 99366,
+      "outside_train_marginals": 0.6383821614583334,
+      "real": {
+        "ols": 1.2398883573825272,
+        "huber": 0.41555292408820677,
+        "delta": -0.8243354332943205,
+        "interval": [
+          -1.5289032247499266,
+          -0.15682509863638425
+        ]
+      },
+      "fixed": {
+        "ols": 0.39360069814250276,
+        "huber": 0.3935663361392948,
+        "delta": -3.4362003207943914e-05,
+        "interval": [
+          -0.0003751603859308422,
+          0.0002952812677174384
+        ],
+        "transfer_gap": 0.8243010712911125,
+        "transfer_gap_interval": [
+          0.15678159438315495,
+          1.529150906585797
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.07366595590526656
+      },
+      "conditional": {
+        "ols": 0.3878356068131284,
+        "huber": 0.3872690894156386,
+        "delta": -0.0005665173974898075,
+        "interval": [
+          -0.0017915354698766247,
+          0.0005777460793584372
+        ],
+        "transfer_gap": 0.8237689158968307,
+        "transfer_gap_interval": [
+          0.15582203435747247,
+          1.527960011131062
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.051498738722980775
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-24",
+      "scan_manifest_sha256": "720f53b50dddb5832c2b8ac83dbaa53ba0c8e1e598365e75cc9ebc463a312527",
+      "frames": 300,
+      "sampled": 307200,
+      "used": 307200,
+      "min_points": 1024,
+      "persistent": 56008,
+      "outside_train_marginals": 0.5239876302083334,
+      "real": {
+        "ols": 13.723239592973336,
+        "huber": 8.766238410821718,
+        "delta": -4.957001182151618,
+        "interval": [
+          -8.204720893014763,
+          -1.5912816308078523
+        ]
+      },
+      "fixed": {
+        "ols": 0.12547686306711744,
+        "huber": 0.12555825758967964,
+        "delta": 8.139452256220037e-05,
+        "interval": [
+          -0.0003206425968287047,
+          0.0005299635299006986
+        ],
+        "transfer_gap": 4.95708257667418,
+        "transfer_gap_interval": [
+          1.5915592975660935,
+          8.204876171002624
+        ],
+        "direction": "unresolved",
+        "persistent_mean_w1": 0.01922970585101004
+      },
+      "conditional": {
+        "ols": 0.13759897102124588,
+        "huber": 0.13404331414262943,
+        "delta": -0.0035556568786164477,
+        "interval": [
+          -0.00459973749076326,
+          -0.002606254711876624
+        ],
+        "transfer_gap": 4.953445525273001,
+        "transfer_gap_interval": [
+          1.5885923517063163,
+          8.201464917616704
+        ],
+        "direction": "supported",
+        "persistent_mean_w1": 0.0018097272888239354
+      }
+    }
+  ],
+  "rejected": {
+    "boreas-2024-12-04-14-34": "ValueError: Unmatched scan and aeva_poses timestamps"
+  }
+}

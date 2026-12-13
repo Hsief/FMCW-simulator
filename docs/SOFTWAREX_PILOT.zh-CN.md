@@ -2,7 +2,9 @@
 
 2026 年 12 月 13 日 · [独立开发分支](https://github.com/Hsief/FMCW-simulator/tree/feat/next-gen-fmcw-simulator) · [提交记录](https://github.com/Hsief/FMCW-simulator/commits/feat/next-gen-fmcw-simulator) · [在线开发版](https://hsief.github.io/FMCW-simulator/next/) · [原生与网页构建](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680) · [官方算法回放](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101)
 
-**当前最有说服力的应用案例是几何退化时的定位误差。** 同一条六自由度轨迹上，开启官方 FMCW-LIO 的多普勒模式后，轴向缺少地标的隧道中平移误差下降，旋转误差反而增大。街道上平移改善也不稳定。平台可以复现这些差异，并保留输入、失败和评价条件。现阶段适合写作与同行复查，尚不适合声明已完成设备标定或公开正式版。
+**关于数据能支持哪些结论，请先看[后续独立验算与实测对照](DATA_VALIDITY.zh-CN.md)。** 本页的算法结果用于演示实验流程，不能证明真实设备上的算法收益。
+
+**几何退化应用示例。** 同一条六自由度轨迹上，开启官方 FMCW-LIO 的多普勒模式后，轴向缺少地标的隧道中平移误差下降，旋转误差反而增大。街道上平移改善也不稳定。平台可以复现这些差异，并保留输入、失败和评价条件。现阶段适合写作与同行复查，尚不适合声明已完成设备标定或公开正式版。
 
 ## 1　同一估计器、同一输入，改变多普勒模式
 

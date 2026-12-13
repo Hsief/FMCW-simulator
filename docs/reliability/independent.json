@@ -1,0 +1,81 @@
+{
+  "rejection": "14-34 rejected: 1651 of 1842 timestamps disagree (pose minus scan: -9 to 0 us)",
+  "windows": [
+    {
+      "sequence": "boreas-2024-12-04-14-59",
+      "velocity_max_abs": 2.1316282072803006e-14,
+      "max_abs": 2.4424906541753444e-15,
+      "scalars": 21,
+      "sign_rmse": [
+        1.197998336528017,
+        35.76956994075564
+      ],
+      "directions": {
+        "fixed": "unresolved",
+        "conditional": "unresolved"
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-04",
+      "velocity_max_abs": 1.7763568394002505e-14,
+      "max_abs": 2.5355152005746007e-15,
+      "scalars": 21,
+      "sign_rmse": [
+        1.0903765373453678,
+        41.17552167604065
+      ],
+      "directions": {
+        "fixed": "unresolved",
+        "conditional": "unresolved"
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-10",
+      "velocity_max_abs": 1.7763568394002505e-14,
+      "max_abs": 6.772360450213455e-15,
+      "scalars": 21,
+      "sign_rmse": [
+        2.75478307970658,
+        44.209418137256925
+      ],
+      "directions": {
+        "fixed": "unresolved",
+        "conditional": "supported"
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-19",
+      "velocity_max_abs": 1.7763568394002505e-14,
+      "max_abs": 5.051514762044462e-15,
+      "scalars": 21,
+      "sign_rmse": [
+        1.3115401417490071,
+        33.98082303437669
+      ],
+      "directions": {
+        "fixed": "unresolved",
+        "conditional": "unresolved"
+      }
+    },
+    {
+      "sequence": "boreas-2024-12-04-15-24",
+      "velocity_max_abs": 1.7763568394002505e-14,
+      "max_abs": 8.659739592076221e-15,
+      "scalars": 21,
+      "sign_rmse": [
+        4.423497005216307,
+        39.86007614622323
+      ],
+      "directions": {
+        "fixed": "unresolved",
+        "conditional": "supported"
+      }
+    }
+  ],
+  "checks": {
+    "checked_scalars": 105,
+    "max_abs": 8.659739592076221e-15,
+    "max_reference_abs": 2.1316282072803006e-14,
+    "returns": 1536000
+  }
+}
