@@ -54,6 +54,7 @@ jobs:
               else: assert v==s[k],k
           print('Full lap verified', m['poses'],m['path_m'])
           PY
+          python -B benchmarks/odometry/independent.py raw | tee raw/independent.txt
           (cd raw && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../FULL_SHA256SUMS.txt)
           cp FULL_SHA256SUMS.txt raw/
           (cd raw && zip -qr ../FMCW-Sim-Tracks.zip .)
