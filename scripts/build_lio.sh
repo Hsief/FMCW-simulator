@@ -33,6 +33,19 @@ cp -r /upstream /odometry/src/FMCW-LIO
 cd /odometry
 catkin_make -j2 -DCMAKE_BUILD_TYPE=Release -DBUILD_FREE_INIT=OFF
 source /odometry/devel/setup.bash
-for doppler in true false; do
-  bash /code/scripts/replay_lio.sh /odometry/src/FMCW-LIO "/runs/$doppler" "$doppler"
-done
+run_arm() {
+  bash /code/scripts/replay_lio.sh /odometry/src/FMCW-LIO "$1/$2" "$2"
+}
+if (( $# == 0 )); then
+  for arm in true false; do run_arm /runs "$arm"; done
+else
+  for seed in "$@"; do
+    # Each replay gets a separate ROS master, namespace on disk and pose file.
+    run_arm "/runs/$seed" true & on=$!
+    run_arm "/runs/$seed" false & off=$!
+    failed=0
+    wait "$on" || failed=1
+    wait "$off" || failed=1
+    if (( failed )); then echo "failed pair: $seed" >&2; exit 1; fi
+  done
+fi

@@ -9,7 +9,15 @@ permissions:
 jobs:
   imu-replay:
     runs-on: ubuntu-24.04
-    timeout-minutes: 23
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [street, tunnel]
+    env:
+      SCENE: ${{ matrix.scene }}
+      TRIALS: 'ideal 17 43 113 271 997'
+    # Keep the original noiseless pair alongside the five fixed seeds.
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,37 +46,45 @@ jobs:
           python -m pip install numpy==1.26.4 scipy==1.13.1
           cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
           cmake --build build --target fmcw_dataset --parallel 2
-          build/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv --scene street --frames 200 --rate 10 --columns 180 --threads 2 --out native-data
-          python research/fmcw_lio.py native-data runs/true --reserve-tail
-          cp -r runs/true runs/false
-          cmp runs/true/messages.bin runs/false/messages.bin
+          for seed in $TRIALS; do
+            noise=(--level 0)
+            if [[ "$seed" != ideal ]]; then
+              noise=(--level 1 --seed "$seed" --range-sigma 0.02 --doppler-sigma 0.1 --dropout 0 --correlation 0)
+            fi
+            build/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv --scene "$SCENE" \
+              --frames 200 --rate 10 --columns 180 --threads 2 "${noise[@]}" --out "native-data-$seed"
+            python research/fmcw_lio.py "native-data-$seed" "runs/$seed/true" --reserve-tail
+            cp -r "runs/$seed/true" "runs/$seed/false"
+            cmp "runs/$seed/true/messages.bin" "runs/$seed/false/messages.bin"
+          done
       - name: Build unmodified upstream, verify ROS 1 bag, replay identical scans twice
         run: |
-          image=osrf/ros:noetic-desktop-full
+          image=osrf/ros@sha256:7dbfb9576d8e6d226c31e06129a82aaab8702695f38eca2116918cb9b9308797
           docker pull "$image"
           docker image inspect "$image" --format '{{index .RepoDigests 0}}' | tee runs/image.txt
           docker run --rm --network none -v "$PWD/research:/code/research:ro" -v "$PWD/scripts:/code/scripts:ro" \
             -v "$PWD/livox:/livox:ro" -v "$PWD/upstream:/upstream:ro" -v "$PWD/runs:/runs" \
-            "$image" bash /code/scripts/build_lio.sh
+            "$image" bash /code/scripts/build_lio.sh $TRIALS
       - name: Score only after the estimator has terminated
         run: |
-          for arm in true false; do
-            python research/score_lio.py native-data/trajectory.csv "runs/$arm/results/estimated.tum" "runs/$arm/score.json"
+          for seed in $TRIALS; do
+            python research/paired_lio.py "$SCENE" "$seed"
           done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: official-fmcw-lio
+          name: official-fmcw-lio-${{ matrix.scene }}
           retention-days: 14
           path: |
             runs/image.txt
-            runs/*/*.json
-            runs/*/results/*.tum
-            runs/*/results/*.yaml
-            runs/*/results/*.json
-            runs/*/results/*.log
-            native-data/config.json
-            native-data/trajectory.csv
+            runs/*/pair.json
+            runs/*/*/*.json
+            runs/*/*/results/*.tum
+            runs/*/*/results/*.yaml
+            runs/*/*/results/*.json
+            runs/*/*/results/*.log
+            native-data-*/config.json
+            native-data-*/trajectory.csv
   mountain:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
