@@ -6,7 +6,8 @@ on:
 permissions: {}
 jobs:
   archive:
-    if: github.repository == 'Hsief/FMCW-simulator' && github.ref == 'refs/heads/release/softwarex-research-rc1' && github.event.head_commit.message == 'release: publish verified research candidate v1.0.0-rc.1'
+    if: >-
+      github.repository == 'Hsief/FMCW-simulator' && github.ref == 'refs/heads/release/softwarex-research-rc1' && github.event.head_commit.message == 'release: validate and archive v1.0.0-rc.1 from pinned CI artifacts'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
