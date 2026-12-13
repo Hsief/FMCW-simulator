@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import type { FmcwLidarConfig, ScenePresetId, ViewportLayers } from '../core/types';
 import { frameSchedule, parseReport, type ScoreRow } from '../core/nativeExchange';
 import { triggerTextDownload } from '../core/export';
+import { XL_SITES } from '../core/xlSites';
+import { WORLD_PRESET_META } from '../core/world';
 import type { Locale } from '../i18n';
 
 interface Props {
@@ -18,13 +20,17 @@ interface Props {
   pause: () => void;
 }
 
-const sites = [
-  ['bistro_exterior','Bistro','街区与遮挡','Urban occlusion'],
-  ['gallery_t04','T04','架空线与廊道退化','Wires & degeneracy'],
-  ['garage_p02','P02','地下停车场','Parking garage'],
-  ['warehouse_w01','W01','仓储货架','Warehouse aisles'],
-  ['freight_c03','C03','集装箱货场','Container yard'],
+export const SCENE_PAIRS = [
+  { compact:'bistro_exterior', xl:'urban_xl', code:'Bistro', zh:'城市街区', en:'City streets' },
+  { compact:'gallery_t04', xl:'tunnel_xl', code:'T04', zh:'廊道与架空线', en:'Tunnel & cables' },
+  { compact:'garage_p02', xl:'garage_xl', code:'P02', zh:'地下停车场', en:'Parking garage' },
+  { compact:'warehouse_w01', xl:'warehouse_xl', code:'W01', zh:'仓储货架', en:'Warehouse' },
+  { compact:'freight_c03', xl:'port_xl', code:'C03', zh:'集装箱货场', en:'Container yard' },
 ] as const;
+export function xlSpan(id: keyof typeof XL_SITES) {
+  const metres = XL_SITES[id].width;
+  return metres >= 1000 ? `${metres / 1000} km` : `${metres} m`;
+}
 const fmt = (v: number | null) => v === null ? '—' : v !== 0 && Math.abs(v)<1e-4 ?
   v.toExponential(3) : v.toLocaleString('en-US', {maximumSignificantDigits: 4});
 
@@ -97,10 +103,17 @@ export function StudioTools(p: Props) {
           <div className="studio-line">F{p.frame}　·　{p.lidar.modality?.toUpperCase() || 'FMCW'}　{p.lidar.scanRateHz} Hz　·　SEED {p.seed}</div>
           <div className="studio-grid">
             <div><h3>{pick('切换场景并重置轨迹','Change scene and reset trajectory')}</h3>
-              {sites.map(([id,code,cn,en])=><button key={id} disabled={p.locked || p.scene === id}
-                className="studio-row" onClick={()=>action(()=>p.select(id))}>
-                <b>{code}</b> {pick(cn,en)} <ChevronRight size={14}/>
-              </button>)}
+              {SCENE_PAIRS.map(({compact,xl,code,zh:cn,en})=><div key={compact} className="flex items-center gap-1">
+                <button disabled={p.locked || p.scene === compact} className="studio-row min-w-0"
+                  onClick={()=>action(()=>p.select(compact))}>
+                  <b>{code}</b> {pick(cn,en)}
+                </button>
+                <button type="button" disabled={p.locked || p.scene === xl}
+                  aria-label={pick(WORLD_PRESET_META[xl].nameZh,WORLD_PRESET_META[xl].nameEn)}
+                  title={pick(WORLD_PRESET_META[xl].subtitleZh,WORLD_PRESET_META[xl].subtitleEn)}
+                  className="shrink-0 rounded border border-cyan-800 bg-cyan-950 px-2 py-1 text-xs font-semibold text-cyan-200 enabled:hover:bg-cyan-900"
+                  onClick={()=>action(()=>p.select(xl))}>XL · {xlSpan(xl)}</button>
+              </div>)}
             </div>
             <div><h3>{pick('同一帧切换图层','Inspect this frame')}</h3>
               <button className="studio-row" onClick={()=>action(()=>p.display({sceneMode:'solid',showLiveScan:false,showAccumulatedMap:false,cameraMode:'third_person'}))}><Focus size={16}/>{pick('仅三维场景','3D environment')}</button>

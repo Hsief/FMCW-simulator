@@ -12,6 +12,8 @@ const fs = require('node:fs');
     for (const [query, assets, shot] of [
       ['', ['assets/bistro/bistro.gltf', 'assets/carriers/wagon.glb'], 'bistro'],
       ['?scene=gallery_t04&carrier=quadruped', ['assets/carriers/quadruped.glb'], 't04'],
+      ...['urban_xl','garage_xl','warehouse_xl','port_xl','tunnel_xl'].map(id =>
+        ['?scene=' + id, ['assets/carriers/wagon.glb'], id]),
     ]) {
       // Each direct link must work from a cold browser profile. Require actual
       // downloads instead of depending on a CSS or worker cache from the other page.
@@ -35,11 +37,27 @@ const fs = require('node:fs');
       const db = await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
       assert(!db.includes('fmcw-studio-sequences'));
       assert(db.includes('fmcw-studio-sequences-next'));
+      if (shot.endsWith('_xl')) {
+        assert.equal(await page.getByLabel('World Selector').inputValue(), shot);
+        assert(!seen.has('assets/bistro/bistro.gltf'), 'Unexpected fallback to the small scene');
+      }
       await page.waitForTimeout(1500);
       await page.screenshot({path:dir+'/'+shot+'.png'});
       console.log('Verified', page.url(), 'assets', [...seen].sort(), 'catalogue', db);
       assert.deepEqual(errors, []);
       assert([...seen].some(path=>path.endsWith('.css')), 'Stylesheet not downloaded');
+      if (shot === 'tunnel_xl') {
+        const button = name => page.getByRole('button',{ name, exact: typeof name === 'string' });
+        await button('设路线').click();
+        await button('北侧大环线').click();
+        await page.getByText('7999 m',{exact:true}).waitFor();
+        await page.screenshot({path:dir+'/tunnel-route.png'});
+        await button(/开始沿路线物理自动驾驶/).click();
+        await page.waitForFunction(() => document.body.innerText.includes('自动驾驶中')
+          && /[1-9]\d*\s*km\/h/.test(document.body.innerText));
+        assert.deepEqual(errors, []);
+        console.log('PASS XL circuit controls');
+      }
       await page.close();
     }
     console.log('PASS published page checks');

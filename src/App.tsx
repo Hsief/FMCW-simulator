@@ -136,6 +136,7 @@ import type {
   WorldDimensionsConfig,
   WorldEnvironmentConfig,
 } from './core/types';
+import { isXLSite } from './core/xlSites';
 import { evaluateTerrainHeight, SPAWN_POINTS_BY_PRESET, WORLD_PRESET_META, WorldChunkManager } from './core/world';
 import { t, type Locale } from './i18n';
 
@@ -1302,7 +1303,7 @@ export default function App() {
       if (routeAutopilotActiveRef.current && routeWaypointsRef.current.length > 0 && !manualOverride) {
         const preTruth = phys.getEgoGroundTruthState(fIdx, fIdx * dt);
         const autoOut = computeRouteAutopilotInput({
-          egoTruth: preTruth,
+          scenePreset, egoTruth: preTruth,
           carrierType: egoConfig.carrierType,
           waypoints: routeWaypointsRef.current,
           closedLoop: routeClosedLoopRef.current,
@@ -2091,7 +2092,7 @@ export default function App() {
           {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset(loadingPreset)}>重新加载</button>}
           <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
         </div>
-        {loadingPreset === 'gallery_t04' ? <p className="mt-4 text-xs text-slate-400">T04 · FMCW-Sim · MIT</p> : <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>}
+        {isXLSite(loadingPreset) ? <p className="mt-4 text-xs text-slate-400">XL · FMCW-Sim · MIT</p> : loadingPreset === 'gallery_t04' ? <p className="mt-4 text-xs text-slate-400">T04 · FMCW-Sim · MIT</p> : <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>}
       </section>
     </main>;
   }

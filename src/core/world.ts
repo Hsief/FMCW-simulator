@@ -10,6 +10,7 @@
  *   completely independent of rendering LOD or camera frustum culling.
  */
 
+import { XL_SITES, isXLSite, type XLSite } from './xlSites';
 import { AISLE_SITES, isModeledSite } from './modeledSites';
 import type { CachedMeshBvhEntry } from './meshBvh';
 import { SeededRandom, quatRotateVec } from './math';
@@ -56,6 +57,12 @@ function siteMeta(id: keyof typeof AISLE_SITES, nameEn: string, subtitleZh: stri
   };
 }
 
+function largeSite(id: XLSite): WorldPresetMeta {
+  const site = XL_SITES[id];
+  const meta = siteMeta(id, site.nameEn, site.zh, site.en, '长距离 · 闭环与漂移');
+  return { ...meta, defaultSpeed: site.speed };
+}
+
 export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
   bistro_exterior: {
     id: 'bistro_exterior', nameZh: 'Bistro · 写实街区', nameEn: 'Bistro · Detailed Street',
@@ -98,6 +105,11 @@ export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
     '从装卸区穿过架空线和隧道，比较重复支架、平直廊道与不对称地标的回波。',
     'Cross suspended cables and a tunnel with repeating ribs, a uniform central zone and asymmetric landmarks.',
     '几何退化 · 细线回波 · 室内外过渡'),
+  urban_xl: largeSite('urban_xl'),
+  garage_xl: largeSite('garage_xl'),
+  warehouse_xl: largeSite('warehouse_xl'),
+  port_xl: largeSite('port_xl'),
+  tunnel_xl: largeSite('tunnel_xl'),
   large_city: {
     id: 'large_city',
     nameZh: '大型城市 (5×5 km)',
@@ -1281,9 +1293,14 @@ export function computeObjectWorldAabb(
 
 function siteSpawns(id: keyof typeof AISLE_SITES): SpawnPointPreset[] {
   const x = AISLE_SITES[id].halfRoute;
+  const extra: SpawnPointPreset[] = isXLSite(id) ? [
+    { id: id + '_middle', labelEn: 'Midpoint · eastbound', labelZh: '中段 · 向东', position: {x:0,y:0,z:.86}, yawRad: 0 },
+    { id: id + '_north', labelEn: 'North road · westbound', labelZh: '北侧返程 · 向西', position: {x:x-25,y:XL_SITES[id].returnY,z:.86}, yawRad: Math.PI },
+  ] : [];
   return [
     { id: id + '_west', labelEn: 'West end · eastbound', labelZh: '西端 · 向东', position: { x: -x, y: 0, z: 0.86 }, yawRad: 0 },
     { id: id + '_east', labelEn: 'East end · westbound', labelZh: '东端 · 向西', position: { x, y: 0, z: 0.86 }, yawRad: Math.PI },
+    ...extra,
   ];
 }
 
@@ -1297,6 +1314,11 @@ export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPre
   warehouse_w01: siteSpawns('warehouse_w01'),
   freight_c03: siteSpawns('freight_c03'),
   gallery_t04: siteSpawns('gallery_t04'),
+  urban_xl: siteSpawns('urban_xl'),
+  garage_xl: siteSpawns('garage_xl'),
+  warehouse_xl: siteSpawns('warehouse_xl'),
+  port_xl: siteSpawns('port_xl'),
+  tunnel_xl: siteSpawns('tunnel_xl'),
   large_city: [
     { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },

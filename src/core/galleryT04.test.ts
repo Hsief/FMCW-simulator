@@ -149,7 +149,7 @@ test('T04 Rapier settles on the deck and intercepts the end barrier', async () =
     physics.stepFixedSubsteps(180, createZeroDrivingInput());
     assert.ok(physics.getTelemetry().grounded);
     const drive = { ...createZeroDrivingInput(), throttle: 1 };
-    const trace = [];
+    const trace: number[][] = [];
     for (let i = 0; i < 16; i++) {
       physics.stepFixedSubsteps(30, drive);
       trace.push([physics.getEgoBodyPose().position.x,physics.getEgoLinearVelocityWorld().x,

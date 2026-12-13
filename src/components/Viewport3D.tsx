@@ -1349,16 +1349,20 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       return;
     }
 
+    // Hundreds of navigational samples on a closed circuit describe a
+    // continuous path. Only highlight the current target on these paths.
+    const dense = customRouteWaypoints.length > 40;
+    const lift = dense ? .025 : .45;
     // Glowing route polyline connecting all user waypoints
     if (customRouteWaypoints.length >= 2) {
       const pts: number[] = [];
       for (let i = 0; i < customRouteWaypoints.length; i++) {
         const wp = customRouteWaypoints[i];
-        pts.push(wp.x - ox, wp.y - oy, wp.z + 0.45);
+        pts.push(wp.x - ox, wp.y - oy, wp.z + lift);
       }
       if (customRouteClosed && customRouteWaypoints.length >= 3) {
         const first = customRouteWaypoints[0];
-        pts.push(first.x - ox, first.y - oy, first.z + 0.45);
+        pts.push(first.x - ox, first.y - oy, first.z + lift);
       }
       const lineGeo = new THREE.BufferGeometry();
       lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -1375,6 +1379,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     const tipGeo = new THREE.SphereGeometry(0.42, 12, 12);
 
     for (let i = 0; i < customRouteWaypoints.length; i++) {
+      if (dense && i !== activeRouteWaypointIndex) continue;
       const wp = customRouteWaypoints[i];
       const wx = wp.x - ox;
       const wy = wp.y - oy;
@@ -1397,6 +1402,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       ring.position.set(wx, wy, wz + 0.22);
       grp.add(ring);
 
+      if (dense) continue;
       const pole = new THREE.Mesh(poleGeo.clone(), beaconMat.clone());
       pole.position.set(wx, wy, wz + 2.35);
       grp.add(pole);

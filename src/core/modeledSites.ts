@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BISTRO_ASSET_ID, loadBistroAsset } from './bistroAsset';
 import { MeshBvhRegistry } from './meshBvh';
+import { isXLSite, XL_SITES } from './xlSites';
+import { createDistrict } from './xlDistrict';
 import { T04, createGalleryT04 } from './galleryT04';
 import type { SceneObject, ScenePresetId } from './types';
 
@@ -23,7 +25,7 @@ export const SITE_MODELS = {
 } as const satisfies Partial<Record<ScenePresetId, object>>;
 
 // Keep GLB-specific import validation separate from generated metric geometry.
-export const AISLE_SITES = { ...SITE_MODELS, gallery_t04: T04 } as const;
+export const AISLE_SITES = { ...SITE_MODELS, gallery_t04: T04, ...XL_SITES } as const;
 type SiteId = keyof typeof AISLE_SITES;
 type LoadedSite = { root: THREE.Object3D; object: SceneObject };
 
@@ -71,7 +73,7 @@ export function registerSiteModel(id: SiteId, model: THREE.Object3D): LoadedSite
 
   // Display-only aisle lighting. The supplied GLBs contain emissive fixtures,
   // but Blender's preview lights are intentionally excluded from the files.
-  if (site.indoor) {
+  if (site.indoor && !isXLSite(id)) {
     const garage = id === 'garage_p02';
     for (const x of [-18, -6, 6, 18]) {
       const light = new THREE.PointLight(garage ? 0xe0f2ff : 0xffefdc, garage ? 22 : 95, garage ? 11 : 17);
@@ -102,6 +104,11 @@ export async function loadModeledSite(id: ScenePresetId, onProgress?: (label: st
   const cached = pending.get(id);
   if (cached) return cached;
   const request = (async () => {
+    if (isXLSite(id)) {
+      onProgress?.(XL_SITES[id].name + ' · 构建路网、扫描与碰撞网格');
+      if (typeof window !== 'undefined') await new Promise(resolve => setTimeout(resolve, 20));
+      return registerSiteModel(id, createDistrict(id));
+    }
     if (id === 'gallery_t04') {
       onProgress?.('T04 · 构建廊道、架空线与测距网格');
       return registerSiteModel(id, createGalleryT04());

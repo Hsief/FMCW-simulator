@@ -8,6 +8,7 @@
  */
 
 import { CARRIER_PRESETS, spawnHeight } from './carriers';
+import { isXLSite, northernCircuit, XL_SITES } from './xlSites';
 import { isPackagedSite, AISLE_SITES } from './modeledSites';
 import { createZeroDrivingInput } from './physics';
 import type {
@@ -85,6 +86,22 @@ export function buildRouteTemplates(
     const direction = origin.x > 0 ? -1 : 1;
     const end = AISLE_SITES[scenePreset].halfRoute * direction;
     const step = (end - origin.x) / 4;
+    if (isXLSite(scenePreset)) {
+      const {returnY} = XL_SITES[scenePreset];
+      const startOnNorthRoad = Math.abs(origin.y - returnY) < 5;
+      const aisle = startOnNorthRoad ? returnY : 0;
+      const loop = northernCircuit(scenePreset, direction, z);
+      if (startOnNorthRoad) for (const p of loop) p.y = returnY - p.y;
+      // When starting mid-route, approach the first forward target, not
+      // the western end of the map. Keep the complete loop on repetition.
+      const firstAhead = loop.findIndex(p => p.y === aisle && direction * (p.x - origin.x) >= 6);
+      if (firstAhead > 0) loop.push(...loop.splice(0, firstAhead));
+      const straight = Array.from({length: 13}, (_,i)=>({x:origin.x + (end-origin.x)*i/12, y:aisle, z}));
+      return [
+        { id:'center_aisle', labelZh: '长距离直行', labelEn:'Long straight', closedLoop:false, waypoints:straight },
+        { id:'north_loop', labelZh: '北侧大环线', labelEn:'Northern circuit', closedLoop:true, waypoints:loop },
+      ];
+    }
     return [{
       id: 'center_aisle', labelZh: '主通道直行', labelEn: 'Main aisle', closedLoop: false,
       waypoints: [1, 2, 3, 4].map(i => ({ x: origin.x + step * i, y: 0, z })),
@@ -171,6 +188,7 @@ export function buildRouteTemplates(
  * directly consumed by Rapier3D physics.
  */
 export function computeRouteAutopilotInput(params: {
+  scenePreset?: ScenePresetId;
   egoTruth: GroundTruthState;
   carrierType: CarrierType;
   waypoints: Vec3[];
@@ -290,6 +308,22 @@ export function computeRouteAutopilotInput(params: {
 
   // Slow down smoothly for sharp corners and final destination approach
   let desiredSpd = Math.max(0.5, Math.min(28, targetSpeedMps));
+  if (params.scenePreset && isXLSite(params.scenePreset) && closedLoop) {
+    // Anticipate the next bend, including one that spans the loop seam.
+    // Bound the approach by v² <= v_corner² + 2 a d. With 10 Hz control
+    // allow for the arrival radius and the response of the brake servo.
+    let ahead = distXY;
+    for (let k = 0; k < waypoints.length && ahead < 175; ++k) {
+      const i = (idx+k) % waypoints.length;
+      const a = waypoints.at(i-1)!, b = waypoints[i], c = waypoints[(i+1)%waypoints.length];
+      const turn = wrapAngleRad(Math.atan2(c.y-b.y,c.x-b.x) - Math.atan2(b.y-a.y,b.x-a.x));
+      if (Math.abs(turn) > .12) {
+        desiredSpd = Math.min(desiredSpd, Math.sqrt(4 ** 2 + 4 * Math.max(0,ahead - 10)));
+        break;
+      }
+      ahead += Math.hypot(c.x-b.x,c.y-b.y);
+    }
+  }
   if (absHeading > 0.35) {
     desiredSpd *= Math.max(0.32, 1 - (absHeading - 0.35) * 0.55);
   }

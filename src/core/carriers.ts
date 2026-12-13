@@ -54,8 +54,8 @@ export const CARRIER_TYPES = Object.keys(CARRIER_PRESETS) as CarrierType[];
 // Indoor take-off points leave room for suspended ducts and rails.
 export function spawnHeight(type: CarrierType, scene: ScenePresetId, requestedUavZ = 8): number {
   if (type !== 'uav') return CARRIER_PRESETS[type].half.z + .025;
-  if (scene === 'gallery_t04') return 3;
-  if (isIndoorSite(scene)) return scene === 'garage_p02' ? 1.8 : 3;
+  if (scene === 'gallery_t04' || scene === 'tunnel_xl') return 3;
+  if (isIndoorSite(scene)) return scene === 'garage_p02' || scene === 'garage_xl' ? 1.8 : 3;
   if (scene === 'freight_c03') return 6;
   return Math.max(6, requestedUavZ);
 }
