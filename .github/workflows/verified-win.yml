@@ -1,4 +1,4 @@
-name: Build and replay the verified Windows research kit
+name: Windows research kit build and clean replay
 on:
   push:
     branches: ['release/softwarex-research-rc1']
