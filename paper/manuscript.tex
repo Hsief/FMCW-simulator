@@ -6,6 +6,9 @@
 \definecolor{accent}{HTML}{116562}
 \usepackage[colorlinks=true,allcolors=accent]{hyperref}
 \journal{SoftwareX}
+\makeatletter
+\let\ps@pprintTitle\ps@plain
+\makeatother
 \newcommand{\ms}{\ensuremath{\mathrm{m\,s^{-1}}}}
 \newcommand{\repo}{https://github.com/Hsief/FMCW-simulator}
 \newcommand{\revision}{a4d77ded012bc49e3846a3e385d9e2322dbfecc1}
@@ -15,7 +18,7 @@
 \begin{document}
 \begin{frontmatter}
 \title{FMCW-Sim: Continuous-time simulation and verification of Doppler LiDAR for robot motion estimation}
-\author{Research manuscript for author review}
+\author{SoftwareX research manuscript for author review}
 \begin{abstract}
 A moving LiDAR measures radial velocity at a different time and viewing direction for each return. FMCW-Sim combines continuous rigid-body motion, first-surface visibility, optical beat synthesis and inertial sampling in an open-source simulator. A separate implementation reconstructed 1,233,664 emissions. Paired odometry trials exposed different effects of Doppler processing on translation and rotation. Experiments on 4,300,800 recorded returns show how angular clustering changes velocity estimation even when the residual histogram is fixed. The software lets researchers trace a measurement from a moving surface to an algorithm input and repeat the comparison under controlled perturbations.
 \end{abstract}
