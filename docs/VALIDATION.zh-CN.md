@@ -1,8 +1,12 @@
 # FMCW-Sim 综合开发版验证报告
 
+[山路验证与线上入口](HILL_ROUTES.md) · [大场景验证](XL_SITES.md) · [开发版部署记录](https://github.com/Hsief/FMCW-simulator/actions/runs/49104973391)。以下为较早工程阶段的记录，保留原有数据和结论，适用范围以各节的版本号为准。
+
+## 早期阶段报告
+
 2026 年 12 月 13 日 · [独立分支](https://github.com/Hsief/FMCW-simulator/tree/feat/next-gen-fmcw-simulator) · [提交记录](https://github.com/Hsief/FMCW-simulator/commits/feat/next-gen-fmcw-simulator) · [跨平台验证与构建产物](https://github.com/Hsief/FMCW-simulator/actions/runs/49087141738)
 
-**版本判定：可供研究组内部复现与试用。** 最后一版代码为 `826e2a5`，后续提交只更新说明。已验证的核心能力是合成观测生成、受控误差注入、跨实现逐点核对和独立估计评分。没有完成真机标定，也没有完成通用六自由度 SLAM、所有实景与全平台的产品级验收。未合入 main，未发布 Pages。
+**版本判定：可供研究组内部复现与试用。** 本阶段代码为 `826e2a5`，后续提交只更新说明。已验证的核心能力是合成观测生成、受控误差注入、跨实现逐点核对和独立估计评分。没有完成真机标定，也没有完成通用六自由度 SLAM、所有实景与全平台的产品级验收。该阶段未合入 main，当时尚未发布 Pages。
 
 ## 1　从哪里开始
 

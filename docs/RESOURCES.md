@@ -4,6 +4,7 @@ The repository's [MIT license](../LICENSE) covers project code. The following as
 
 | Resource | Source and terms | Use and limitations |
 |---|---|---|
+| Cloud Pass and Pine Creek | [Tomislav Bacinger, f1-circuits](https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2/circuits), MIT. [Copyright and licence](../public/assets/hills/NOTICE.txt) | Reprojected, smoothed, reshaped plan coordinates. [Synthetic terrain, grade, bank and route geometry](HILL_ROUTES.md). Poly Haven CC0 asphalt normal and aerial rocks albedo via the existing manifest. |
 | Bistro exterior | [Amazon Lumberyard Bistro / ORCA](https://developer.nvidia.com/orca/amazon-lumberyard-bistro), CC BY 4.0. [Local attribution, derivative changes and upstream notices](../public/assets/bistro/ATTRIBUTION.md) and [conversion metadata](../public/assets/bistro/metadata.json) | Simplified exterior triangles, Z-up transform, baked materials, WebP textures. Interior and some props were removed in the upstream derivative. |
 | HDR environment, masonry, road textures, lamp and barrier | Poly Haven, CC0 1.0. The [asset manifest](../assets/manifest.json) gives individual URLs, asset names and license links. | Lighting and albedo do not determine coherent return strength. An HDR sky provides no solid scan surface. |
 | P02, W01, C03 | Project-authored geometry in [FMCW-scenes.zip](../asset_packs/FMCW-scenes.zip) with Poly Haven CC0 textures. See the bundled source and credits. | Metric Z-up variants. The simulations use a uniform, uncalibrated return coefficient. |

@@ -47,6 +47,10 @@
 
 ## Integrated development build
 
+[Drive Cloud Pass · 6.97 km](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1&lang=en) · [Drive Pine Creek · 4.36 km](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1&lang=en) · [Terrain, data provenance and checks](docs/HILL_ROUTES.md) · [Live screenshots](https://github.com/Hsief/FMCW-simulator/actions/runs/49104973391/artifacts/16672712575)
+
+The two banked loops use adapted open route coordinates with synthetic elevations. Click the profile to start at a crest or dip. Finish recording before changing position. Use WASD for manual control.
+
 [Drive the XL city](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl&lang=en) · [Five XL sites, circuits and geometry checks](docs/XL_SITES.md)
 
 [Validation and outstanding work (中文)](docs/VALIDATION.zh-CN.md) · [T04 mesh parity](docs/SITE_PARITY.md)
@@ -63,13 +67,13 @@ The link above opens the stable deployment. This branch ships the interactive Th
 
 The CLI operates on independent test fixtures. The exchange transfers one nominal scan schedule, with its ordering and offsets. Historical web IMU timing and gravity differ from native P1. The tests describe synthetic behavior. There is no fitted digital twin of a physical instrument.
 
-## Web preview with six carrier models and fourteen scenes
+## Web preview with six carrier models and 21 scenes
 
 [Carrier and scene guide](asset_packs/README.md) · The vehicle menu now includes a mapping car, hexacopter, rover, handheld scanner, quadruped and backpack. Three additional textured meshes cover a parking garage, logistics warehouse and freight yard. Each contributes geometry to scanning, physics and batch evaluation. Run the branch locally to see these changes. T04 adds a fourth site with a covered section, industrial yards and suspended cables.
 
 [Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
 
-This branch starts in the Bistro street scene. It adds recoverable local recordings, portable archives, external replay and shared-input benchmarks. The online button above opens the main deployment. Use the branch checkout below for this preview.
+This branch starts in the Bistro street scene. It adds recoverable local recordings, portable archives, external replay and shared-input benchmarks. The online button above opens the main deployment. Open the [development preview](https://hsief.github.io/FMCW-simulator/next/?lang=en) or use the branch checkout below.
 
 [![Bistro driving view](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
 

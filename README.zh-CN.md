@@ -47,6 +47,10 @@
 
 ## 综合开发版
 
+[云岭 6.97 km · 发卡弯自动驾驶](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1) · [松溪 4.36 km · 丘陵连弯](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1) · [高程、来源与测试](docs/HILL_ROUTES.md) · [公网实测截图](https://github.com/Hsief/FMCW-simulator/actions/runs/49104973391/artifacts/16672712575)
+
+两条山路改编自开放路线数据，采用合成高程。点击高程图可在不同坡段试车，WASD 随时接管。跳转会重置轨迹，采集期间锁定。
+
 [直接驾驶 2 公里城市路网](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl) · [五个大场景、环线与测试](docs/XL_SITES.md)
 
 [本轮验证报告与未完成项](docs/VALIDATION.zh-CN.md) · [T04 三角网格逐点核验](docs/SITE_PARITY.md)
@@ -63,13 +67,13 @@
 
 网页与原生端仍各自运行。网页传给原生端的是单帧扫描表，原生端使用独立场景和轨迹。两端的 IMU 时窗与重力常数存在明确差异。所有新增误差参数均为仿真设定，尚未用真实设备标定。
 
-## 6 个载体模型和 14 个场景预设
+## 6 个载体模型和 21 个场景预设
 
 [载体与场景说明](asset_packs/README.md) · 顶部菜单可以切换测绘车、六旋翼无人机、移动机器人、手持扫描仪、四足机器人和测绘背包。新增地下停车场、物流仓库及集装箱货场，网格参与扫描、碰撞和批量实验。T04 增加了厂区、廊道与三种线径的悬空线。
 
 [中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
 
-本分支以 Bistro 写实街区为默认场景，支持完整序列录制、浏览器本地恢复、外部算法回放与同输入对比。上方在线链接指向主分支的部署版本。要复现以下界面，请按运行指南启动功能分支。
+本分支以 Bistro 写实街区为默认场景，支持完整序列录制、浏览器本地恢复、外部算法回放与同输入对比。上方在线链接指向主分支的部署版本。点击[在线开发版](https://hsief.github.io/FMCW-simulator/next/)打开本分支，或按运行指南在本地启动。
 
 [![Bistro 街区驾驶实机截图](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
 
