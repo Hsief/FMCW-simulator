@@ -97,6 +97,7 @@ jobs:
           cat evidence/controlled/summary.csv
           build/fmcw_dataset --trajectory slalom --frames 150 --rate 10 --scene street --columns 180 --threads 1 --out slalom
           python validation/verify.py slalom --out evidence/slalom-audit.json
+          python validation/chirps.py slalom --count 64 --out evidence/chirps.json
           python validation/blind.py slalom delivery/01 --sensor fmcw
           python validation/blind.py slalom delivery/02 --sensor tof
           build/fmcw_dataset --site-mesh "$RUNNER_TEMP/alpine_pass/site.ply" --trajectory-csv "$RUNNER_TEMP/alpine_pass/trajectory.csv" --frames 150 --rate 10 --columns 180 --threads 1 --out hill
