@@ -49,6 +49,7 @@ jobs:
           bun run validate:external
           node --import tsx scripts/parity.ts build/fmcw_parity
           bun run build
+          python scripts/package_preview.py FMCW-Sim-Vite.zip
       - name: Browser and cross-runtime data flow
         run: |
           npm install --prefix "$RUNNER_TEMP/check-browser" --no-save --package-lock=false playwright
@@ -64,6 +65,11 @@ jobs:
           node scripts/validate_studio.cjs evidence metrics/report.json
           build/fmcw_dataset --rays evidence/rays.csv --rate 10 --out linked --level 1 --frames 10
           python research/kit.py run linked linked-report --ablation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-web-locked
+          path: FMCW-Sim-Vite.zip
+          retention-days: 14
       - name: Save test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -74,4 +80,45 @@ jobs:
             metrics/report.json
             linked-report/report.json
             build/Testing/Temporary/LastTest.log
+          retention-days: 14
+
+  rosbag:
+    runs-on: ubuntu-24.04
+    container: ros:humble-ros-base-jammy
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Ubuntu 22.04 CLI
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            g++ cmake ninja-build libeigen3-dev python3-numpy ros-humble-ros2bag \
+            ros-humble-rosbag2-py ros-humble-rosbag2-storage-default-plugins ros-humble-sensor-msgs
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --parallel 2
+          build/fmcw_dataset --out paired --scene dynamic --frames 12 --level 1
+          python3 research/kit.py run paired scores --lag 10 --ablation
+      - name: ROS 2 Humble serialization, payload verification and metadata
+        run: |
+          source /opt/ros/humble/setup.bash
+          python3 research/ros2_export.py paired example-bag
+          ros2 bag info example-bag
+          mkdir -p release
+          cp build/{main_smoke,fmcw_dataset,fmcw_parity,fmcw_optics} LICENSE release/
+          cp /usr/share/doc/libeigen3-dev/copyright release/Eigen-notices
+          cp -r research docs/RESEARCH_KIT.md docs/SPEC_CONTRACT.md release/
+          tar czf FMCW-Sim-Ubuntu22-x86_64.tar.gz -C release .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu22-humble
+          path: |
+            FMCW-Sim-Ubuntu22-x86_64.tar.gz
+            example-bag/
+            paired/config.json
+            scores/report.json
           retention-days: 14

@@ -984,9 +984,17 @@ export class PhysicsWorldManager {
           this.maxPenetrationM = maxPen;
         }
 
-        // Record non-ground obstacle/wall/vehicle/building collisions (or UAV hitting ground hard)
+        // Some CCD solvers apply the impact in a split substep. Their final
+        // manifold can retain contact points but have zero residual impulse.
+        // Only accept a corroborating abrupt stop against a static surface
+        // with a real contact and a closing normal. Keep the solver's raw
+        // impulse and penetration in telemetry, never substitute this estimate.
+        const after = this.egoBody.linvel();
+        const deltaNormal = closingSpeed - (after.x * nx + after.y * ny + after.z * nz);
+        const splitImpact = numPts > 0 && this.staticBodies.has(otherId)
+          && closingSpeed > 1 && deltaNormal > 0.5 && deltaNormal > 30 * this.fixedDt;
         const isSignificant =
-          (!isGroundSupport && (maxImp > 0.05 || maxPen > 0.001)) ||
+          (!isGroundSupport && (maxImp > 0.05 || maxPen > 0.001 || splitImpact)) ||
           (this.carrierType === 'uav' && isGroundSupport && maxImp > 0.25);
 
         if (isSignificant) {
@@ -1010,8 +1018,7 @@ export class PhysicsWorldManager {
             // manifold impulse alone can miss a large loss of normal momentum.
             // Use that loss only for the failure policy, never as a measured
             // per-contact impulse. Record the raw solver value in telemetry.
-            const after = this.egoBody.linvel();
-            const loss = this.egoMassKg * Math.max(0, closingSpeed - (after.x * nx + after.y * ny + after.z * nz));
+            const loss = this.egoMassKg * Math.max(0, deltaNormal);
             const hardImpact = maxImp > 1.2 || (closingSpeed > 0 && loss > 1.2);
             if (this.uavCollisionMode === 'crash_fall' && hardImpact) {
               this.uavCrashed = true;

@@ -148,10 +148,18 @@ test('T04 Rapier settles on the deck and intercepts the end barrier', async () =
     physics.addStaticObject(object);
     physics.stepFixedSubsteps(180, createZeroDrivingInput());
     assert.ok(physics.getTelemetry().grounded);
-    physics.stepFixedSubsteps(480, { ...createZeroDrivingInput(), throttle: 1 });
+    const drive = { ...createZeroDrivingInput(), throttle: 1 };
+    const trace = [];
+    for (let i = 0; i < 16; i++) {
+      physics.stepFixedSubsteps(30, drive);
+      trace.push([physics.getEgoBodyPose().position.x,physics.getEgoLinearVelocityWorld().x,
+        physics.getTelemetry().collisionCount, physics.getTelemetry().contactPoints.length]);
+    }
     const { x } = physics.getEgoBodyPose().position;
+    console.log('T04 barrier (x,vx,events,contacts) every 0.25 s', JSON.stringify(trace));
     assert.ok(x > 74 && x < 78.7, 'end barrier position: ' + x);
     assert.ok(physics.getTelemetry().collisionCount > 0);
+    assert.ok(physics.getTelemetry().recentCollisions.some(c=>c.bodyB===object.id && c.normal.x>.8));
   } finally {
     physics.dispose();
   }
