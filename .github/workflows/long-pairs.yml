@@ -1,0 +1,117 @@
+name: Uninterrupted six-degree-of-freedom odometry
+on:
+  push:
+    branches: ['release/softwarex-research-rc1']
+    paths: ['.github/workflows/long-pairs.yml','benchmarks/odometry/run.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [alpine, tunnel, street]
+        seed: [ideal, '17']
+    env:
+      SCENE: ${{ matrix.scene }}
+      TRIAL: ${{ matrix.seed }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: IMRL/FMCW-LIO
+          ref: 5c21d1bef29a63946c2ef556dc0882fb7868c57e
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Livox-SDK/livox_ros_driver
+          ref: 3d240d5666129e1a3052e78ee8487a04b08fdda3
+          path: livox
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Simulate a continuous route and verify shared observations
+        run: |
+          set -euo pipefail
+          lscpu > cpu.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev ninja-build
+          pip install numpy==1.26.4 scipy==1.13.1 kiss-icp==1.3.0
+          pip freeze > versions.txt
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --target fmcw_dataset --parallel 2
+          if [[ "$SCENE" = alpine ]]; then
+            bun install --frozen-lockfile
+            node --import tsx scripts/export_site.ts alpine_pass geometry
+          fi
+          python benchmarks/odometry/run.py generate
+          cp -r runs/one/true runs/one/false
+          cmp runs/one/{true,false}/messages.bin
+          mkdir blind
+          cp native/tof.csv blind
+      - name: Run one KISS process with only geometry and point time
+        id: geometry
+        continue-on-error: true
+        run: |
+          export FRAMES=$(jq .frames native/config.json)
+          cd blind
+          python ../benchmarks/odometry/run.py kiss
+      - name: Build and run the two upstream processes on byte-identical observations
+        id: ros
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          image=osrf/ros@sha256:7dbfb9576d8e6d226c31e06129a82aaab8702695f38eca2116918cb9b9308797
+          docker pull "$image"
+          docker image inspect "$image" --format '{{index .RepoDigests 0}}' | tee runs/image.txt
+          mkdir harness
+          cp -r scripts research harness/
+          sed -i '/^  bash \/code\/scripts\/replay_lio.sh/i\  local begin=$(date +%s.%N)' harness/scripts/build_lio.sh
+          sed -i '/^  bash \/code\/scripts\/replay_lio.sh/a\  python3 -c "import time; print(time.time()-$begin)" > "$1/$2/elapsed.txt"' harness/scripts/build_lio.sh
+          bash -n harness/scripts/build_lio.sh
+          docker run --rm --network none -v "$PWD/harness:/code:ro" \
+            -v "$PWD/livox:/livox:ro" -v "$PWD/upstream:/upstream:ro" -v "$PWD/runs:/runs" \
+            "$image" bash /code/scripts/build_lio.sh one 2>&1 | tee upstream-build.log
+      - name: Score after termination and reject incomplete pairs
+        run: |
+          python benchmarks/odometry/run.py evaluate
+          test "${{ steps.ros.outcome }}" = success
+          test "${{ steps.geometry.outcome }}" = success
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: l1k-${{ matrix.scene }}-${{ matrix.seed }}
+          retention-days: 90
+          path: |
+            cpu.txt
+            versions.txt
+            upstream-build.log
+            geometry/manifest.json
+            native/config.json
+            route.csv
+            inputs.json
+            report.json
+            true.csv
+            false.csv
+            kiss.csv
+            blind/kiss.*
+            runs/image.txt
+            runs/one/*/*.json
+            runs/one/*/elapsed.txt
+            runs/one/*/results/*.tum
+            runs/one/*/results/*.yaml
+            runs/one/*/results/*.json
+            runs/one/*/results/*.log
