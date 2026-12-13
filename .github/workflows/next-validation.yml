@@ -2,7 +2,7 @@ name: Integrated simulation checks
 on:
   push:
     branches: ['feat/next-gen-fmcw-simulator', 'release/softwarex-research-rc1']
-    paths-ignore: ['docs/**', 'README*.md', 'paper/**', 'benchmarks/**', '.github/workflows/long-pairs.yml', '.github/workflows/paper.yml', '.github/workflows/archive-*.yml']
+    paths-ignore: ['docs/**', 'README*.md', 'paper/**', 'benchmarks/**', '.github/workflows/long-pairs.yml', '.github/workflows/lap.yml', '.github/workflows/paper.yml', '.github/workflows/archive-*.yml']
   workflow_dispatch:
 
 permissions:

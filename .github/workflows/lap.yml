@@ -1,0 +1,60 @@
+name: Single uninterrupted Alpine Pass lap
+on:
+  push:
+    branches: ['release/softwarex-research-rc1']
+    paths: ['.github/workflows/lap.yml', 'benchmarks/odometry/lap.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      FRAMES: '11686'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Render a complete static scene and all observations
+        run: |
+          lscpu > cpu.txt
+          df -h .
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev ninja-build
+          pip install numpy==1.26.4 scipy==1.13.1 kiss-icp==1.3.0
+          pip freeze > versions.txt
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --target fmcw_dataset --parallel 2
+          bun install --frozen-lockfile
+          node --import tsx scripts/export_site.ts alpine_pass geometry
+          python benchmarks/odometry/lap.py build
+          mkdir blind
+          ln native/tof.csv blind/tof.csv
+      - name: Register in a single process, then score at full rate
+        run: |
+          (cd blind && python ../benchmarks/odometry/run.py kiss)
+          python benchmarks/odometry/lap.py evaluate
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-lap
+          retention-days: 90
+          path: |
+            cpu.txt
+            versions.txt
+            geometry/manifest.json
+            native/config.json
+            route.csv
+            lap.json
+            lap.csv
+            blind/kiss.*
