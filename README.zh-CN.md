@@ -8,6 +8,8 @@
 
 # FMCW-Sim
 
+**科研候选版** · [Windows 运行手册](docs/VERIFIED_KIT.zh-CN.md) · [物理模型与实测结果](docs/p0/RESULTS.zh-CN.md) · [实验复现](docs/p0/README.md) · [SoftwareX 英文稿](paper/README.md)
+
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
 *打开网址即可自由驾驶、飞行、碰撞、扫描、建图并采集仿真四维激光雷达数据的开源交互式仿真沙盒与 SLAM 科研平台。*

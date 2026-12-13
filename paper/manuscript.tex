@@ -20,7 +20,7 @@
 \title{FMCW-Sim: Continuous-time simulation and verification of Doppler LiDAR for robot motion estimation}
 \author{SoftwareX research manuscript for author review}
 \begin{abstract}
-A moving LiDAR measures radial velocity at a different time and viewing direction for each return. FMCW-Sim combines continuous rigid-body motion, first-surface visibility, optical beat synthesis and inertial sampling in an open-source simulator. A separate implementation reconstructed 1,233,664 emissions. Paired odometry trials exposed different effects of Doppler processing on translation and rotation. Experiments on 4,300,800 recorded returns show how angular clustering changes velocity estimation even when the residual histogram is fixed. The software lets researchers trace a measurement from a moving surface to an algorithm input and repeat the comparison under controlled perturbations.
+A Doppler LiDAR measures radial motion along each beam at its firing time. FMCW-Sim combines continuous rigid-body motion, first-surface visibility, optical beat synthesis and inertial sampling in an open-source simulator. A separate implementation reconstructed 1,233,664 emissions. Paired odometry trials exposed different effects of Doppler processing on translation and rotation. In experiments on 4,300,800 recorded returns, permuting simulated residuals within scans preserved their histograms but changed the effect of robust weighting. The software lets researchers trace a measurement from a moving surface to an algorithm input and repeat the comparison under controlled perturbations.
 \end{abstract}
 \begin{keyword}
 FMCW LiDAR \sep Doppler velocity \sep simulation \sep inertial odometry \sep verification
@@ -53,7 +53,7 @@ A vehicle approaching a wall and a vehicle approaching another car can receive e
 
 Robot simulators such as MVSim support vehicle and sensor experiments \cite{mvsim}. HELIOS++ models laser scanning and waveform formation \cite{helios}. Prior FMCW LiDAR work combines ray tracing and signal processing \cite{hofrichter}, and velocimeter simulation has been compared with hardware \cite{velocimeter}. FMCW-Sim addresses a complementary experimental problem. How can a developer change the timing, visibility or error structure of observations, give exactly those observations to an existing estimator and then check which change affected its output?
 
-The software provides three linked operations. It evaluates the sensor and surface motion at each emission, reconstructs the resulting data through an independent computational path and creates matched observation streams for downstream experiments. We demonstrate them with one occlusion, a complete LiDAR--inertial odometry system and an experiment that changes the spatial arrangement of recorded Doppler residuals.
+The software provides three linked operations. It evaluates the sensor and surface motion at each emission, reconstructs the resulting data through an independent computational path and creates matched observation streams for downstream experiments. We demonstrate them with one occlusion, a complete LiDAR--inertial odometry system and an experiment that reassigns resampled Doppler residuals to rays.
 
 \section{Software description}
 \subsection{Architecture and time conventions}
@@ -95,10 +95,18 @@ For a reflector moving radially at constant speed $d$ relative to a fixed transc
  \widehat{\rho}=\frac{c(f_+-f_-)}{4S},\qquad
  \widehat d=\frac{\lambda(f_++f_-)}{4}.
 \end{equation}
-The data generator can therefore evaluate the geometric model at scale and run signal processing on selected hits. Each selected hit gets a separate chirp pair. The user sets the dwell time and sampling rate for this experiment.
+The data generator can therefore evaluate the geometric model at scale and run signal processing on selected hits. Each selected hit gets a separate chirp pair. At 28,800 emissions per second, a single channel cannot serialize 100~$\mu$s pairs at the geometric firing rate. We process individual hits offline.
 
 \subsection{Software functionalities and verification}
 
+A complete native trial can be run from the repository root after compilation. The following commands generate a sequence, reconstruct its observations and prepare an input directory for an estimator.
+\begin{small}
+\begin{verbatim}
+build/fmcw_dataset --scene dynamic --trajectory slalom --frames 30 --out run
+python validation/verify.py run --out audit.json
+python validation/blind.py run observations --sensor fmcw
+\end{verbatim}
+\end{small}
 The native generator stores double-precision reference states and separate observation files. At the statistical level the user controls range and velocity noise, their correlation, missing returns and outliers. Paired FMCW and range-only streams share geometry, scan times and IMU samples. A file exporter copies only the chosen observations, nominal calibration and a checksum manifest. In an external replay the estimator sees this directory alone. The evaluator retains reference trajectories, object identities and error settings.
 
 The Python verifier reconstructs the built-in street, dynamic and tunnel scenes with analytical surfaces and chord segments. It evaluates the pose and optical-centre derivative separately and replays the random streams. This provides a check on the C++ triangle traversal, visibility, clocks, measurement encoding and data association. Custom meshes require their own geometry reference. In six native cases the verifier accounted for 1,204,777 ideal hits (3,321 on moving objects) and 28,887 misses. The maximum differences from the double-precision generator were $1.06\times10^{-12}$~m in range and $3.56\times10^{-15}$~\ms{} in radial speed, rounded upward. These are numerical discrepancies between implementations. The verifier rejected all 15 deliberate corruptions, including a joint sign reversal in reference and measurement files and the deletion of a hit from three streams.
@@ -139,7 +147,7 @@ Each 20~s run used a 10~Hz, 16-ring scanner with 180 columns, a 1.65~m vertical 
 \begin{tabular}{@{}llrrr@{}}
 \toprule
 Scene&Input&ATE (m)&Translation (m)&Rotation ($^\circ$)\\\midrule
-Street&Ideal&0.102 / 0.211&0.015 / 0.018&0.086 / 0.134\\
+Street&Ideal&0.101 / 0.211&0.015 / 0.018&0.086 / 0.134\\
 Tunnel&Ideal&37.669 / 4.981&4.590 / 0.538&0.119 / 0.507\\
 Street&Noisy&0.217 / 0.211&0.022 / 0.021&0.137 / 0.135\\
 Tunnel&Noisy&43.625 / 3.746&5.503 / 0.388&0.114 / 0.215\\
@@ -171,7 +179,7 @@ We then estimated one three-dimensional velocity per scan by ordinary least squa
  \Delta=\mathrm{RMSE}_{\rm Huber}-\mathrm{RMSE}_{\rm OLS},\qquad
  G=\Delta_{\rm sim}-\Delta_{\rm real}.
 \end{equation}
-For each arm we averaged five seeded simulation scores. We used 2,000 paired resamples of 30 non-overlapping one-second blocks per window to quantify sensitivity to the sampled interval \cite{blockbootstrap}. A direction was supported when the central 95\% intervals for both effects excluded zero on the same side.
+For each simulated arm we averaged five seeded scores. We used 2,000 paired resamples of 30 non-overlapping one-second blocks per window to quantify sensitivity to the sampled interval \cite{blockbootstrap}. A direction was supported when the central 95\% intervals for both effects excluded zero on the same side.
 
 The original blocks reproduced the improvement direction in seven windows. Reassigning the same residuals within scans shifted $\Delta$ towards zero by a median 4.134~\ms{}. Nevertheless, the original blocks increased the median paired absolute gap relative to the conditional sampler by 1.275~\ms{}. They borrowed neighboring cells for 65.7--70.8\% of rays. The donors mainly covered high-speed travel, whereas several recipient windows included stops.
 
@@ -184,7 +192,7 @@ For the second experiment we selected uniformly from the 20 closest ten-scan seg
 \label{fig:transfer}
 \end{figure}
 
-The four-drive method reduced the absolute gap relative to the original blocks in every window (Fig.~\ref{fig:transfer}). The median paired reduction was 3.806~\ms{} and five intervals excluded zero. The median absolute gap was 5.330~\ms{} for the original blocks, 1.122 for four-drive matching, 0.304 for two-drive matching and 0.743 for the conditional sampler. Four-drive matching reproduced the recorded near-neighbor exceedance probability more closely than two-drive matching (61.5\% versus 41.5\%, with 68.9\% recorded). The two-drive version filled 63.4\% of queries with conditional samples at the median, compared with 8.5\% for four drives. The best approximation to angular clustering and the smallest solver discrepancy thus occurred under different conditions. No tested arm met the predefined criterion of supported direction and a complete gap interval inside $\pm0.05$~\ms{}.
+The four-drive method reduced the absolute gap relative to the original blocks in every window (Fig.~\ref{fig:transfer}). The median paired reduction was 3.806~\ms{} and five intervals excluded zero. The median absolute gap was 5.330~\ms{} for the original blocks, 1.122 for four-drive matching, 0.304 for two-drive matching and 0.743 for the conditional sampler. Four-drive matching reproduced the recorded near-neighbor exceedance probability more closely than two-drive matching (61.5\% versus 41.5\%, with 68.9\% recorded). The two-drive version filled 63.4\% of queries with conditional samples at the median, compared with 8.5\% for four drives. Within-scan permutation of the four-drive samples yielded a median absolute gap of 0.301~\ms{}, while reducing near-neighbor exceedance to 5.2\%. Permutation disrupts the association with direction, firing order and signal covariates. Matching one estimator score can conceal a large difference in the spatial structure of the observations. No tested arm met the predefined criterion of supported direction and a complete gap interval inside $\pm0.05$~\ms{}.
 
 \section{Impact}
 

@@ -8,6 +8,8 @@
 
 # FMCW-Sim
 
+**Research candidate** · [Run the Windows kit](docs/VERIFIED_KIT.zh-CN.md) · [Physical model](docs/CHIRPS.md) · [Reproduce the experiments](docs/p0/README.md) · [SoftwareX manuscript](paper/README.md)
+
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
 *An interactive 4D LiDAR simulation sandbox & SLAM research workbench — play instantly in your browser or benchmark full 4D Doppler LiDAR-inertial pipelines.*
