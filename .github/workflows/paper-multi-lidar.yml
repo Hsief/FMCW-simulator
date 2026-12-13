@@ -1,0 +1,44 @@
+name: Capture Fixed-Scene Multi-LiDAR Figure
+on:
+  push:
+    branches: ['paper/multi-lidar-figure']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Compile real simulator and verify scene assets
+        run: |
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run build
+      - name: Set up Playwright Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/paper-playwright" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/paper-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Capture fixed scene with four distinct LiDAR configurations
+        env:
+          FMCW_PREVIEW_URL: http://127.0.0.1:4173/
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/paper-playwright/node_modules"
+          bun run preview --port 4173 --host 127.0.0.1 --strictPort > /tmp/fmcw-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused "$FMCW_PREVIEW_URL" -o /dev/null
+          node scripts/capture_paper_multi_lidar.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched-multi-lidar-paper-views
+          path: paper_multi_lidar/
+          retention-days: 14
