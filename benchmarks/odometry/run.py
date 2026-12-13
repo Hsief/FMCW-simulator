@@ -63,7 +63,7 @@ def generate(args):
     track(args.scene, Path('route.csv'))
     source = Path('native')
     cmd = [args.native, '--out', str(source), '--rate', '10', '--columns', '180',
-           '--frames', str(FRAMES[args.scene]), '--threads', '2', '--trajectory-csv', 'route.csv']
+           '--frames', str(FRAMES[args.scene]), '--threads', '1', '--trajectory-csv', 'route.csv']
     if args.scene == 'alpine':
         cmd += ['--site-mesh', 'geometry/site.ply']
     else:
