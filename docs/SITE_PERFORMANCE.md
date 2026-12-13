@@ -69,3 +69,14 @@ binary     b100bb94d490592f55f779f98ae9002494e9661ed83cab7103dcffd79a3d2bf1
 site.ply   9c071192260551a83f846f208a133f1c60c6062014570d3d9bcc69a9d152ae92
 trajectory afda2dc1e8ddcdb42110c7ece69c7d6ce5e29b3ca3b4ca89dd936e9d0708f7b8
 ```
+
+## Continuous native lap
+
+A separate [one-process run](alpine-long.json) doubled all pose knot times for a full lap at about 3 m/s. The 2,321 seconds of simulation took 70.78 seconds of wall time on the same Windows CPU and binary. At 10 Hz, 16 × 60 rays, seed 42, Level 1 and eight threads, this produced 23,210 frames, 22,281,600 emissions, 18,972,335 ideal hits, 18,782,459 measured returns, 464,200 IMU samples and 8,378,384,969 CSV bytes. All stream row counts agreed with the counters. Every IMU and pose row was finite and the timestamp grids passed an absolute tolerance of 1 ps. The script hashes all CSV files after the timed interval.
+
+The OS resident set peaked at 70.65 MiB or less **among 700 samples**. Medians over ten consecutive equal sample groups ranged from 46.75 to 46.82 MiB. This is a large-output functional test. It neither rules out slow leaks nor exercises a renderer for 30 wall-clock minutes. Acquisition settings and timing differ from the three-block benchmark above.
+
+~~~sh
+python -m pip install numpy psutil
+python docs/examples/long_hill.py build/fmcw_dataset alpine long-test
+~~~
