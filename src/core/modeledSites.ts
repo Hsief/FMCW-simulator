@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BISTRO_ASSET_ID, loadBistroAsset } from './bistroAsset';
 import { MeshBvhRegistry } from './meshBvh';
+import { T04, createGalleryT04 } from './galleryT04';
 import type { SceneObject, ScenePresetId } from './types';
 
 // Files in the scene pack are metric Z-up GLBs. Their aisle coincides with
@@ -21,11 +22,13 @@ export const SITE_MODELS = {
   },
 } as const satisfies Partial<Record<ScenePresetId, object>>;
 
-type SiteId = keyof typeof SITE_MODELS;
+// Keep GLB-specific import validation separate from generated metric geometry.
+export const AISLE_SITES = { ...SITE_MODELS, gallery_t04: T04 } as const;
+type SiteId = keyof typeof AISLE_SITES;
 type LoadedSite = { root: THREE.Object3D; object: SceneObject };
 
 export function isPackagedSite(id: ScenePresetId): id is SiteId {
-  return Object.hasOwn(SITE_MODELS, id);
+  return Object.hasOwn(AISLE_SITES, id);
 }
 
 export function isModeledSite(id: ScenePresetId): id is SiteId | 'bistro_exterior' {
@@ -33,7 +36,7 @@ export function isModeledSite(id: ScenePresetId): id is SiteId | 'bistro_exterio
 }
 
 export function isIndoorSite(id?: ScenePresetId | null): boolean {
-  return !!id && isPackagedSite(id) && SITE_MODELS[id].indoor;
+  return !!id && isPackagedSite(id) && AISLE_SITES[id].indoor;
 }
 
 export function builtInAssetId(id: ScenePresetId): string | undefined {
@@ -44,7 +47,7 @@ export function builtInAssetId(id: ScenePresetId): string | undefined {
 /** Use the same indexed geometry for Rapier and the LiDAR BVH. A wrong or
  * partial file must fail visibly, never fall back to a different experiment. */
 export function registerSiteModel(id: SiteId, model: THREE.Object3D): LoadedSite {
-  const site = SITE_MODELS[id];
+  const site = AISLE_SITES[id];
   const assetId = builtInAssetId(id)!;
   const root = new THREE.Group();
   root.name = assetId;
@@ -98,8 +101,12 @@ export async function loadModeledSite(id: ScenePresetId, onProgress?: (label: st
   if (!isPackagedSite(id)) throw new Error(`No authored mesh for ${id}`);
   const cached = pending.get(id);
   if (cached) return cached;
-  const site = SITE_MODELS[id];
   const request = (async () => {
+    if (id === 'gallery_t04') {
+      onProgress?.('T04 · 构建廊道、架空线与测距网格');
+      return registerSiteModel(id, createGalleryT04());
+    }
+    const site = SITE_MODELS[id];
     const manager = new THREE.LoadingManager();
     const missing: string[] = [];
     manager.onError = url => missing.push(url);

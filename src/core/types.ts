@@ -34,6 +34,7 @@ export type ScenePresetId =
   | 'garage_p02'
   | 'warehouse_w01'
   | 'freight_c03'
+  | 'gallery_t04'
   | 'large_city'
   | 'mountain_terrain'
   | 'highway'

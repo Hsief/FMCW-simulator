@@ -246,7 +246,7 @@ test('4. Moving & self-rotating target produces exact radial Doppler shift + vel
 test('5. Kilometer-scale WorldChunkManager (9 presets) + 10km continuous terrain heightfield raycasting', () => {
   const presets = Object.keys(WORLD_PRESET_META) as (keyof typeof WORLD_PRESET_META)[];
   assert.equal(presets.filter(id => !isModeledSite(id)).length, 9, 'Keep all 9 kilometer-scale research worlds');
-  assert.deepEqual(presets.filter(isModeledSite).sort(), ['bistro_exterior', 'freight_c03', 'garage_p02', 'warehouse_w01']);
+  assert.deepEqual(presets.filter(isModeledSite).sort(), ['bistro_exterior', 'freight_c03', 'gallery_t04', 'garage_p02', 'warehouse_w01']);
   const street = new WorldChunkManager('bistro_exterior', 1337, WORLD_PRESET_META.bistro_exterior.defaultDims);
   assert.deepEqual(street.getObjectsInRadius({ x: 0, y: 0, z: 0 }, 120).objects, [], 'No unrelated procedural geometry over the authored street');
 

@@ -98,7 +98,7 @@ export function contactShadow(type: CarrierType) {
 // low garage signs. A small handheld instrument gets a much closer view.
 export function chaseView(type: CarrierType, scene: ScenePresetId, z: number, pitch = 0, lidar = false) {
   const [distance, lift, ahead] = CARRIER_PRESETS[type].chase;
-  const ceiling = scene === 'garage_p02' ? 2.5 : scene === 'warehouse_w01' ? 5.5 : Infinity;
+  const ceiling = scene === 'garage_p02' ? 2.5 : scene === 'warehouse_w01' || scene === 'gallery_t04' ? 5.5 : Infinity;
   const eyeZ = Math.min(ceiling, z + Math.max(.1, (lidar ? .65 : 1) * lift + pitch * lift));
   return {
     distance: lidar ? Math.min(3, distance) : distance,

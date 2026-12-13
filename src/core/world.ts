@@ -10,7 +10,8 @@
  *   completely independent of rendering LOD or camera frustum culling.
  */
 
-import { SITE_MODELS, isModeledSite } from './modeledSites';
+import { AISLE_SITES, isModeledSite } from './modeledSites';
+import type { CachedMeshBvhEntry } from './meshBvh';
 import { SeededRandom, quatRotateVec } from './math';
 import { buildEnterableGarageTriMesh, buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import type {
@@ -42,10 +43,10 @@ export interface WorldPresetMeta {
   fogDensity: number;
 }
 
-// Three authored sites share a centre aisle. Leave room for the chase camera. Nominal
+// Authored aisle sites share a centre route. Leave room for the chase camera. Nominal
 // waypoint heights are optical heights as for the existing street preset.
-function siteMeta(id: keyof typeof SITE_MODELS, nameEn: string, subtitleZh: string, subtitleEn: string, challengeTagZh: string): WorldPresetMeta {
-  const site = SITE_MODELS[id];
+function siteMeta(id: keyof typeof AISLE_SITES, nameEn: string, subtitleZh: string, subtitleEn: string, challengeTagZh: string): WorldPresetMeta {
+  const site = AISLE_SITES[id];
   return {
     id, nameZh: site.name, nameEn, subtitleZh, subtitleEn, challengeTagZh,
     defaultDims: { widthM: site.width, lengthM: site.length, chunkSizeM: 60, terrainAmplitudeM: 0, densityScale: 1 },
@@ -93,6 +94,10 @@ export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
     '穿过露天集装箱堆场，扫描波纹箱壁、门锁和龙门吊。',
     'Cross an open-air yard with corrugated containers, door hardware and an overhead gantry.',
     '写实室外 · 波纹箱壁 · 开放天空'),
+  gallery_t04: siteMeta('gallery_t04', 'T04 · Tunnel and cable course',
+    '从装卸区穿过架空线和隧道，比较重复支架、平直廊道与不对称地标的回波。',
+    'Cross suspended cables and a tunnel with repeating ribs, a uniform central zone and asymmetric landmarks.',
+    '几何退化 · 细线回波 · 室内外过渡'),
   large_city: {
     id: 'large_city',
     nameZh: '大型城市 (5×5 km)',
@@ -1204,7 +1209,8 @@ export function computeObjectWorldAabb(
   pos: Vec3,
   quat: { x: number; y: number; z: number; w: number },
   colliders: ColliderPrimitive[],
-  triMeshData?: TriMeshData
+  triMeshData?: TriMeshData,
+  meshBvh?: CachedMeshBvhEntry | null
 ): { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number } {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -1213,13 +1219,20 @@ export function computeObjectWorldAabb(
     let lMinX = Infinity, lMinY = Infinity, lMinZ = Infinity;
     let lMaxX = -Infinity, lMaxY = -Infinity, lMaxZ = -Infinity;
     const v = triMeshData.vertices;
-    for (let i = 0; i < v.length; i += 3) {
-      if (v[i] < lMinX) lMinX = v[i];
-      if (v[i + 1] < lMinY) lMinY = v[i + 1];
-      if (v[i + 2] < lMinZ) lMinZ = v[i + 2];
-      if (v[i] > lMaxX) lMaxX = v[i];
-      if (v[i + 1] > lMaxY) lMaxY = v[i + 1];
-      if (v[i + 2] > lMaxZ) lMaxZ = v[i + 2];
+    // Reuse the exact local bounds only for the immutable vertex buffer
+    // actually registered with the BLAS. Never infer identity from a name.
+    if (meshBvh && meshBvh.geometry.attributes.position.array === v) {
+      ({ x: lMinX, y: lMinY, z: lMinZ } = meshBvh.boundsMin);
+      ({ x: lMaxX, y: lMaxY, z: lMaxZ } = meshBvh.boundsMax);
+    } else {
+      for (let i = 0; i < v.length; i += 3) {
+        if (v[i] < lMinX) lMinX = v[i];
+        if (v[i + 1] < lMinY) lMinY = v[i + 1];
+        if (v[i + 2] < lMinZ) lMinZ = v[i + 2];
+        if (v[i] > lMaxX) lMaxX = v[i];
+        if (v[i + 1] > lMaxY) lMaxY = v[i + 1];
+        if (v[i + 2] > lMaxZ) lMaxZ = v[i + 2];
+      }
     }
     const corners: Vec3[] = [
       { x: lMinX, y: lMinY, z: lMinZ },
@@ -1266,8 +1279,8 @@ export function computeObjectWorldAabb(
   return { minX, minY, minZ, maxX, maxY, maxZ };
 }
 
-function siteSpawns(id: keyof typeof SITE_MODELS): SpawnPointPreset[] {
-  const x = SITE_MODELS[id].halfRoute;
+function siteSpawns(id: keyof typeof AISLE_SITES): SpawnPointPreset[] {
+  const x = AISLE_SITES[id].halfRoute;
   return [
     { id: id + '_west', labelEn: 'West end · eastbound', labelZh: '西端 · 向东', position: { x: -x, y: 0, z: 0.86 }, yawRad: 0 },
     { id: id + '_east', labelEn: 'East end · westbound', labelZh: '东端 · 向西', position: { x, y: 0, z: 0.86 }, yawRad: Math.PI },
@@ -1283,6 +1296,7 @@ export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPre
   garage_p02: siteSpawns('garage_p02'),
   warehouse_w01: siteSpawns('warehouse_w01'),
   freight_c03: siteSpawns('freight_c03'),
+  gallery_t04: siteSpawns('gallery_t04'),
   large_city: [
     { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },

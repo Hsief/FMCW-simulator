@@ -8,7 +8,7 @@
  */
 
 import { CARRIER_PRESETS, spawnHeight } from './carriers';
-import { isPackagedSite, SITE_MODELS } from './modeledSites';
+import { isPackagedSite, AISLE_SITES } from './modeledSites';
 import { createZeroDrivingInput } from './physics';
 import type {
   CarrierType,
@@ -83,7 +83,7 @@ export function buildRouteTemplates(
     // and the gantry instead of using the city flight altitude.
     const z = carrierType === 'uav' ? spawnHeight(carrierType, scenePreset) : 0.2;
     const direction = origin.x > 0 ? -1 : 1;
-    const end = SITE_MODELS[scenePreset].halfRoute * direction;
+    const end = AISLE_SITES[scenePreset].halfRoute * direction;
     const step = (end - origin.x) / 4;
     return [{
       id: 'center_aisle', labelZh: '主通道直行', labelEn: 'Main aisle', closedLoop: false,

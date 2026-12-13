@@ -288,7 +288,7 @@ export function buildRayWorldAccel(
   for (let i = 0; i < states.length; i++) {
     const st = states[i];
     const meshBvh = resolveMeshBvhForState(st);
-    const aabb = computeObjectWorldAabb(st.pose.position, st.pose.quaternion, st.colliders, st.triMeshData);
+    const aabb = computeObjectWorldAabb(st.pose.position, st.pose.quaternion, st.colliders, st.triMeshData, meshBvh);
     items[i] = {
       ...aabb,
       cx: 0.5 * (aabb.minX + aabb.maxX),
