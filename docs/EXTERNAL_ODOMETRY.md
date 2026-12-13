@@ -10,7 +10,7 @@ Use a new Python 3.11 environment on Linux x86-64. On Windows, use `open3d==0.19
 python -m pip install numpy==1.26.4 scipy==1.13.1 kiss-icp==1.3.0 open3d-cpu==0.19.0
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 build/fmcw_dataset --trajectory slalom --scene street --level 0 --rate 10 \
-  --frames 150 --columns 180 --threads 2 --out slalom
+  --frames 150 --columns 180 --threads 1 --out slalom
 python research/external_odometry.py slalom scored --methods kiss gicp plane --lag 10
 python research/external_odometry.py slalom raw --methods kiss gicp plane --lag 10 --no-deskew
 ```
@@ -20,7 +20,7 @@ To generate the Alpine Pass fixture using the web mesh, first install the reposi
 ```bash
 node --import tsx scripts/export_site.ts alpine_pass alpine
 build/fmcw_dataset --site-mesh alpine/site.ply --trajectory-csv alpine/trajectory.csv \
-  --frames 1700 --rate 10 --columns 180 --threads 2 --level 0 --out mountain
+  --frames 1700 --rate 10 --columns 180 --threads 1 --level 0 --out mountain
 python research/external_odometry.py mountain mountain-scored --methods gicp plane --lag 10
 python research/external_odometry.py mountain mountain-raw --methods gicp plane --lag 10 --no-deskew
 ```
