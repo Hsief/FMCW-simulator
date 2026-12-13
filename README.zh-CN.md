@@ -8,6 +8,8 @@
 
 # FMCW-Sim
 
+[科研候选版 v1.0.0-rc.2](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2) · [直接进入工作台](https://hsief.github.io/FMCW-simulator/next/) · [一键复核](benchmarks/README.md) · [公里级定位](docs/paper/long/README.md) · [论文证据索引](docs/paper/CLAIM_EVIDENCE_MATRIX.md)
+
 **科研候选版** · [Windows 运行手册](docs/VERIFIED_KIT.zh-CN.md) · [物理模型与实测结果](docs/p0/RESULTS.zh-CN.md) · [实验复现](docs/p0/README.md) · [SoftwareX 英文稿](paper/README.md)
 
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
