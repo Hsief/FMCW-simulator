@@ -93,6 +93,21 @@ for (const id of Object.keys(corridors) as XLSite[]) {
       assert.ok(physics.getTelemetry().grounded);
       assert.ok(start.x - end.x > 12 && Math.abs(end.y - north) < 1, JSON.stringify(end));
       console.log(id, { triangles, straightM: 2 * east, drivenM: start.x - end.x });
+      // Removing the raised faces from collision would also yield a clean
+      // drive. Require a real impact at the same end wall that LiDAR sees.
+      const x = object.dimensions.x / 2 - 14;
+      const wall = raycastMeshBvhFirst(mesh, x, 0, .58, 1, 0, 0, .01, 18);
+      // Indoor shutters terminate at x=299.34, ahead of the 299.70 wall.
+      const expected = id === 'garage_xl' || id === 'warehouse_xl' ? 13.34 : 13.60;
+      assert.ok(wall && Math.abs(wall.t - expected) < 1e-4);
+      physics.spawnEgo({x,y:0,z:.86});
+      physics.clearCollisionCounters();
+      physics.stepFixedSubsteps(180,createZeroDrivingInput());
+      assert.equal(physics.getTelemetry().collisionCount, 0);
+      physics.stepFixedSubsteps(360,{...createZeroDrivingInput(),throttle:1});
+      const finalX = physics.getEgoBodyPose().position.x;
+      assert.ok(physics.getTelemetry().collisionCount > 0);
+      assert.ok(finalX > x+wall.t-4 && finalX < x+wall.t-1.5, String(finalX));
     } finally {
       physics.dispose();
     }

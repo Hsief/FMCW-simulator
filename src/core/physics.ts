@@ -14,6 +14,7 @@
  *    unloaded colliders.
  */
 
+import { isXLSite, XL_SITES } from './xlSites';
 import { CARRIER_PRESETS, physicsMount, spawnHeight } from './carriers';
 import {
   compactDrive, dynamicsLimits, GaitState, multicopterControl,
@@ -140,6 +141,7 @@ export class PhysicsWorldManager {
   private collectiveN = 0;
 
   private staticBodies = new Map<string, StaticBodyRecord>();
+  private siteDecks = new Set<number>();
   private dynamicActors = new Map<string, DynamicActorRecord>();
   private colliderHandleToId = new Map<number, string>();
 
@@ -188,6 +190,7 @@ export class PhysicsWorldManager {
   }
 
   dispose(): void {
+    this.siteDecks.clear();
     this.staticBodies.clear();
     this.dynamicActors.clear();
     this.colliderHandleToId.clear();
@@ -333,7 +336,10 @@ export class PhysicsWorldManager {
         .setRotation(q)
         .setLinvel(initialLinVel.x, initialLinVel.y, initialLinVel.z)
         .setLinearDamping(0.12)
-        .setAngularDamping(2.6)
+        // The angular servo already damps yaw-rate error. The historical
+        // 2.6 s^-1 passive term prevents the XL car taking the 12 m corners.
+        // Leave compact carriers and pre-XL recording physics unchanged.
+        .setAngularDamping(this.carrierType === 'vehicle' && isXLSite(this.terrainPreset) ? .35 : 2.6)
         .setCcdEnabled(true);
       if (this.carrierType !== 'vehicle') bodyDesc.enabledRotations(false, false, true);
       this.egoBody = this.world.createRigidBody(bodyDesc);
@@ -386,7 +392,38 @@ export class PhysicsWorldManager {
     const debugItems: PhysicsColliderDebugItem[] = [];
 
     if (obj.triMeshData && obj.triMeshData.vertices.length >= 9 && obj.triMeshData.indices.length >= 3) {
-      const colDesc = RAPIER.ColliderDesc.trimesh(obj.triMeshData.vertices, obj.triMeshData.indices)
+      const { vertices, indices } = obj.triMeshData;
+      let faces = indices;
+      const preset = this.terrainPreset;
+      if (isXLSite(preset) && obj.importedAssetId === preset + '_web_v1') {
+        // The district contract supplies one bounded, level 320 mm slab.
+        // Use its analytic solid for contact, and keep the exact triangle
+        // surfaces of all raised obstacles. Thin paint stays in the optical
+        // mesh. Its 0–2 mm relief does not act as a curb on the chassis.
+        const { width, length } = XL_SITES[preset];
+        const deck = this.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(width/2, length/2, .16)
+            .setTranslation(0,0,-.16).setFriction(.65).setRestitution(.05), body);
+        colliders.push(deck);
+        this.colliderHandleToId.set(deck.handle, obj.id);
+        this.siteDecks.add(deck.handle);
+        debugItems.push({
+          id: obj.id + '_deck', kind: 'static',
+          position: vecAdd(obj.position, quatRotateVec(q, { x:0, y:0, z:-.16 })),
+          quaternion: q, halfExtents: {x:width/2, y:length/2, z:.16},
+        });
+        const raised = new Uint32Array(indices.length);
+        let k = 0;
+        for (let i=0; i<indices.length; i+=3) {
+          const a = indices[i], b = indices[i+1], c = indices[i+2];
+          if (Math.max(vertices[3*a+2],vertices[3*b+2],vertices[3*c+2]) <= .00201) continue;
+          raised[k++] = a;
+          raised[k++] = b;
+          raised[k++] = c;
+        }
+        faces = raised.subarray(0,k);
+      }
+      const colDesc = RAPIER.ColliderDesc.trimesh(vertices, faces)
         .setFriction(0.65)
         .setRestitution(0.05);
       const col = this.world.createCollider(colDesc, body);
@@ -399,7 +436,7 @@ export class PhysicsWorldManager {
         quaternion: q,
         halfExtents: { x: obj.dimensions.x * 0.5, y: obj.dimensions.y * 0.5, z: obj.dimensions.z * 0.5 },
         isTrimesh: true,
-        triMeshData: obj.triMeshData,
+        triMeshData: faces === indices ? obj.triMeshData : { ...obj.triMeshData, indices: faces },
       });
     } else {
       for (let i = 0; i < obj.colliders.length; i++) {
@@ -460,6 +497,7 @@ export class PhysicsWorldManager {
     const rec = this.staticBodies.get(id);
     if (!rec) return;
     for (const c of rec.colliders) {
+      this.siteDecks.delete(c.handle);
       this.colliderHandleToId.delete(c.handle);
     }
     this.world.removeRigidBody(rec.body);
@@ -939,7 +977,7 @@ export class PhysicsWorldManager {
     this.world.contactPairsWith(this.egoCollider, (otherCollider) => {
       const otherId = this.colliderHandleToId.get(otherCollider.handle) ?? `col_${otherCollider.handle}`;
       const vehicleOnMesh = this.carrierType !== 'uav' && this.staticBodies.has(otherId)
-        && otherCollider.shapeType() === RAPIER.ShapeType.TriMesh;
+        && (otherCollider.shapeType() === RAPIER.ShapeType.TriMesh || this.siteDecks.has(otherCollider.handle));
       this.world.contactPair(this.egoCollider, otherCollider, (manifold, flipped) => {
         const n = manifold.normal();
         const nx = flipped ? -n.x : n.x;

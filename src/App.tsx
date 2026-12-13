@@ -2087,7 +2087,7 @@ export default function App() {
         <h1 className="text-2xl font-semibold">{sceneLoadError ? (loadingPreset === 'bistro_exterior' ? '街区未能加载' : '场景未能加载') : WORLD_PRESET_META[loadingPreset].nameZh}</h1>
         <p role={sceneLoadError ? 'alert' : 'status'} className="my-4 break-words text-sm leading-6 text-slate-300">{sceneLoadError || sceneLoading}</p>
         {!sceneLoadError && <div aria-hidden="true" className="mb-5 h-1 animate-pulse rounded bg-cyan-500" />}
-        <p className="mb-5 text-xs leading-5 text-slate-400">{loadingPreset === 'bistro_exterior' && '街区首次加载约需 56 MiB。'}碰撞检测和激光扫描使用同一份三角网格。</p>
+        <p className="mb-5 text-xs leading-5 text-slate-400">{loadingPreset === 'bistro_exterior' && '街区首次加载约需 56 MiB。'}{isXLSite(loadingPreset) ? '激光扫描完整网格。碰撞保留实体障碍物，平路忽略约 2 mm 的标线厚度。' : '碰撞检测和激光扫描使用同一份三角网格。'}</p>
         <div className="flex flex-wrap gap-3">
           {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset(loadingPreset)}>重新加载</button>}
           <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
