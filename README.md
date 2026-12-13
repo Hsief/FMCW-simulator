@@ -47,6 +47,8 @@
 
 ## Integrated development build
 
+[Drive the XL city](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl&lang=en) · [Five XL sites, circuits and geometry checks](docs/XL_SITES.md)
+
 [Validation and outstanding work (中文)](docs/VALIDATION.zh-CN.md) · [T04 mesh parity](docs/SITE_PARITY.md)
 
 The link above opens the stable deployment. This branch ships the interactive Three.js/Rapier simulator, a separate C++17 measurement library and the Python evaluation kit. Use **Alt+K** to pause, switch views, download the active frame’s nominal beam schedule or inspect a native report. For English navigation append `?lang=en` to the local URL. Some advanced views still use Chinese labels.

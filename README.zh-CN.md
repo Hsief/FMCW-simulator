@@ -47,6 +47,8 @@
 
 ## 综合开发版
 
+[直接驾驶 2 公里城市路网](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl) · [五个大场景、环线与测试](docs/XL_SITES.md)
+
 [本轮验证报告与未完成项](docs/VALIDATION.zh-CN.md) · [T04 三角网格逐点核验](docs/SITE_PARITY.md)
 
 上方在线按钮仍指向稳定站。此分支把网页工作台、C++17 双精度物理核心和 Python 评价程序放在同一仓库。启动后按 **Alt+K** 暂停，选择场景、切换点云视图、下载名义扫描表或查看原生实验结果。
