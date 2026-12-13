@@ -1,0 +1,77 @@
+name: Integrated simulation checks
+on:
+  push:
+    branches: ['feat/next-gen-fmcw-simulator']
+    paths-ignore: ['docs/**', 'README*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: oven-sh/setup-bun@v2
+      - name: Native Release and research regressions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev libgtest-dev ninja-build
+          pip install numpy scipy
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFMCWSIM_SYSTEM_GTEST=ON
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error
+          build/main_smoke --threads 2 --repeats 5
+          build/fmcw_optics
+          python -m unittest discover -s research -v
+          python research/validate_native.py build/fmcw_dataset --threads 2
+          build/fmcw_dataset --out example-data --scene dynamic --frames 30 --level 1 --threads 2
+          python research/kit.py run example-data metrics --tof-icp --ablation --lag 10
+          python bridge/test_bridge.py
+          python bridge/test_inprocess.py
+      - name: Web, locked dependencies and pointwise comparisons
+        run: |
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run lint
+          bun run test
+          bun run validate:research
+          bun run validate:external
+          node --import tsx scripts/parity.ts build/fmcw_parity
+          bun run build
+      - name: Browser and cross-runtime data flow
+        run: |
+          npm install --prefix "$RUNNER_TEMP/check-browser" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/check-browser/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/check-browser/node_modules"
+          export FMCW_PREVIEW_URL=http://127.0.0.1:4173/
+          bun run preview --port 4173 --host 127.0.0.1 --strictPort &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -f --retry 10 --retry-delay 1 --retry-connrefused "$FMCW_PREVIEW_URL" -o /dev/null
+          node scripts/validate_browser.cjs
+          node scripts/validate_sites.cjs
+          node scripts/validate_studio.cjs evidence metrics/report.json
+          build/fmcw_dataset --rays evidence/rays.csv --rate 10 --out linked --level 1 --frames 10
+          python research/kit.py run linked linked-report --ablation
+      - name: Save test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation-checks
+          path: |
+            evidence/
+            metrics/report.json
+            linked-report/report.json
+            build/Testing/Temporary/LastTest.log
+          retention-days: 14
