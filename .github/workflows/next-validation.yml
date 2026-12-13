@@ -48,6 +48,8 @@ jobs:
           bun run validate:research
           bun run validate:external
           node --import tsx scripts/parity.ts build/fmcw_parity
+          mkdir -p evidence
+          node --import tsx scripts/site_parity.ts build/fmcw_site_parity evidence/t04
           bun run build
           python scripts/package_preview.py FMCW-Sim-Vite.zip
       - name: Browser and cross-runtime data flow
@@ -109,7 +111,7 @@ jobs:
           python3 research/ros2_export.py paired example-bag
           ros2 bag info example-bag
           mkdir -p release
-          cp build/{main_smoke,fmcw_dataset,fmcw_parity,fmcw_optics} LICENSE release/
+          cp build/{main_smoke,fmcw_dataset,fmcw_parity,fmcw_optics,fmcw_site_parity} LICENSE release/
           cp /usr/share/doc/libeigen3-dev/copyright release/Eigen-notices
           cp -r research docs/RESEARCH_KIT.md docs/SPEC_CONTRACT.md release/
           tar czf FMCW-Sim-Ubuntu22-x86_64.tar.gz -C release .

@@ -122,7 +122,7 @@ export function StudioTools(p: Props) {
           <p>{pick('按当前配置导出一帧的名义方向、时间与通道。原生程序在独立街道场景中重复这张表，使用自身轨迹和外参。网页场景、误差与历史帧不会迁移。','Export nominal directions, offsets and rings for one frame. The CLI repeats it on its own street, trajectory and mount. Browser geometry, noise and history stay here.')}</p>
           <button className="studio-primary" onClick={schedule}><Download size={16}/>rays.csv · F{p.frame} · {p.lidar.scanRateHz} Hz</button>
           <h3>{pick('在原生包目录中运行','Run in the native package directory')}</h3>
-          <pre>{'.\\fmcw_dataset.exe --out run01 --scene street --level 1 --seed '+ (Number.isSafeInteger(p.seed) && p.seed>=0 ? p.seed : 42)+' --rate '+p.lidar.scanRateHz+' --rays rays.csv\npython research/kit.py run run01 scores01 --ablation'}</pre>
+          <pre>{'.\\bin\\fmcw_dataset.exe --out run01 --scene street --level 1 --seed '+ (Number.isSafeInteger(p.seed) && p.seed>=0 ? p.seed : 42)+' --rate '+p.lidar.scanRateHz+' --rays rays.csv\npython research/kit.py run run01 scores01 --ablation'}</pre>
           <p>{pick('请使用新目录。将 scores01/report.json 拖到“结果对照”查看误差。','Use new output directories. Drop scores01/report.json into Compare results.')}</p>
         </>}
         {tab===2 && <>

@@ -27,11 +27,11 @@ endif()
 add_executable(main_smoke cli/main_smoke.cpp)
 target_link_libraries(main_smoke PRIVATE fmcwsim::fmcwsim)
 
-foreach(tool IN ITEMS dataset parity optics)
+foreach(tool IN ITEMS dataset parity optics site_parity)
     add_executable(fmcw_${tool} cli/${tool}.cpp)
     target_link_libraries(fmcw_${tool} PRIVATE fmcwsim::fmcwsim)
 endforeach()
-install(TARGETS fmcwsim main_smoke fmcw_dataset fmcw_parity fmcw_optics
+install(TARGETS fmcwsim main_smoke fmcw_dataset fmcw_parity fmcw_optics fmcw_site_parity
         RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION include)
 
