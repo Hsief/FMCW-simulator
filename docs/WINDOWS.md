@@ -26,6 +26,15 @@ bin\fmcw_parity.exe
 python -B -m unittest discover -s research -v
 ```
 
+## 六自由度序列
+
+下列命令生成 20 秒静止起步序列，再生成只含观测的 ROS 1 中间输入。第二步不需要安装 ROS。上游节点回放和带真值的离线评分见 [官方接入说明](FMCW_LIO_INPUT.md)。科研测试需要额外安装 SciPy。
+
+~~~bat
+bin\fmcw_dataset.exe --trajectory-csv cpp_core\cli\imu_start.csv --scene street --rate 10 --frames 200 --columns 180 --level 0 --threads 2 --out street6
+python research\fmcw_lio.py street6 wire6 --reserve-tail
+~~~
+
 ## 自定义实验
 
 以下输出名必须尚未存在。自定义扫描采用独立 CSV，表头是
@@ -63,7 +72,7 @@ calibrated against hardware.
 
 To recreate the ZIP from the full project, supply matching upstream source
 directories containing the exact Eigen headers with COPYING.* and GoogleTest
-with LICENSE. Use a fresh output path. The packager expects the six x64
+with LICENSE. Use a fresh output path. The packager expects the seven x64
 executables and static library in a single Release directory.
 
 ```bat

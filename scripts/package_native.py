@@ -7,7 +7,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "FMCW-Sim"
-PROGRAMS = ("fmcw_dataset", "main_smoke", "fmcw_optics", "fmcw_parity", "fmcw_site_parity", "p1_verification")
+PROGRAMS = ("fmcw_dataset", "main_smoke", "fmcw_optics", "fmcw_parity", "fmcw_site_parity", "fmcw_imu_parity", "p1_verification")
 LAUNCHER = r"""@echo off
 setlocal EnableExtensions DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
@@ -75,7 +75,9 @@ def package(build, eigen, gtest, output):
     if not lib.startswith(b"!<arch>\n"):
         raise ValueError("Unexpected static library format")
     put("lib/fmcwsim.lib", lib)
-    for name in ("LICENSE", "docs/WINDOWS.md", "scripts/package_native.py"):
+    for name in ("LICENSE", "docs/WINDOWS.md", "scripts/package_native.py",
+                 "cpp_core/cli/imu_start.csv", "cpp_core/cli/example_poses.csv",
+                 "research/boreas_protocol.json", "scripts/replay_lio.sh", "scripts/build_lio.sh"):
         put(name, (ROOT / name).read_bytes())
     put("README.md", files["docs/WINDOWS.md"])
     put("run_example.cmd", LAUNCHER.replace("\n", "\r\n").encode("ascii"))
@@ -86,6 +88,10 @@ def package(build, eigen, gtest, output):
     for directory, extensions in [
         ("cpp_core", {".hpp", ".cpp", ".md", ".txt", ".py"}),
         ("research", {".py", ".csv"}),
+        ("docs/examples", {".py"}),
+        ("docs/controlled", {".csv"}),
+        ("docs/real", {".csv", ".svg", ".json"}),
+        ("docs/official", {".json", ".csv", ".svg"}),
     ]:
         for path in (ROOT / directory).rglob("*"):
             if (path.is_file() and path.suffix in extensions

@@ -246,8 +246,21 @@ jobs:
           mkdir -p release
           cp build/{main_smoke,fmcw_dataset,fmcw_parity,fmcw_optics,fmcw_site_parity,fmcw_imu_parity} LICENSE release/
           cp /usr/share/doc/libeigen3-dev/copyright release/Eigen-notices
-          cp -r research docs/RESEARCH_KIT.md docs/SPEC_CONTRACT.md release/
+          mkdir -p release/{cpp_core/cli,docs,scripts}
+          cp -r research release/
+          cp docs/{RESEARCH_KIT,SPEC_CONTRACT,NATIVE_TRAJECTORY,IMU_START,FMCW_LIO_INPUT,EXTERNAL_ODOMETRY}.md release/docs/
+          cp docs/{RESEARCH_KIT,SPEC_CONTRACT}.md release/
+          cp cpp_core/cli/{imu_start,example_poses}.csv release/cpp_core/cli/
+          cp scripts/{build_lio,replay_lio}.sh release/scripts/
+          echo "$GITHUB_SHA" > release/REVISION
+          (cd release && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           tar czf FMCW-Sim-Ubuntu22-x86_64.tar.gz -C release .
+          mkdir unpacked
+          tar xzf FMCW-Sim-Ubuntu22-x86_64.tar.gz -C unpacked
+          cd unpacked
+          sha256sum -c SHA256SUMS
+          ./fmcw_dataset --out input --trajectory-csv cpp_core/cli/imu_start.csv --scene street --rate 10 --frames 40 --columns 180 --level 0
+          python3 research/fmcw_lio.py input wire --reserve-tail
       - uses: actions/upload-artifact@v4
         with:
           name: ubuntu22-humble
