@@ -30,7 +30,7 @@ if __name__ == "__main__":
     except OSError as error:
         raise SystemExit(f"Cannot listen on 127.0.0.1:3000. Check for another server. {error}")
     with server:
-        url = "http://127.0.0.1:3000/?scene=garage_p02&carrier=mobile_robot"
+        url = "http://127.0.0.1:3000/"
         print(f"FMCW-Sim  {url}  (Ctrl+C to stop)", flush=True)
         Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         try:
@@ -61,7 +61,10 @@ Windows 双击 start.cmd。macOS 和 Linux 在解压目录中执行 python3 star
 如端口已占用，请先停止占用该端口的程序。保留终端窗口，按 Ctrl+C 停止服务。
 请通过本地服务访问，直接打开 index.html 会影响模块及资产加载。
 
-此预览包默认打开 P02 地下停车场和移动机器人。顶部两个菜单可切换场景与载体。
+默认打开 Bistro 街区。Alt+K 打开快速操作，可导出原生扫描表并查看实验结果。
+架空线与退化廊道 http://127.0.0.1:3000/?scene=gallery_t04&carrier=quadruped
+停车场和移动机器人 http://127.0.0.1:3000/?scene=garage_p02&carrier=mobile_robot
+顶部两个菜单可切换场景与载体。
 仓库和背包 http://127.0.0.1:3000/?scene=warehouse_w01&carrier=backpack
 货场和四足机器人 http://127.0.0.1:3000/?scene=freight_c03&carrier=quadruped
 原始街区 http://127.0.0.1:3000/
@@ -75,7 +78,7 @@ Windows 双击 start.cmd。macOS 和 Linux 在解压目录中执行 python3 star
 六个载体为设备模型，手持与背包未包含操作员。机器人使用简化刚体动力学。
 新增场景采用合成网格，反射率未经过传感器实测标定。
 模型来源见 site/assets/sites/ATTRIBUTION.md 和 site/assets/carriers/ATTRIBUTION.md。
-项目源码与更新 https://github.com/Hsief/FMCW-simulator/tree/feat/web-carriers-and-scenes
+项目源码与更新 https://github.com/Hsief/FMCW-simulator/tree/feat/next-gen-fmcw-simulator
 代码许可见 LICENSE。Bistro 街区由 Amazon Lumberyard 提供，采用 CC BY 4.0 许可。
 衍生作品及署名详见 site/assets/bistro/ATTRIBUTION.md。Poly Haven 资产的 CC0 清单见 manifest.json。
 """

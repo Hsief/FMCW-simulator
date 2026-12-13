@@ -236,7 +236,7 @@ export const LeftConfigPanel: React.FC<LeftConfigPanelProps> = ({
   };
 
   return (
-    <aside className="flex h-full w-[312px] shrink-0 flex-col border-r border-slate-800 bg-[#0E131D] text-slate-200 select-none">
+    <aside className="flex h-full studio-left shrink-0 flex-col border-r border-slate-800 bg-[#0E131D] text-slate-200 select-none">
       {/* 4 Compact Tabs */}
       <div className="grid grid-cols-4 border-b border-slate-800 bg-[#0A0F18] text-[11px] font-medium">
         {[

@@ -60,6 +60,7 @@ import type { Locale } from '../i18n';
 interface PlayModeHudProps {
   locale: Locale;
   onToggleLocale: () => void;
+  studio?: React.ReactNode;
   onSwitchToResearch: () => void;
   scenePreset: ScenePresetId;
   onSelectScene: (preset: ScenePresetId) => void;
@@ -131,6 +132,7 @@ const WORLD_IDS: ScenePresetId[] = [
   'garage_p02',
   'warehouse_w01',
   'freight_c03',
+  'gallery_t04',
   'large_city',
   'mountain_terrain',
   'highway',
@@ -153,6 +155,7 @@ const CAMERA_BUTTONS: { id: CameraMode; en: string; zh: string }[] = [
 export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   locale,
   onToggleLocale,
+  studio,
   onSwitchToResearch,
   scenePreset,
   onSelectScene,
@@ -599,7 +602,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between select-none">
       {/* Top Clean Sandbox Bar */}
-      <div className="pointer-events-auto flex items-center justify-between gap-1.5 border-b border-slate-800/90 bg-[#080E1A]/92 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg overflow-x-auto">
+      <div className="studio-toolbar pointer-events-auto flex items-center justify-between gap-1.5 border-b border-slate-800/90 bg-[#080E1A]/92 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg overflow-x-auto">
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="flex items-center gap-1.5 pr-1.5 border-r border-slate-800">
             <span className="h-2 w-2 rounded-full bg-cyan-400" />
@@ -625,6 +628,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             </button>
           </div>
 
+          {studio}
           {/* World selector */}
           <select
             aria-label="World Selector"
@@ -642,7 +646,13 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
           <CarrierSelector locale={locale} value={carrierType} onChange={onSelectCarrier} disabled={isRecordingDrive || recordingSaving} />
 
           {/* Camera mode quick bar */}
-          <div className="hidden lg:flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[10px]">
+          <select className="compact-camera bg-slate-900 text-slate-100 rounded border border-slate-700 px-1 py-1"
+            aria-label={locale === 'zh' ? '视角' : 'Camera'} value={layers.cameraMode}
+            onChange={e=>{onUpdateLayers({ cameraMode:e.currentTarget.value as CameraMode });e.currentTarget.blur();}}>
+            {CAMERA_BUTTONS.map(cam=><option key={cam.id} value={cam.id}>{locale==='zh'?cam.zh:cam.en}</option>)}
+            <option value="god">{locale==='zh'?'全景':'Overview'}</option>
+          </select>
+          <div className="camera-strip hidden lg:flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[10px]">
             {CAMERA_BUTTONS.map((cam) => (
               <button
                 key={cam.id}
@@ -1184,7 +1194,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
                 <input
                   type="range"
                   min={isIndoorSite(scenePreset) ? 0.8 : 6}
-                  max={scenePreset === 'garage_p02' ? 2.2 : scenePreset === 'warehouse_w01' ? 5 : 40}
+                  max={scenePreset === 'garage_p02' ? 2.2 : scenePreset === 'warehouse_w01' || scenePreset === 'gallery_t04' ? 5 : 40}
                   step={isIndoorSite(scenePreset) ? 0.1 : 2}
                   value={routeDefaultAltM}
                   onChange={(e) => onSetRouteDefaultAlt(Number(e.target.value))}

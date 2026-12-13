@@ -65,7 +65,7 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
   const histMax = Math.max(1, ...summary.dopplerHistogramBins);
 
   return (
-    <aside className="flex h-full w-[328px] shrink-0 flex-col border-l border-slate-800 bg-[#0E131D] text-slate-200 select-none">
+    <aside className="flex h-full studio-right shrink-0 flex-col border-l border-slate-800 bg-[#0E131D] text-slate-200 select-none">
       {/* 3 Tabs */}
       <div className="grid grid-cols-3 border-b border-slate-800 bg-[#0A0F18] text-[11px] font-medium">
         {[

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { StudioTools, ResizeGrip } from './components/StudioTools';
+import { scanSubsteps } from './core/carrierDynamics';
 import {
   BookOpen,
   Car,
@@ -155,7 +157,7 @@ function resolveInitialAppMode(): AppMode {
 }
 
 export default function App() {
-  const [locale, setLocale] = useState<Locale>('zh');
+  const [locale, setLocale] = useState<Locale>(launchParams.get('lang') === 'en' ? 'en' : 'zh');
   const [appMode, setAppMode] = useState<AppMode>(() => resolveInitialAppMode());
   const [activeView, setActiveView] = useState<TopViewId>('workbench');
   const [experimentMode, setExperimentMode] = useState<ExperimentMode>('synthetic_sim');
@@ -206,10 +208,16 @@ export default function App() {
   const bridgeCheckId = useRef(0);
 
   // Workbench UI Layout & Viewport Layers
-  const [showLeftDock, setShowLeftDock] = useState(true);
+  const [showLeftDock, setShowLeftDock] = useState(() => window.innerWidth >= 1380);
   const [showRightDock, setShowRightDock] = useState(true);
   const [bottomCollapsed, setBottomCollapsed] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  useEffect(() => {
+    const small = window.matchMedia('(max-width:1379px)');
+    const adapt = () => setShowLeftDock(!small.matches);
+    small.addEventListener('change', adapt);
+    return () => small.removeEventListener('change', adapt);
+  }, []);
 
   // PBR Environment, World Backend, Driving Mode & Rapier3D Rigid-Body Physics state
   const [environment, setEnvironment] = useState<WorldEnvironmentConfig>({ timeOfDay: 'day', weather: 'clear' });
@@ -1116,7 +1124,7 @@ export default function App() {
     const camCycleOrder: CameraMode[] = ['third_person', 'first_person', 'lidar_view', 'top_down', 'god'];
 
     const down = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
+      if (isTypingTarget(e.target) || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
       const k = e.key.toLowerCase();
       if (k === 'escape' && drivingModeRef.current && appModeRef.current === 'research') {
         e.preventDefault();
@@ -1332,7 +1340,7 @@ export default function App() {
       }
 
       phys.beginFrameWindow();
-      const substeps = Math.max(1, Math.round(dt / phys.fixedDt));
+      const substeps = scanSubsteps(fIdx, dt, phys.fixedDt);
       phys.stepFixedSubsteps(substeps, driveInput);
 
       const truth = phys.getEgoGroundTruthState(fIdx, tSec, true);
@@ -2056,6 +2064,18 @@ export default function App() {
     maxAbsDoppler: dopplerStats.maxAbs,
   };
 
+  const studio = <StudioTools locale={locale} frame={activeFrame?.frameIndex ?? 0} lidar={lidarConfig}
+    seed={seed} scene={scenePreset} locked={isRecordingDrive || recordingSaving}
+    pause={() => { setIsRunning(false); keysPressedRef.current.clear(); }}
+    step={() => { setIsRunning(false); stepOneFrame(); }}
+    display={patch => { setLayers(prev=>({...prev,...patch})); setActiveView('workbench'); }}
+    project={handleSaveProject}
+    select={id=>{setActiveView('workbench'); void handleSelectScenePreset(id);}}
+    go={id=>{ if (!recordingTransitionRef.current && !isRecordingDriveRef.current) {
+      if (appMode === 'play') void handleSwitchAppMode('research').then(()=>setActiveView(id));
+      else setActiveView(id);
+    }}} />;
+
   // PLAY MODE: Clean Full-Screen Interactive 4D LiDAR Driving & Challenge Sandbox
   if (sceneLoading || sceneLoadError) {
     return <main className="flex min-h-screen items-center justify-center bg-[#06101c] p-6 text-slate-100">
@@ -2069,7 +2089,7 @@ export default function App() {
           {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset(loadingPreset)}>重新加载</button>}
           <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
         </div>
-        <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>
+        {loadingPreset === 'gallery_t04' ? <p className="mt-4 text-xs text-slate-400">T04 · FMCW-Sim · MIT</p> : <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>}
       </section>
     </main>;
   }
@@ -2121,6 +2141,7 @@ export default function App() {
         />
 
         <PlayModeHud
+          studio={studio}
           locale={locale}
           onToggleLocale={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
           onSwitchToResearch={() => {
@@ -2277,7 +2298,7 @@ export default function App() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#080B12] text-slate-100">
       {/* Clean Single-Line 3-Zone Research Top Bar */}
-      <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0A0E17] px-3 select-none">
+      <header className="studio-research flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0A0E17] px-3 select-none">
         {/* Left: Brand + Mode Switch + Dock Toggles */}
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -2301,21 +2322,28 @@ export default function App() {
             <span>{locale === 'zh' ? '体验模式' : 'Play Mode'}</span>
           </button>
 
+          {studio}
           {activeView === 'workbench' && !zenMode && (
             <div className="ml-1 flex items-center gap-1 border-l border-slate-800 pl-2">
               <button
                 type="button"
-                onClick={() => setShowLeftDock((v) => !v)}
+                onClick={() => {
+                  if (!showLeftDock && window.innerWidth < 1380) setShowRightDock(false);
+                  setShowLeftDock(v=>!v);
+                }}
                 className={`rounded p-1 ${showLeftDock ? 'bg-slate-800 text-cyan-300' : 'text-slate-500 hover:text-slate-200'}`}
-                title="切换左侧配置面板"
+                title={locale === 'zh' ? '切换左侧配置面板' : 'Toggle settings'}
               >
                 <PanelLeft className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setShowRightDock((v) => !v)}
+                onClick={() => {
+                  if (!showRightDock && window.innerWidth < 1380) setShowLeftDock(false);
+                  setShowRightDock(v=>!v);
+                }}
                 className={`rounded p-1 ${showRightDock ? 'bg-slate-800 text-cyan-300' : 'text-slate-500 hover:text-slate-200'}`}
-                title="切换右侧评估面板"
+                title={locale === 'zh' ? '切换右侧评估面板' : 'Toggle metrics'}
               >
                 <PanelRight className="h-3.5 w-3.5" />
               </button>
@@ -2332,6 +2360,9 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   if (item.id === 'workbench') return setActiveView(item.id);
                   if (recordingTransitionRef.current) return;
@@ -2387,7 +2418,7 @@ export default function App() {
                 className={`flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${isRecordingDrive ? 'border-rose-400 bg-rose-600 text-white' : 'border-rose-700 bg-rose-950 text-rose-200'}`}
                 title={storageNotice}>
                 {isRecordingDrive ? <Square className="h-3 w-3 fill-current" /> : <Circle className="h-3 w-3" />}
-                {recordingSaving ? '保存中…' : isRecordingDrive ? `停止录制 · ${recordedDriveFramesCount}` : '录制序列'}
+                {locale === 'en' ? (recordingSaving ? 'Saving…' : isRecordingDrive ? 'Stop · ' + recordedDriveFramesCount : 'Record') : recordingSaving ? '保存中…' : isRecordingDrive ? `停止录制 · ${recordedDriveFramesCount}` : '录制序列'}
               </button>
               <button
                 type="button"
@@ -2469,7 +2500,7 @@ export default function App() {
           <div className="flex h-full w-full flex-col overflow-hidden">
             <div className="flex flex-1 overflow-hidden">
               {showLeftDock && !zenMode && (
-                <LeftConfigPanel
+                <><LeftConfigPanel
                   locale={locale}
                   experimentMode={experimentMode}
                   onChangeExperimentMode={(mode) => {
@@ -2544,9 +2575,10 @@ export default function App() {
                     appendLog('info', `已更新 UAV 碰撞策略为 ${m}`);
                   }}
                 />
+                <ResizeGrip edge="left" label={locale === 'zh' ? '调整配置栏宽度' : 'Resize settings'} /></>
               )}
 
-              <div className="relative flex flex-1 overflow-hidden">
+              <div className="relative flex min-w-0 flex-1 overflow-hidden">
                 <div className="relative flex-1 overflow-hidden">
                   <Viewport3D
                     locale={locale}
@@ -2658,6 +2690,7 @@ export default function App() {
               </div>
 
               {showRightDock && !zenMode && (
+                <><ResizeGrip edge="right" label={locale === 'zh' ? '调整评价栏宽度' : 'Resize metrics'} />
                 <RightSlamPanel
                   locale={locale}
                   algorithmId={algorithmId}
@@ -2672,11 +2705,12 @@ export default function App() {
                   onDuplicateObject={handleDuplicateObject}
                   onDeleteObject={handleDeleteObject}
                   compatibilityWarnings={compatWarnings}
-                />
+                /></>
               )}
             </div>
 
             {!zenMode && (
+              <>{!bottomCollapsed && <ResizeGrip edge="bottom" label={locale === 'zh' ? '调整时间轴高度' : 'Resize timeline'} />}
               <BottomTelemetryDock
                 locale={locale}
                 isRunning={isRunning}
@@ -2695,7 +2729,7 @@ export default function App() {
                 logs={logs}
                 collapsed={bottomCollapsed}
                 onToggleCollapsed={() => setBottomCollapsed((v) => !v)}
-              />
+              /></>
             )}
           </div>
         )}
