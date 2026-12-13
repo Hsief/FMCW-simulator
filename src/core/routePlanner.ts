@@ -9,7 +9,7 @@
 
 import { CARRIER_PRESETS, spawnHeight } from './carriers';
 import { hillRoute, isHillSite } from './hillSites';
-import { followHillLoop } from './hillControl';
+import { followHillLoop, reacquireHillGate } from './hillControl';
 import { isXLSite, northernCircuit, XL_SITES } from './xlSites';
 import { isPackagedSite, AISLE_SITES } from './modeledSites';
 import { createZeroDrivingInput } from './physics';
@@ -231,9 +231,11 @@ export function computeRouteAutopilotInput(params: {
   let idx = Math.max(0, Math.min(waypoints.length - 1, params.currentWaypointIndex));
   const pos = egoTruth.pose.position;
   const yaw = extractYawFromQuat(egoTruth.pose.quaternion);
-  if (params.scenePreset && isHillSite(params.scenePreset) && closedLoop &&
-      waypoints.length >= 3 && (carrierType === 'vehicle' || carrierType === 'uav')) {
-    return followHillLoop(egoTruth, carrierType, waypoints, idx, targetSpeedMps, yaw, zero);
+  if (params.scenePreset && isHillSite(params.scenePreset) && closedLoop && waypoints.length >= 3) {
+    idx = reacquireHillGate(waypoints, egoTruth.carrierPose?.position ?? pos, idx);
+    if (carrierType === 'vehicle' || carrierType === 'uav') {
+      return followHillLoop(egoTruth, carrierType, waypoints, idx, targetSpeedMps, yaw, zero);
+    }
   }
   const fwdSpeed = egoTruth.velocityBody.x;
   const compact = carrierType !== 'vehicle' && carrierType !== 'uav';

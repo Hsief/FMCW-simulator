@@ -376,9 +376,9 @@ function terrainMesh(id: HillId, {xyz,mid,terrain,route}: Surface) {
     color.copy(meadow).lerp(dry,grass*grass).lerp(cut,rock);
     color.multiplyScalar((.91+.085*Math.sin(x*.39+y*.53))*(i<2*route.length ? .65 : 1));
     color.toArray(colors,3*i);
-    // Break up distant tiling while keeping UVs continuous across rock faces.
-    uv[2*i] = (x+.23*y+4.7*Math.sin(y*.171)+.28*z)/7;
-    uv[2*i+1] = (y-.23*x+4*Math.cos(x*.21)-.22*z)/7;
+    // Bounded XY warp keeps the texture continuous on steep road cuts.
+    uv[2*i] = (x+.23*y+2.1*Math.sin(y*.171))/7;
+    uv[2*i+1] = (y-.23*x+1.8*Math.cos(x*.21))/7;
   }
   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   geo.setAttribute('color',new THREE.BufferAttribute(colors,3));

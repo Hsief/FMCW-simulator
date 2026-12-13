@@ -5,6 +5,27 @@ const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(
 const distance = (a: Vec3, b: Vec3) => Math.hypot(b.x-a.x, b.y-a.y);
 
 /**
+ * A teleport or long manual override can leave the previous gate on the
+ * other side of the mountain. Only snap to a nearby, densely sampled leg.
+ * Sparse custom routes must still drive toward their requested endpoint.
+ */
+export function reacquireHillGate(path: Vec3[], pos: Vec3, idx: number) {
+  if (path.length < 16 || distance(pos,path[idx]) <= 20 ||
+      distance(path.at(idx-1)!,path[idx]) > 12) return idx;
+  let best = 10, gate = idx;
+  for (let i=0; i<path.length; ++i) {
+    const a = path.at(i-1)!, b = path[i];
+    const dx = b.x-a.x, dy = b.y-a.y, d2 = dx*dx + dy*dy;
+    if (d2 < 1e-6 || d2 > 12**2) continue;
+    const x = pos.x-a.x, y = pos.y-a.y;
+    const t = clamp((x*dx+y*dy)/d2,0,1);
+    const error = Math.hypot(x-t*dx, y-t*dy);
+    if (error < best) { best = error; gate = i; }
+  }
+  return gate;
+}
+
+/**
  * Follow a 3-D waypoint loop via the normal input channels. Uses simulator
  * pose feedback for driving only. No planned pose is injected into physics.
  */
@@ -21,8 +42,8 @@ export function followHillLoop(
   // in a small waypoint radius. Advance multiple gates at low scan rates.
   for (let k = 0; k < n; k++) {
     const a = path.at(idx-1)!, b = path[idx], d = distance(a,b);
-    const u = ((pos.x-a.x)*(b.x-a.x) + (pos.y-a.y)*(b.y-a.y)) / (d*d);
-    if (d > .001 && u < 1 && distance(pos,b) > .5) {
+    const u = d > .001 ? ((pos.x-a.x)*(b.x-a.x) + (pos.y-a.y)*(b.y-a.y)) / (d*d) : 1;
+    if (u < 1 && distance(pos,b) > .5) {
       projected = {
         x: a.x + (b.x-a.x)*Math.max(0,u),
         y: a.y + (b.y-a.y)*Math.max(0,u),

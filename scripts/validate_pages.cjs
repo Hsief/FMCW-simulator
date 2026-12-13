@@ -12,7 +12,8 @@ const fs = require('node:fs');
     for (const [query, assets, shot] of [
       ['', ['assets/bistro/bistro.gltf', 'assets/carriers/wagon.glb'], 'bistro'],
       ['?scene=gallery_t04&carrier=quadruped', ['assets/carriers/quadruped.glb'], 't04'],
-      ...['urban_xl','garage_xl','warehouse_xl','port_xl','tunnel_xl'].map(id =>
+      ['?scene=alpine_pass&fraction=0.696&cruise=1', ['assets/carriers/wagon.glb'], 'gallery-entry'],
+      ...['alpine_pass','ridge_loop','urban_xl','garage_xl','warehouse_xl','port_xl','tunnel_xl'].map(id =>
         ['?scene=' + id, ['assets/carriers/wagon.glb'], id]),
     ]) {
       // Each direct link must work from a cold browser profile. Require actual
@@ -37,7 +38,8 @@ const fs = require('node:fs');
       const db = await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name));
       assert(!db.includes('fmcw-studio-sequences'));
       assert(db.includes('fmcw-studio-sequences-next'));
-      if (shot.endsWith('_xl')) {
+      const hill = shot === 'alpine_pass' || shot === 'ridge_loop';
+      if (shot.endsWith('_xl') || hill) {
         assert.equal(await page.getByLabel('World Selector').inputValue(), shot);
         assert(!seen.has('assets/bistro/bistro.gltf'), 'Unexpected fallback to the small scene');
       }
@@ -46,6 +48,30 @@ const fs = require('node:fs');
       console.log('Verified', page.url(), 'assets', [...seen].sort(), 'catalogue', db);
       assert.deepEqual(errors, []);
       assert([...seen].some(path=>path.endsWith('.css')), 'Stylesheet not downloaded');
+      if (shot === 'gallery-entry') {
+        assert.equal(await page.getByLabel('World Selector').inputValue(),'alpine_pass');
+        await page.waitForFunction(() => document.body.innerText.includes('自动驾驶中') &&
+          /里程 4[89]\d{2} m/.test(document.body.innerText) && /[1-9]\d+\s*km\/h/.test(document.body.innerText));
+        assert.deepEqual(errors, []);
+        console.log('PASS deep link to gallery under cruise control');
+      }
+      if (hill) {
+        await page.getByRole('button',{name:'环线高程剖面'}).waitFor();
+        await page.getByRole('button',{name:'环线巡航',exact:true}).click();
+        await page.waitForFunction(() => document.body.innerText.includes('自动驾驶中')
+          && /里程 [1-9]\d m/.test(document.body.innerText));
+        await page.screenshot({path:dir+'/'+shot+'-cruise.png'});
+        await page.getByRole('button',{name:'停止巡航',exact:true}).click();
+        assert.deepEqual(errors, []);
+        await page.getByRole('button',{name:'谷底',exact:true}).click();
+        await page.waitForFunction(() => /Z -[1-9]\d+\.\d+m/.test(document.body.innerText));
+        await page.getByRole('button',{name:'环线巡航',exact:true}).waitFor();
+        await page.getByRole('button',{name:'峰顶',exact:true}).click();
+        await page.waitForFunction(() => /Z [1-9]\d+\.\d+m/.test(document.body.innerText));
+        await page.screenshot({path:dir+'/'+shot+'-summit.png'});
+        assert.deepEqual(errors, []);
+        console.log('PASS hill circuit controls and profile jumps', shot);
+      }
       if (shot === 'tunnel_xl') {
         const button = name => page.getByRole('button',{ name, exact: typeof name === 'string' });
         await button('设路线').click();

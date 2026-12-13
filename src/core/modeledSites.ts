@@ -69,7 +69,8 @@ export function registerSiteModel(id: SiteId | HillId, model: THREE.Object3D): L
   const bounds = new THREE.Box3().setFromObject(root);
   const d = bounds.getSize(new THREE.Vector3());
   const mismatch = isHillSite(id)
-    ? triangles < 90000 || triangles > 510000 || d.z < 80
+    ? triangles !== (id === 'alpine_pass' ? 337008 : 292824) || d.z < 80
+      || !model.getObjectByName('hill-road') || !model.getObjectByName('hill-terrain')
       || hillRoute(id).some(p => !bounds.containsPoint(new THREE.Vector3(p.x,p.y,p.z)))
     : triangles !== AISLE_SITES[id].triangles
       || Math.abs(d.x - AISLE_SITES[id].width) > 1 || Math.abs(d.y - AISLE_SITES[id].length) > 1

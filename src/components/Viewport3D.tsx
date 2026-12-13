@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SoftwareViewport } from './SoftwareViewport';
+import { isHillSite } from '../core/hillSites';
+import { MeshBvhRegistry } from '../core/meshBvh';
 import { meshRelief } from '../core/meshRelief';
 import { builtInAssetId, isPackagedSite, isIndoorSite } from '../core/modeledSites';
 import { chaseView, contactShadow, loadCarrier, type CarrierRig } from '../core/carrierMesh';
@@ -385,7 +387,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       dirLight.shadow.camera.bottom = -140;
       dirLight.shadow.bias = -0.0005;
     }
-    scene.add(dirLight);
+    scene.add(dirLight, dirLight.target);
     sunLightRef.current = dirLight;
 
     const rimLight = new THREE.DirectionalLight('#93C5FD', 0.35);
@@ -702,8 +704,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     // An outdoor HDRI on the close, light stone facades can wash out the street.
     // Keep the night lighting and all sensor reflectivity parameters independent.
     const streetDay = scenePreset === 'bistro_exterior' && environment.timeOfDay !== 'night';
-    scene.environmentIntensity = streetDay ? 0.32 : isIndoorSite(scenePreset) ? 0.44 : scenePreset === 'freight_c03' ? 0.62 : 1;
-    if (renderer) renderer.toneMappingExposure = lightSpec.exposure * (streetDay ? 0.8 : 1);
+    const hillDay = isHillSite(scenePreset) && environment.timeOfDay !== 'night';
+    scene.environmentIntensity = hillDay ? .44 : streetDay ? 0.32 : isIndoorSite(scenePreset) ? 0.44 : scenePreset === 'freight_c03' ? 0.62 : 1;
+    if (renderer) renderer.toneMappingExposure = lightSpec.exposure * (hillDay ? .88 : streetDay ? 0.8 : 1);
 
     if (skyDomeRef.current) {
       const mat = skyDomeRef.current.material as THREE.ShaderMaterial;
@@ -722,7 +725,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     if (sunLightRef.current) {
       sunLightRef.current.color.set(lightSpec.sunColorHex);
       sunLightRef.current.intensity = lightSpec.sunIntensity;
+      sunLightRef.current.target.position.set(0,0,0);
       sunLightRef.current.position.set(...lightSpec.sunPosition);
+      sunLightRef.current.userData.direction = lightSpec.sunPosition;
     }
     if (rimLightRef.current) {
       rimLightRef.current.color.set(lightSpec.rimColorHex);
@@ -1104,13 +1109,21 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
     // Keep rain streaks, sky dome & blind-driving radar rings centered on Ego
     if (skyDomeRef.current) {
-      skyDomeRef.current.position.set(ex, ey, 0);
+      skyDomeRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez : 0);
+    }
+    // Keep the shadow frustum on the vehicle as both the floating origin
+    // and the height of the road change. Preserve the world sun direction.
+    const sun = sunLightRef.current;
+    if (isHillSite(scenePreset) && sun?.userData.direction) {
+      const [a,b,c] = sun.userData.direction;
+      sun.target.position.set(ex,ey,ez);
+      sun.position.set(ex+a,ey+b,ez+c);
     }
     if (blindRadarGroupRef.current && blindRadarGroupRef.current.visible) {
-      blindRadarGroupRef.current.position.set(ex, ey, Math.max(0, ez - 1.5));
+      blindRadarGroupRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez - 1.5 : Math.max(0, ez - 1.5));
     }
     if (rainLinesRef.current && rainLinesRef.current.visible) {
-      rainLinesRef.current.position.set(ex, ey, Math.max(0, ez - 2) - ((egoTruth.frameIndex * 1.1) % 6));
+      rainLinesRef.current.position.set(ex, ey, (isHillSite(scenePreset) ? ez - 2 : Math.max(0, ez - 2)) - ((egoTruth.frameIndex * 1.1) % 6));
     }
 
     // Live FMCW point cloud + Doppler velocity vector field
@@ -1205,8 +1218,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     }
 
     // Trajectories
+    const clearWindscreen = playMode && isHillSite(scenePreset) &&
+      (layers.cameraMode === 'third_person' || layers.cameraMode === 'first_person');
     if (gtLine) {
-      gtLine.visible = layers.showGtTrajectory && gtTrajectory.length >= 2;
+      gtLine.visible = !clearWindscreen && layers.showGtTrajectory && gtTrajectory.length >= 2;
       if (gtLine.visible) {
         const arr = new Float32Array(gtTrajectory.length * 3);
         for (let i = 0; i < gtTrajectory.length; i++) {
@@ -1218,7 +1233,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       }
     }
     if (estLine) {
-      estLine.visible = layers.showEstTrajectory && estTrajectory.length >= 2;
+      estLine.visible = !clearWindscreen && layers.showEstTrajectory && estTrajectory.length >= 2;
       if (estLine.visible) {
         const arr = new Float32Array(estTrajectory.length * 3);
         for (let i = 0; i < estTrajectory.length; i++) {
@@ -1293,6 +1308,12 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
         const desiredTarget = new THREE.Vector3(
           ex + lookFwd.x * chase.ahead, ey + lookFwd.y * chase.ahead, chase.targetZ
         );
+        if (isHillSite(scenePreset)) {
+          desiredPos.z -= lookFwd.z * chase.distance;
+          desiredTarget.z += lookFwd.z * chase.ahead;
+          const floor = evaluateTerrainHeight(scenePreset,desiredPos.x+ox,desiredPos.y+oy,0);
+          if (Number.isFinite(floor)) desiredPos.z = Math.max(desiredPos.z,floor+.45);
+        }
         if (modeChanged || ctxChanged) {
           camera.position.copy(desiredPos);
           controls.target.copy(desiredTarget);
@@ -1330,6 +1351,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     scenePreset,
     hideTerrain,
     drivingMode,
+    playMode,
     carrierType,
     carrierRig,
   ]);
@@ -1344,7 +1366,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       disposeObject3DResources(child);
     }
 
-    if (customRouteWaypoints.length === 0) {
+    // The hill HUD traces the full route. Keep close 3-D navigation markers
+    // out of the windscreen when the controller advances every few metres.
+    if (customRouteWaypoints.length === 0 ||
+        (isHillSite(scenePreset) && customRouteWaypoints.length > 40 && drivingMode && !routePickMode)) {
       requestRenderRef.current();
       return;
     }
@@ -1412,9 +1437,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       grp.add(tip);
 
       // Vertical altitude drop line for elevated UAV waypoints
-      if (carrierType === 'uav' && wz > 2) {
+      const floorZ = isHillSite(scenePreset) ? evaluateTerrainHeight(scenePreset,wp.x,wp.y,0) : 0;
+      if (carrierType === 'uav' && wz > floorZ + 2) {
         const dropGeo = new THREE.BufferGeometry();
-        dropGeo.setAttribute('position', new THREE.Float32BufferAttribute([wx, wy, 0.1, wx, wy, wz], 3));
+        dropGeo.setAttribute('position', new THREE.Float32BufferAttribute([wx, wy, floorZ + 0.1, wx, wy, wz], 3));
         const dropLine = new THREE.Line(
           dropGeo,
           new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45 })
@@ -1427,7 +1453,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     poleGeo.dispose();
     tipGeo.dispose();
     requestRenderRef.current();
-  }, [customRouteWaypoints, customRouteClosed, activeRouteWaypointIndex, ox, oy, carrierType]);
+  }, [customRouteWaypoints, customRouteClosed, activeRouteWaypointIndex, ox, oy, carrierType, scenePreset, drivingMode, routePickMode]);
 
   // Update measurement line overlay
   useEffect(() => {
@@ -1500,6 +1526,23 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
         ev.clientY - pointerDownPosRef.current.y
       );
       if (dragDist > 7) return;
+      if (isHillSite(scenePreset)) {
+        const entry = MeshBvhRegistry.getByKey('imported_' + builtInAssetId(scenePreset));
+        if (!entry) return;
+        const ray = raycaster.ray;
+        ray.origin.x += ox;
+        ray.origin.y += oy;
+        const hit = entry.bvh.raycastFirst(ray, THREE.DoubleSide, 0, camera.far);
+        if (!hit) return;
+        const {x,y,z} = hit.point;
+        const floor = evaluateTerrainHeight(scenePreset,x,y,0);
+        // Clicking foliage, roofs and overhead beams must not place a
+        // driving waypoint on invisible pavement underneath.
+        if (Number.isFinite(floor) && Math.abs(z-floor) < .02) {
+          onPickRoutePoint({x,y,z:floor+(carrierType === 'uav' ? routeDefaultAltM : .2)});
+        }
+        return;
+      }
       const planeZ =
         carrierType === 'uav'
           ? Math.max(0, egoTruth.pose.position.z - 12)

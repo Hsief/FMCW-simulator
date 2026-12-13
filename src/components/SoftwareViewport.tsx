@@ -4,6 +4,8 @@ import { Box, Crosshair, Layers, Minus, Plus, ScanLine } from 'lucide-react';
 import * as THREE from 'three';
 import { StreetRasterizer } from '../core/softwareStreet';
 import { chaseView } from '../core/carrierMesh';
+import { hillRoute, isHillSite } from '../core/hillSites';
+import { MeshBvhRegistry } from '../core/meshBvh';
 import { evaluateTerrainHeight } from '../core/world';
 import { axes, meshRelief } from '../core/meshRelief';
 import type { LidarPoint, PointColorMode, Quat, Vec3 } from '../core/types';
@@ -112,20 +114,38 @@ function drawStatic(ctx: Drawing, v: View, props: Props) {
     }
     ctx.restore();
   }
+  if (isHillSite(props.scenePreset)) {
+    // The relief texture spans several kilometres. Reproject the metric
+    // road centreline on top, keeping the pavement readable when zoomed in.
+    const path = hillRoute(props.scenePreset);
+    ctx.save();
+    ctx.beginPath();
+    for (const p of path) ctx.lineTo(px(v,p.x), py(v,p.y));
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = mode === 'solid' ? .9 : .5;
+    ctx.strokeStyle = '#92a9b8'; ctx.lineWidth = 11*s; ctx.stroke();
+    ctx.strokeStyle = '#283540'; ctx.lineWidth = 10.6*s; ctx.stroke();
+    if (s > 1) {
+      ctx.setLineDash([6*s, 6*s]); ctx.strokeStyle = '#e6ad4e';
+      ctx.lineWidth = Math.max(1, .2*s); ctx.stroke();
+    }
+    ctx.restore();
+  }
   drawGrid(ctx, v);
 }
 
-type Project = (p: Vec3) => XY | null;
+type Project = (p: Vec3, checkVisibility?: boolean) => XY | null;
 
 function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: boolean) {
   const { layers, egoTruth: { pose }, latestScan, latestSlamOutput, accumulatedMapPoints, sampledRaysWorld } = props;
-  function path(points: Vec3[], color: string, width = 2, closed = false) {
+  function path(points: Vec3[], color: string, width = 2, closed = false, checkVisibility = false) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
     let previous = false;
     for (const point of points) {
-      const p = project(point);
+      const p = project(point, checkVisibility);
       if (p) {
         if (previous) ctx.lineTo(p.x, p.y);
         else ctx.moveTo(p.x, p.y);
@@ -135,8 +155,8 @@ function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: bool
     if (closed && overhead) ctx.closePath();
     ctx.stroke();
   }
-  function dot(position: Vec3, size: number) {
-    const point = project(position);
+  function dot(position: Vec3, size: number, checkVisibility = false) {
+    const point = project(position,checkVisibility);
     if (point) ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size);
   }
   if (layers.showAccumulatedMap) {
@@ -156,7 +176,7 @@ function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: bool
       path([ray(i), ray(i + 3)], '#22d3ee33', 1);
     }
   }
-  if (!props.drivingMode) path(props.plannedWaypoints, '#38bdf888');
+  if (!props.drivingMode) path(props.plannedWaypoints, '#38bdf888', 2, false, true);
   if (layers.showGtTrajectory) path(props.gtTrajectory.map(p => p.position), '#34d399');
   if (layers.showEstTrajectory) {
     path(props.estTrajectory.map(p => p.position), '#fb7185');
@@ -194,10 +214,12 @@ function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: bool
     props.physicsContactPoints?.forEach(p => dot(p, 7));
   }
   const waypoints = props.customRouteWaypoints ?? [];
-  path(waypoints, '#fde047', 2, props.customRouteClosed);
+  const dense = waypoints.length > 40;
+  path(waypoints, dense ? '#22d3ee' : '#fde047', 2, props.customRouteClosed, true);
   waypoints.forEach((p, i) => {
+    if (dense && i !== props.activeRouteWaypointIndex) return;
     ctx.fillStyle = props.activeRouteWaypointIndex === i ? '#4ade80' : '#fde047';
-    dot(p, 8);
+    dot(p, 8, true);
   });
   if (overhead) {
     const p = project(pose.position)!;
@@ -215,9 +237,12 @@ class StreetView {
   private readonly raster: StreetRasterizer;
   private readonly back = document.createElement('canvas');
   private readonly point = new THREE.Vector3();
+  private readonly terrain?: THREE.MeshStandardMaterial;
   private lastKey = '';
 
   constructor(readonly root: THREE.Object3D, readonly width: number, readonly height: number, readonly carrier: Props['carrierType']) {
+    const terrain = root.getObjectByName('hill-terrain') as THREE.Mesh | undefined;
+    if (terrain?.material instanceof THREE.MeshStandardMaterial) this.terrain = terrain.material;
     const scale = Math.min(1, 1200 / width, 720 / height);
     this.back.width = Math.max(1, Math.round(width * scale));
     this.back.height = Math.max(1, Math.round(height * scale));
@@ -227,7 +252,7 @@ class StreetView {
   draw(ctx: Drawing, props: Props) {
     const { position: pos, quaternion: q } = props.egoTruth.pose;
     const mode = props.layers.cameraMode, light = props.environment.timeOfDay;
-    const key = [props.carrierRig?.group.uuid, mode, light, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
+    const key = [props.carrierRig?.group.uuid, this.terrain?.version, mode, light, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
     if (this.lastKey !== key) {
       const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w));
       const eye = new THREE.Vector3().copy(pos), target = eye.clone();
@@ -240,6 +265,12 @@ class StreetView {
         eye.z = chase.eyeZ;
         target.addScaledVector(fwd, chase.ahead);
         target.z = chase.targetZ;
+        if (isHillSite(props.scenePreset)) {
+          eye.z -= fwd.z * chase.distance;
+          target.z += fwd.z * chase.ahead;
+          const floor = evaluateTerrainHeight(props.scenePreset,eye.x,eye.y,0);
+          if (Number.isFinite(floor)) eye.z = Math.max(eye.z, floor + .45);
+        }
       }
       this.raster.begin(eye, target, light);
       this.raster.draw(this.root);
@@ -251,8 +282,8 @@ class StreetView {
       this.lastKey = key;
     }
     ctx.drawImage(this.back, 0, 0, this.width, this.height);
-    drawLayers(ctx, props, (p) => {
-      const v = this.raster.project(this.point.copy(p));
+    drawLayers(ctx, props, (p, checkVisibility) => {
+      const v = this.raster.project(this.point.copy(p), checkVisibility);
       return v && { x: v.x * this.width / this.back.width, y: v.y * this.height / this.back.height };
     }, false);
   }
@@ -345,6 +376,18 @@ export function SoftwareViewport(props: Props) {
         const rect = e.currentTarget.getBoundingClientRect();
         const { x, y } = meters(v, e.clientX - rect.left, e.clientY - rect.top);
         if (routePickMode && props.onPickRoutePoint) {
+          if (isHillSite(props.scenePreset)) {
+            const floor = evaluateTerrainHeight(props.scenePreset,x,y,0);
+            const entry = MeshBvhRegistry.getByKey('imported_' + builtInAssetId(props.scenePreset));
+            if (!Number.isFinite(floor) || !entry) return;
+            // Follow the same visible-surface rule as the WebGL picker.
+            const ray = new THREE.Ray(new THREE.Vector3(x,y,entry.boundsMax.z+1), new THREE.Vector3(0,0,-1));
+            const hit = entry.bvh.raycastFirst(ray, THREE.DoubleSide);
+            if (!hit || Math.abs(hit.point.z - floor) >= .02) return;
+            const lift = props.carrierType === 'uav' ? props.routeDefaultAltM ?? 14 : .2;
+            props.onPickRoutePoint({ x, y, z: floor + lift });
+            return;
+          }
           const z = props.carrierType === 'uav' ? props.routeDefaultAltM ?? 14
             : evaluateTerrainHeight(props.scenePreset, x, y, props.worldDims.terrainAmplitudeM) + .25;
           props.onPickRoutePoint({ x, y, z });
@@ -354,8 +397,8 @@ export function SoftwareViewport(props: Props) {
         const object = props.staticObjects.find(o => Math.abs(o.position.x - x) < o.dimensions.x / 2 && Math.abs(o.position.y - y) < o.dimensions.y / 2);
         props.onSelectObject(actor?.id ?? object?.id ?? null);
       }} />
-    <div className={'absolute left-3 flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950/85 px-2 py-1 text-xs text-slate-300 ' + (playMode || props.drivingMode ? 'top-14' : 'top-3')}>
-      <span className="mr-1">{label}</span>
+    <div className={'absolute left-3 flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950/85 px-2 py-1 text-xs text-slate-300 ' + (playMode || props.drivingMode ? 'top-14 max-[1341px]:top-[88px] max-[841px]:top-[145px]' : 'top-3')}>
+      <span className="mr-1 max-[1100px]:hidden">{label}</span>
       {!perspective && <>
         <button className={button} title={zh ? '放大' : 'Zoom in'} onClick={() => zoom(1.25)}><Plus size={15} /></button>
         <button className={button} title={zh ? '缩小' : 'Zoom out'} onClick={() => zoom(.8)}><Minus size={15} /></button>

@@ -2,18 +2,46 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Mesh, Raycaster, Vector3 } from 'three';
 import { hillRoute, type HillSample } from './hillSites';
-import { SeededRandom, quatFromEulerZYX } from './math';
+import { SeededRandom, quatFromEulerZYX, quatRotateVec } from './math';
 import { MeshBvhRegistry } from './meshBvh';
 import { builtInAssetId, loadModeledSite } from './modeledSites';
-import { createDefaultEgoConfig, createDefaultLidarConfig, evaluateObjectStateAtTime } from './scenes';
+import { createDefaultEgoConfig, createDefaultLidarConfig, EgoTrajectoryController, evaluateObjectStateAtTime } from './scenes';
 import { buildRayWorldAccel, intersectRayWorldAccel, simulateFmcwScan } from './sensor';
 import type { GroundTruthState } from './types';
-import { evaluateTerrainHeight } from './world';
+import { evaluateTerrainHeight, evaluateTerrainNormal } from './world';
 
 const height = 1.8;
 const planSpeed = 8;
 const zero = { x: 0, y: 0, z: 0 };
 const downward = { x: 0, y: 0, z: -1 };
+
+test('ridge_loop: three sagging feeder conductors block a beam but gaps remain clear', async () => {
+  const id = 'ridge_loop';
+  const { root, object } = await loadModeledSite(id);
+  const accel = buildRayWorldAccel([evaluateObjectStateAtTime(object,0,id)], id, 0, undefined, true);
+  const path = hillRoute(id);
+  // Probe the midpoint of chord #3 (stations 2/6 and 3/6) in the first
+  // span. The polygonal wire axis stands 17.5 mm above the parabola there.
+  const t = 5/12;
+  for (const offset of [-1.3, 0, 1.3]) {
+    const tip = (p: HillSample) => {
+      const x = p.x - p.ty*13.8, y = p.y + p.tx*13.8;
+      return new Vector3(x - p.ty*offset, y + p.tx*offset, evaluateTerrainHeight(id,x,y,0) + 9.15);
+    };
+    const axis = tip(path[0]).lerp(tip(path[9]), t);
+    axis.z -= 2.52*t*(1-t) - .0175;
+    const origin = axis.clone();
+    origin.z += 1;
+    const hit = intersectRayWorldAccel(origin,downward,.01,2,accel);
+    const drawn = new Raycaster(origin,new Vector3(0,0,-1),.01,2).intersectObject(root,true)[0];
+    assert.ok(hit && drawn);
+    const rise = hit.pointWorld.z - axis.z;
+    assert.ok(rise > .021 && rise < .026, '25 mm radius, hexagonal section');
+    assert.ok(Math.abs(drawn.distance-hit.range) < 1e-5);
+    origin.y += .06;
+    assert.equal(intersectRayWorldAccel(origin,downward,.01,2,accel), null);
+  }
+});
 
 // An instantaneous, downward-looking optical head, yaw aligned with the road.
 // These are independent metrology probes, not a vehicle motion integrator.
@@ -33,6 +61,51 @@ function probePose(p: HillSample, frameIndex: number): GroundTruthState {
 
 for (const id of ['alpine_pass', 'ridge_loop'] as const) {
   const path = hillRoute(id);
+  test(id + ': research route follows the mesh normal and slope with the original sensor mount', () => {
+    const ego = createDefaultEgoConfig(id);
+    const controller = new EgoTrajectoryController(ego.customWaypoints,true,id,0);
+    let minZ = Infinity, maxZ = -Infinity;
+    for (let t=.5; t<path.at(-1)!.s/ego.targetSpeed; t+=.5) {
+      const state = controller.evaluateState(2*t,t,ego);
+      const body = state.carrierPose!;
+      const {x,y,z} = body.position;
+      const up = quatRotateVec(body.quaternion,{x:0,y:0,z:1});
+      const n = evaluateTerrainNormal(id,x,y,0);
+      assert.ok(Math.hypot(up.x-n.x,up.y-n.y,up.z-n.z) < 1e-10);
+      const lift = state.pose.position.z - evaluateTerrainHeight(id,x,y,0);
+      assert.ok(lift > 1.6 && lift < 2, 'vertical laser mount at t=' + t + ' measured ' + lift);
+      minZ = Math.min(minZ,z);
+      maxZ = Math.max(maxZ,z);
+    }
+    assert.ok(maxZ-minZ > 70);
+  });
+
+  test(id + ': full lane has continuous clearance with two overhead galleries in the pass', async () => {
+    const {object} = await loadModeledSite(id);
+    const accel = buildRayWorldAccel([evaluateObjectStateAtTime(object,0,id)], id, 0, undefined, true);
+    let covered = false, portals = 0, probes = 0, lowest = Infinity;
+    for (const [i,p] of path.entries()) {
+      const q = path[(i+1)%path.length];
+      for (let j=0; j<3; ++j) for (let offset=-5.5; offset<=5.5; offset+=.5) {
+        const u = j/3;
+        const x = (1-u)*(p.x-offset*p.ty) + u*(q.x-offset*q.ty);
+        const y = (1-u)*(p.y+offset*p.tx) + u*(q.y+offset*q.tx);
+        const z = evaluateTerrainHeight(id,x,y,0);
+        assert.ok(Number.isFinite(z));
+        const hit = intersectRayWorldAccel({x,y,z:z+.01},{x:0,y:0,z:1},.01,15,accel);
+        if (hit) lowest = Math.min(lowest,hit.range+.01);
+        if (offset===0 && j===0 && !!hit!==covered) {
+          covered = !!hit;
+          portals++;
+        }
+        ++probes;
+      }
+    }
+    console.log(id,{probes,portals,lowest});
+    assert.equal(portals,id === 'alpine_pass' ? 4 : 0);
+    assert.ok(lowest > 6.5);
+  });
+
   test(id + ': geometric relief, opposing bends and continuous grade around the seam', () => {
     let left = 0, right = 0, length = 0, ascent = 0, reversals = 0;
     const elevations = path.map(p => p.z);

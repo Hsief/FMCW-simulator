@@ -86,7 +86,7 @@ import {
   type WebGpuBackendCapability,
 } from './core/performance';
 import { createZeroDrivingInput, initRapierPhysics, PhysicsWorldManager } from './core/physics';
-import { computeRouteAutopilotInput } from './core/routePlanner';
+import { buildRouteTemplates, computeRouteAutopilotInput } from './core/routePlanner';
 import { applyLidarPreset } from './core/scanEngine';
 import {
   buildDynamicActorsForPreset,
@@ -136,6 +136,7 @@ import type {
   WorldDimensionsConfig,
   WorldEnvironmentConfig,
 } from './core/types';
+import { isHillSite, hillRoute, type HillId } from './core/hillSites';
 import { isXLSite } from './core/xlSites';
 import { evaluateTerrainHeight, SPAWN_POINTS_BY_PRESET, WORLD_PRESET_META, WorldChunkManager } from './core/world';
 import { t, type Locale } from './i18n';
@@ -147,6 +148,13 @@ const launchParams = new URLSearchParams(typeof window === 'undefined' ? '' : wi
 const requestedSite = launchParams.get('scene') as ScenePresetId | null;
 const INITIAL_PRESET: ScenePresetId = requestedSite && Object.hasOwn(WORLD_PRESET_META, requestedSite)
   ? requestedSite : 'bistro_exterior';
+
+function hillPin(id: HillId, fraction: number): SpawnPointPreset {
+  const route = hillRoute(id);
+  const p = route[Math.round(fraction*route.length)%route.length];
+  return { id:id+'_'+p.s, position:{x:p.x,y:p.y,z:p.z+.86}, yawRad:Math.atan2(p.ty,p.tx),
+    labelZh:'环线位置', labelEn:'Loop station' };
+}
 
 function resolveInitialAppMode(): AppMode {
   if (typeof window === 'undefined') return 'play';
@@ -308,6 +316,7 @@ export default function App() {
 
   // User-defined custom route waypoints & physics-driven autonomous cruise state
   const [routeWaypoints, setRouteWaypoints] = useState<Vec3[]>([]);
+  const generatedHillRoute = useRef(false);
   const [routeClosedLoop, setRouteClosedLoop] = useState(false);
   const [routeAutopilotActive, setRouteAutopilotActive] = useState(false);
   const [routeCompleted, setRouteCompleted] = useState(false);
@@ -502,6 +511,10 @@ export default function App() {
       const sp = opts?.spawnPose ?? prevTruthRef.current?.carrierPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
       const yaw = eulerZYXFromQuat(sp.quaternion).z;
       const groundZ = evaluateTerrainHeight(usePreset, sp.position.x, sp.position.y, meta.hasTerrain ? useDims.terrainAmplitudeM : 0);
+      if (!Number.isFinite(groundZ)) {
+        phys.dispose();
+        throw new Error('出发位置已超出地形网格，请选择场景内的出发点。');
+      }
       const bodyZ = groundZ + spawnHeight(useCarrier, usePreset, sp.position.z - groundZ);
       phys.spawnEgo({ x: sp.position.x, y: sp.position.y, z: bodyZ }, yaw);
       phys.syncStaticWorld(
@@ -780,7 +793,7 @@ export default function App() {
       const ego: EgoMotionConfig = shared ? {
         ...initial, mode: shared.trajMode, targetSpeed: shared.speed,
       } : initial;
-      setRouteDefaultAltM(isPackagedSite(preset) ? spawnHeight('uav', preset) : 14);
+      setRouteDefaultAltM((isPackagedSite(preset) || isHillSite(preset)) ? spawnHeight('uav', preset) : 14);
       setRouteTargetSpeedMps(ego.targetSpeed);
       const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar };
       const mode = shared?.mode ?? appModeRef.current;
@@ -798,12 +811,28 @@ export default function App() {
       }
       resetSimulation({ preset, dims, seedVal: shared?.seed, ego, algo: shared?.alg, objects: actors, lidar, mode: 'synthetic_sim' });
       if (mode === 'play') {
-        await syncPhysicsWorldFromCurrentScene({ preset, dims, carrier: ego.carrierType, objects: actors });
+        const hills = !shared && isHillSite(preset);
+        const fraction = Number(launchParams.get('fraction'));
+        const pin = hills && fraction > 0 && fraction < 1 ? hillPin(preset, fraction) : null;
+        const spawnPose = pin ? {position:pin.position,quaternion:{
+          x:0,y:0,z:Math.sin(pin.yawRad*.5),w:Math.cos(pin.yawRad*.5),
+        }} : undefined;
+        const phys = await syncPhysicsWorldFromCurrentScene({
+          preset, dims, carrier: ego.carrierType, objects: actors, spawnPose,
+        });
+        if (pin) resetSimulation({ preset, dims, ego, objects:actors, lidar, mode:'synthetic_sim',
+          drivingTruth:phys.getEgoGroundTruthState(0,0) });
+        if (hills && launchParams.get('cruise') === '1') {
+          const loop = buildRouteTemplates(preset,phys.getEgoBodyPose().position,ego.carrierType)[0];
+          handleApplyRouteTemplate(loop.waypoints,true);
+          setRouteAutopilotActive(true);
+          routeAutopilotActiveRef.current = true;
+        }
         setDrivingMode(true);
         setIsRunning(true);
       }
       setLayers((prev) => ({ ...prev,
-        cameraMode: mode === 'play' || isPackagedSite(preset) ? 'third_person' : prev.cameraMode,
+        cameraMode: mode === 'play' || (isPackagedSite(preset) || isHillSite(preset)) ? 'third_person' : prev.cameraMode,
         sceneMode: shared?.blindDriving ? 'hidden' : prev.sceneMode,
         showLiveScan: shared?.blindDriving || mode !== 'play' || !isModeledSite(preset),
         showAccumulatedMap: mode !== 'play' || !isModeledSite(preset),
@@ -882,6 +911,7 @@ export default function App() {
   const handleAddRouteWaypoint = useCallback(
     (pt: Vec3) => {
       setRouteCompleted(false);
+      generatedHillRoute.current = false;
       setRouteWaypoints((prev) => {
         const next = [...prev, pt];
         routeWaypointsRef.current = next;
@@ -893,6 +923,7 @@ export default function App() {
   );
 
   const handleUndoRouteWaypoint = useCallback(() => {
+    generatedHillRoute.current = false;
     setRouteWaypoints((prev) => {
       const next = prev.slice(0, -1);
       routeWaypointsRef.current = next;
@@ -912,6 +943,7 @@ export default function App() {
   }, [syncRouteToEgoConfig]);
 
   const handleClearRoute = useCallback(() => {
+    generatedHillRoute.current = false;
     setRouteWaypoints([]);
     routeWaypointsRef.current = [];
     setRouteAutopilotActive(false);
@@ -925,6 +957,7 @@ export default function App() {
 
   const handleApplyRouteTemplate = useCallback(
     (waypoints: Vec3[], closedLoop: boolean) => {
+      generatedHillRoute.current = isHillSite(scenePreset) && closedLoop;
       setRouteWaypoints(waypoints);
       routeWaypointsRef.current = waypoints;
       setRouteClosedLoop(closedLoop);
@@ -936,7 +969,7 @@ export default function App() {
       syncRouteToEgoConfig(waypoints, closedLoop);
       appendLog('info', `已加载预设路线 (${waypoints.length} 个路径点)`);
     },
-    [syncRouteToEgoConfig, appendLog]
+    [syncRouteToEgoConfig, appendLog, scenePreset]
   );
 
   const handleToggleRouteAutopilot = useCallback(() => {
@@ -963,6 +996,11 @@ export default function App() {
     async (sp: SpawnPointPreset) => {
       if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
       try {
+        if (isHillSite(scenePreset)) {
+          setRouteAutopilotActive(false);
+          routeAutopilotActiveRef.current = false;
+          if (generatedHillRoute.current) handleClearRoute();
+        }
         const nextCarrier = sp.recommendedCarrier ?? egoConfig.carrierType;
         if (nextCarrier !== egoConfig.carrierType) {
           setEgoConfig((prev) => switchCarrier(prev, nextCarrier, scenePreset));
@@ -981,6 +1019,10 @@ export default function App() {
           },
         });
         phys.clearCollisionCounters();
+        if (isHillSite(scenePreset)) {
+          // Never integrate the teleport as an odometry step or IMU impulse.
+          resetSimulation({mode:'synthetic_sim',drivingTruth:phys.getEgoGroundTruthState(0,0)});
+        }
         setPhysicsTelemetry(phys.getTelemetry());
         setPhysicsDebugColliders(phys.getColliderDebugItems(120));
         setDrivingMode(true);
@@ -994,7 +1036,7 @@ export default function App() {
         appendLog('error', `Spawn teleport failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [scenePreset, egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog]
+    [scenePreset, egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog, handleClearRoute, resetSimulation]
   );
 
   // Recording is independent of the bounded live display cache.
@@ -1627,6 +1669,20 @@ export default function App() {
     const phys = physicsMgrRef.current;
     if (next === egoConfig.carrierType) return;
     const ego = config ?? switchCarrier(egoConfig, next, scenePreset);
+    if (isHillSite(scenePreset) && generatedHillRoute.current) {
+      handleClearRoute();
+      ego.customWaypoints = switchCarrier(createDefaultEgoConfig(scenePreset), next, scenePreset).customWaypoints;
+    } else if (isHillSite(scenePreset) && routeWaypointsRef.current.length) {
+      // Ground markers and aircraft waypoints have different clearances.
+      // Keep the user's XY alignment, re-anchor it to the actual mesh.
+      const changed = routeWaypointsRef.current.map(({x,y})=>({
+        x,y,z:evaluateTerrainHeight(scenePreset,x,y,0) + (next === 'uav' ? routeDefaultAltM : .2),
+      }));
+      routeWaypointsRef.current = changed;
+      setRouteWaypoints(changed);
+      ego.customWaypoints = changed;
+      setRouteCompleted(false);
+    }
     setEgoConfig(ego);
     setRouteTargetSpeedMps(ego.targetSpeed);
     setRouteAutopilotActive(false);
@@ -1657,10 +1713,10 @@ export default function App() {
     const defaults = createDefaultEgoConfig(preset);
     const newEgo = isModeledSite(preset) && defaults.carrierType !== egoConfig.carrierType
       ? switchCarrier(defaults, egoConfig.carrierType, preset) : defaults;
-    setRouteDefaultAltM(isPackagedSite(preset) ? spawnHeight('uav', preset) : 14);
+    setRouteDefaultAltM((isPackagedSite(preset) || isHillSite(preset)) ? spawnHeight('uav', preset) : 14);
     setRouteTargetSpeedMps(newEgo.targetSpeed);
     setLayers(prev => ({
-      ...prev, cameraMode: isPackagedSite(preset) ? 'third_person' : prev.cameraMode,
+      ...prev, cameraMode: (isPackagedSite(preset) || isHillSite(preset)) ? 'third_person' : prev.cameraMode,
       showLiveScan: prev.sceneMode === 'hidden' || appModeRef.current !== 'play' || !isModeledSite(preset),
       showAccumulatedMap: appModeRef.current !== 'play' || !isModeledSite(preset),
     }));
@@ -1671,6 +1727,7 @@ export default function App() {
     setEgoConfig(newEgo);
     setExperimentMode('synthetic_sim');
     setActiveChallenge(null);
+    generatedHillRoute.current = false;
     setRouteWaypoints([]);
     routeWaypointsRef.current = [];
     setRouteAutopilotActive(false);
@@ -1906,8 +1963,8 @@ export default function App() {
       if (!restoredObjects) return;
       setExperimentMode(snap.experimentMode);
       setScenePreset(snap.scenePreset);
-      if (isPackagedSite(snap.scenePreset)) setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
-      setRouteDefaultAltM(isPackagedSite(snap.scenePreset) ? spawnHeight('uav', snap.scenePreset) : 14);
+      if ((isPackagedSite(snap.scenePreset) || isHillSite(snap.scenePreset))) setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
+      setRouteDefaultAltM((isPackagedSite(snap.scenePreset) || isHillSite(snap.scenePreset)) ? spawnHeight('uav', snap.scenePreset) : 14);
       setRouteTargetSpeedMps(snap.egoConfig.targetSpeed);
       setSeed(snap.seed);
       setWorldDims(snap.worldDims);
@@ -2092,7 +2149,7 @@ export default function App() {
           {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset(loadingPreset)}>重新加载</button>}
           <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
         </div>
-        {isXLSite(loadingPreset) ? <p className="mt-4 text-xs text-slate-400">XL · FMCW-Sim · MIT</p> : loadingPreset === 'gallery_t04' ? <p className="mt-4 text-xs text-slate-400">T04 · FMCW-Sim · MIT</p> : <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>}
+        {isHillSite(loadingPreset) ? <a href={import.meta.env.BASE_URL + 'assets/hills/NOTICE.txt'} className="mt-4 block text-xs text-slate-300 underline" target="_blank" rel="noreferrer">路线改编 · Tomislav Bacinger · MIT · 合成高程与地形</a> : isXLSite(loadingPreset) ? <p className="mt-4 text-xs text-slate-400">XL · FMCW-Sim · MIT</p> : loadingPreset === 'gallery_t04' ? <p className="mt-4 text-xs text-slate-400">T04 · FMCW-Sim · MIT</p> : <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>}
       </section>
     </main>;
   }
@@ -2144,6 +2201,8 @@ export default function App() {
         />
 
         <PlayModeHud
+          onHillJump={isHillSite(scenePreset) && !sceneLoading && !recordingSaving
+            ? fraction=>void handleTeleportToSpawn(hillPin(scenePreset, fraction)) : undefined}
           studio={studio}
           locale={locale}
           onToggleLocale={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
@@ -2269,6 +2328,7 @@ export default function App() {
           onUndoRouteWaypoint={handleUndoRouteWaypoint}
           onClearRoute={handleClearRoute}
           onSetRouteClosedLoop={(closed) => {
+            generatedHillRoute.current = false;
             setRouteClosedLoop(closed);
             routeClosedLoopRef.current = closed;
             syncRouteToEgoConfig(routeWaypointsRef.current, closed);

@@ -5,6 +5,8 @@ import type { FmcwLidarConfig, ScenePresetId, ViewportLayers } from '../core/typ
 import { frameSchedule, parseReport, type ScoreRow } from '../core/nativeExchange';
 import { triggerTextDownload } from '../core/export';
 import { XL_SITES } from '../core/xlSites';
+import { HILL_SITES, type HillId } from '../core/hillSites';
+import { hillChart } from './HillProfile';
 import { WORLD_PRESET_META } from '../core/world';
 import type { Locale } from '../i18n';
 
@@ -103,6 +105,21 @@ export function StudioTools(p: Props) {
           <div className="studio-line">F{p.frame}　·　{p.lidar.modality?.toUpperCase() || 'FMCW'}　{p.lidar.scanRateHz} Hz　·　SEED {p.seed}</div>
           <div className="studio-grid">
             <div><h3>{pick('切换场景并重置轨迹','Change scene and reset trajectory')}</h3>
+              {open && (Object.keys(HILL_SITES) as HillId[]).map(id=>{
+                const meta = HILL_SITES[id], chart = hillChart(id);
+                return <button key={id} type="button" disabled={p.locked || p.scene === id} className="studio-row"
+                  title={pick(meta.zh,meta.en)} onClick={()=>action(()=>p.select(id))}>
+                  <svg width="54" height="24" viewBox="0 0 224 36" preserveAspectRatio="none" aria-hidden="true" className="shrink-0">
+                    <path d={chart.profile + 'V36H4Z'} fill="#11403f"/>
+                    <path d={chart.profile} stroke="#6ee7b7" strokeWidth="1.25" vectorEffect="non-scaling-stroke" fill="none"/>
+                  </svg>
+                  <span>{pick(meta.name,meta.nameEn)}
+                    <span className="block font-mono text-[11px] text-emerald-200">
+                      {(chart.length/1000).toFixed(2)} km · {pick('高差','Relief')} {chart.relief.toFixed(0)} m
+                    </span>
+                  </span>
+                </button>;
+              })}
               {SCENE_PAIRS.map(({compact,xl,code,zh:cn,en})=><div key={compact} className="flex items-center gap-1">
                 <button disabled={p.locked || p.scene === compact} className="studio-row min-w-0"
                   onClick={()=>action(()=>p.select(compact))}>

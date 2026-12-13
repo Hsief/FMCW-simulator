@@ -91,6 +91,33 @@ for (const id of Object.keys(HILL_SITES) as HillId[]) {
     });
   }
 
+  test(id + ': resume the original loop at each new spawn after a teleport', async () => {
+    const { object } = await loadModeledSite(id);
+    const physics = new PhysicsWorldManager({terrainPreset:id,enableGroundPlane:false});
+    try {
+      physics.addStaticObject(object);
+      const [{waypoints,closedLoop}] = buildRouteTemplates(id,{x:0,y:0,z:0},'vehicle');
+      const road = hillRoute(id);
+      let idx = Math.floor(waypoints.length/2);
+      for (const {position,yawRad} of SPAWN_POINTS_BY_PRESET[id]!) {
+        const {x,y} = position;
+        physics.spawnEgo({ x, y, z:hillGround(id,x,y)+spawnHeight('vehicle',id) },yawRad);
+        assert.ok(xy(waypoints[idx],position)>20, 'stale target must be far away');
+        for (let k=0; k<120; k++) {
+          const egoTruth = physics.getEgoGroundTruthState(k,k/10);
+          const control = computeRouteAutopilotInput({ scenePreset:id, carrierType:'vehicle', egoTruth,
+            currentWaypointIndex:idx, targetSpeedMps:HILL_SITES[id].speed, waypoints, closedLoop });
+          assert.ok(control.distanceToTargetM < 8);
+          idx = control.nextWaypointIndex;
+          physics.stepFixedSubsteps(12,control.driveInput);
+          assert.ok(crossTrack(physics.getEgoBodyPose().position,road)<1);
+        }
+        assert.ok(xy(position,physics.getEgoBodyPose().position)>30);
+      }
+      assert.equal(physics.getTelemetry().collisionCount,0);
+    } finally { physics.dispose(); }
+  });
+
   test(id + ': idle and braking hold on graded spawns, CCD still stops at a barrier', async () => {
     const { object } = await loadModeledSite(id);
     const physics = new PhysicsWorldManager({terrainPreset:id,enableGroundPlane:false});
