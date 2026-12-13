@@ -47,7 +47,13 @@
 
 ## 综合开发版
 
-[云岭 6.97 km · 发卡弯自动驾驶](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1) · [松溪 4.36 km · 丘陵连弯](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1) · [高程、来源与测试](docs/HILL_ROUTES.md) · [公网实测截图](https://github.com/Hsief/FMCW-simulator/actions/runs/49104973391/artifacts/16672712575)
+**科研复现** · [中文版验证报告](docs/SOFTWAREX_PILOT.zh-CN.md) · [六自由度轨迹](docs/NATIVE_TRAJECTORY.md) · [山路网格互通](docs/SITE_IMPORT.md) · [IMU 时间约定](docs/IMU_PARITY.md)
+
+- [真实数据验证](docs/RESIDUAL_PILOT.zh-CN.md)使用六个 Boreas-RT 短窗口。条件模型缩小了边际分布差异，仍低估长尾和弱约束方向的等效速度扰动。
+- [官方 FMCW-LIO 配对实验](docs/OFFICIAL_LIO.md)包含 12 对输入。隧道中平移改善而旋转 RPE 变差，街道上 ATE 改善不稳定。[KISS-ICP 与 Open3D](docs/EXTERNAL_ODOMETRY.md)在稀疏山路序列上出现明显漂移。
+- [平移受控实验](docs/CONTROLLED.md)与完整六自由度里程计分开评价。[原生生成性能](docs/SITE_PERFORMANCE.md)和[第三人称跟车测试](docs/CHASE_VIEW.md)分别记录生成吞吐量和显示更新间隔。
+
+[云岭 6.97 km · 发卡弯自动驾驶](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1) · [松溪 4.36 km · 丘陵连弯](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1) · [高程、来源与测试](docs/HILL_ROUTES.md) · [公网实测截图](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
 
 两条山路改编自开放路线数据，采用合成高程。点击高程图可在不同坡段试车，WASD 随时接管。跳转会重置轨迹，采集期间锁定。
 

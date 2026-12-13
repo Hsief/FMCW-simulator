@@ -1,0 +1,272 @@
+[
+  {
+    "job": 151065195639,
+    "trials": [
+      {
+        "schema": "external-odometry-v1",
+        "frames": 1700,
+        "period_s": 0.1,
+        "lag_frames": 10,
+        "deskew": "off",
+        "max_range_m": 100,
+        "min_points": 12,
+        "velocity": "pose derivative, centered inside, one-sided at endpoints",
+        "algorithms": {
+          "kiss": {
+            "scores": {
+              "alignment": "first_body_frame_only",
+              "poses": 1700,
+              "path_m": 1020.335261302463,
+              "ate_rmse_m": 823.4020777530285,
+              "orientation_rmse_deg": 124.39524989633067,
+              "velocity_rmse_mps": 9.705370675065884,
+              "endpoint_error_m": 1497.1209228563475,
+              "endpoint_error_deg": 155.61417005921777,
+              "endpoint_error_per_path": 1.467283332877534,
+              "rpe_lag_frames": 10,
+              "rpe_pairs": 1690,
+              "rpe_rmse_m": 2.2333749438292343,
+              "rpe_rmse_deg": 3.9149865493620433
+            },
+            "library": "kiss-icp",
+            "version": "1.3.0",
+            "settings": {
+              "out_dir": "results",
+              "data": {
+                "max_range": 100,
+                "min_range": 0,
+                "deskew": false
+              },
+              "registration": {
+                "max_num_iterations": 500,
+                "convergence_criterion": 0.0001,
+                "max_num_threads": 1
+              },
+              "mapping": {
+                "voxel_size": 0.45,
+                "max_points_per_voxel": 20
+              },
+              "adaptive_threshold": {
+                "fixed_threshold": null,
+                "initial_threshold": 2,
+                "min_motion_th": 0.1
+              }
+            },
+            "timing_ms": {
+              "mean": 26.679357422941322,
+              "p95": 53.75666524999829
+            }
+          }
+        },
+        "reference_path_m": 1020.335261302463,
+        "inputs_sha256": {
+          "config.json": "c8df4b97cebe8ddb06cf692ccebf0f53c6fd6073567626ba5c314481098d01ac",
+          "tof.csv": "0a29666d9eb17ae1b26d207ba069f811eefc2c3d04121eab9f54888fae73c39f",
+          "poses.csv": "518389645b35315b001a7704f0df86481dc5ce79b3fd83301aa5565dab60e35c"
+        },
+        "failed_runs": 0,
+        "failed_run_fraction": 0
+      },
+      {
+        "schema": "external-odometry-v1",
+        "frames": 1700,
+        "period_s": 0.1,
+        "lag_frames": 10,
+        "deskew": "previous-estimated-se3-to-start",
+        "max_range_m": 100,
+        "min_points": 12,
+        "velocity": "pose derivative, centered inside, one-sided at endpoints",
+        "algorithms": {
+          "kiss": {
+            "scores": {
+              "alignment": "first_body_frame_only",
+              "poses": 1700,
+              "path_m": 1020.335261302463,
+              "ate_rmse_m": 374.77848806616214,
+              "orientation_rmse_deg": 74.28333209434348,
+              "velocity_rmse_mps": 6.839370347547177,
+              "endpoint_error_m": 799.8573554149964,
+              "endpoint_error_deg": 127.65337443633048,
+              "endpoint_error_per_path": 0.783916214356813,
+              "rpe_lag_frames": 10,
+              "rpe_pairs": 1690,
+              "rpe_rmse_m": 2.542147475276494,
+              "rpe_rmse_deg": 6.519137682108054
+            },
+            "library": "kiss-icp",
+            "version": "1.3.0",
+            "settings": {
+              "out_dir": "results",
+              "data": {
+                "max_range": 100,
+                "min_range": 0,
+                "deskew": false
+              },
+              "registration": {
+                "max_num_iterations": 500,
+                "convergence_criterion": 0.0001,
+                "max_num_threads": 1
+              },
+              "mapping": {
+                "voxel_size": 0.45,
+                "max_points_per_voxel": 20
+              },
+              "adaptive_threshold": {
+                "fixed_threshold": null,
+                "initial_threshold": 2,
+                "min_motion_th": 0.1
+              }
+            },
+            "timing_ms": {
+              "mean": 92.48257001294033,
+              "p95": 239.97232614997708
+            }
+          }
+        },
+        "reference_path_m": 1020.335261302463,
+        "inputs_sha256": {
+          "config.json": "c8df4b97cebe8ddb06cf692ccebf0f53c6fd6073567626ba5c314481098d01ac",
+          "tof.csv": "0a29666d9eb17ae1b26d207ba069f811eefc2c3d04121eab9f54888fae73c39f",
+          "poses.csv": "518389645b35315b001a7704f0df86481dc5ce79b3fd83301aa5565dab60e35c"
+        },
+        "failed_runs": 0,
+        "failed_run_fraction": 0
+      }
+    ]
+  },
+  {
+    "job": 151068205009,
+    "trials": [
+      {
+        "schema": "external-odometry-v1",
+        "frames": 1700,
+        "period_s": 0.1,
+        "lag_frames": 10,
+        "deskew": "off",
+        "max_range_m": 100,
+        "min_points": 12,
+        "velocity": "pose derivative, centered inside, one-sided at endpoints",
+        "algorithms": {
+          "kiss": {
+            "scores": {
+              "alignment": "first_body_frame_only",
+              "poses": 1700,
+              "path_m": 1020.335261302463,
+              "ate_rmse_m": 823.4020777530287,
+              "orientation_rmse_deg": 124.39524989633072,
+              "velocity_rmse_mps": 9.705370675065888,
+              "endpoint_error_m": 1497.1209228563484,
+              "endpoint_error_deg": 155.61417005921794,
+              "endpoint_error_per_path": 1.467283332877535,
+              "rpe_lag_frames": 10,
+              "rpe_pairs": 1690,
+              "rpe_rmse_m": 2.2333749438292347,
+              "rpe_rmse_deg": 3.9149865493620433
+            },
+            "library": "kiss-icp",
+            "version": "1.3.0",
+            "settings": {
+              "out_dir": "results",
+              "data": {
+                "max_range": 100,
+                "min_range": 0,
+                "deskew": false
+              },
+              "registration": {
+                "max_num_iterations": 500,
+                "convergence_criterion": 0.0001,
+                "max_num_threads": 1
+              },
+              "mapping": {
+                "voxel_size": 0.45,
+                "max_points_per_voxel": 20
+              },
+              "adaptive_threshold": {
+                "fixed_threshold": null,
+                "initial_threshold": 2,
+                "min_motion_th": 0.1
+              }
+            },
+            "timing_ms": {
+              "mean": 42.22146245470583,
+              "p95": 83.84994314999688
+            }
+          }
+        },
+        "reference_path_m": 1020.335261302463,
+        "inputs_sha256": {
+          "config.json": "c8df4b97cebe8ddb06cf692ccebf0f53c6fd6073567626ba5c314481098d01ac",
+          "tof.csv": "0a29666d9eb17ae1b26d207ba069f811eefc2c3d04121eab9f54888fae73c39f",
+          "poses.csv": "518389645b35315b001a7704f0df86481dc5ce79b3fd83301aa5565dab60e35c"
+        },
+        "failed_runs": 0,
+        "failed_run_fraction": 0
+      },
+      {
+        "schema": "external-odometry-v1",
+        "frames": 1700,
+        "period_s": 0.1,
+        "lag_frames": 10,
+        "deskew": "previous-estimated-se3-to-start",
+        "max_range_m": 100,
+        "min_points": 12,
+        "velocity": "pose derivative, centered inside, one-sided at endpoints",
+        "algorithms": {
+          "kiss": {
+            "scores": {
+              "alignment": "first_body_frame_only",
+              "poses": 1700,
+              "path_m": 1020.335261302463,
+              "ate_rmse_m": 633.6707539670213,
+              "orientation_rmse_deg": 131.716562172085,
+              "velocity_rmse_mps": 55.824221056124,
+              "endpoint_error_m": 1144.4720494166686,
+              "endpoint_error_deg": 150.15739188062005,
+              "endpoint_error_per_path": 1.1216627444157368,
+              "rpe_lag_frames": 10,
+              "rpe_pairs": 1690,
+              "rpe_rmse_m": 12.030357844511208,
+              "rpe_rmse_deg": 86.80449266563458
+            },
+            "library": "kiss-icp",
+            "version": "1.3.0",
+            "settings": {
+              "out_dir": "results",
+              "data": {
+                "max_range": 100,
+                "min_range": 0,
+                "deskew": false
+              },
+              "registration": {
+                "max_num_iterations": 500,
+                "convergence_criterion": 0.0001,
+                "max_num_threads": 1
+              },
+              "mapping": {
+                "voxel_size": 0.45,
+                "max_points_per_voxel": 20
+              },
+              "adaptive_threshold": {
+                "fixed_threshold": null,
+                "initial_threshold": 2,
+                "min_motion_th": 0.1
+              }
+            },
+            "timing_ms": {
+              "mean": 158.8247445458827,
+              "p95": 405.28819010003184
+            }
+          }
+        },
+        "reference_path_m": 1020.335261302463,
+        "inputs_sha256": {
+          "config.json": "c8df4b97cebe8ddb06cf692ccebf0f53c6fd6073567626ba5c314481098d01ac",
+          "tof.csv": "0a29666d9eb17ae1b26d207ba069f811eefc2c3d04121eab9f54888fae73c39f",
+          "poses.csv": "518389645b35315b001a7704f0df86481dc5ce79b3fd83301aa5565dab60e35c"
+        },
+        "failed_runs": 0,
+        "failed_run_fraction": 0
+      }
+    ]
+  }
+]

@@ -68,3 +68,18 @@ The same settings on 1,700 frames cover 1,020.335 m and 44.234 m of elevation sp
 | Plane | causal | failed | — | — | — | — |
 
 The causal plane run stopped with insufficient correspondences. Repeating this condition with frame diagnostics located the failure at zero-based frame 409 (40.9 s). This run returns exit code 2, with no partial trajectory score. Even the raw runs drift substantially. Plane has lower translational RPE over 1 s but higher ATE than GICP here. No ranking beyond this controlled case is implied.
+
+### KISS-ICP on the same Alpine segment
+
+The [Linux job](https://github.com/Hsief/FMCW-simulator/actions/runs/49109320616/job/151065195639) ran KISS-ICP 1.3.0 for both 1,700-frame conditions. Use the commands above with the methods argument set to just `kiss`. Both runs reported the same ToF file SHA-256 as the Windows input above. Their poses.csv input hash was `518389645b35315b001a7704f0df86481dc5ce79b3fd83301aa5565dab60e35c`. This checks those files and configurations only.
+
+| Correction | ATE (m) | 1 s RPE (m) | 1 s RPE (deg) | Velocity RMSE (m/s) | Endpoint error / length |
+|---|---:|---:|---:|---:|---:|
+| Raw | 823.402 | 2.233 | 3.915 | 9.705 | 146.73% |
+| Causal | 374.778 | 2.542 | 6.519 | 6.839 | 78.39% |
+
+Both calls completed. Neither tracked this sparse sequence reliably. This case does not evaluate the upstream default deskew or establish a failure rate over independent routes. In the first run the causal variant has lower ATE but higher one-second RPE.
+
+A [second CI execution](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101/job/151068205009) used the same package versions, settings and input hashes. The raw result agreed at displayed precision. The causal result changed to 633.671 m ATE, 12.030 m and 86.804° RPE, 55.824 m/s velocity RMSE and 112.17% terminal error per path length. See [both sets of unrounded results](official/mountain-kiss.json). Byte-identical synthetic inputs do not imply reproducible external estimates. We have not isolated the first divergent operation or separated hardware effects from estimator sensitivity. Treat this case as an unstable baseline. Do not choose the better run for reporting.
+
+The short ROS 1 study uses a different trajectory, initialization, IMU stream and reference time. It cannot be used as a head-to-head ranking.

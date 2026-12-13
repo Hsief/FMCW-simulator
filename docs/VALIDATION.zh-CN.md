@@ -1,5 +1,7 @@
 # FMCW-Sim 综合开发版验证报告
 
+**后续验证请先读 [SoftwareX 实验汇总](SOFTWAREX_PILOT.zh-CN.md)**。新报告含真实残差、六自由度轨迹、两条山路网格、独立 IMU 时钟接口及官方算法的完整回放。以下历史统计不含本轮新增实验。网页驾驶模式沿用旧 IMU 约定。
+
 [山路验证与线上入口](HILL_ROUTES.md) · [大场景验证](XL_SITES.md) · [开发版部署记录](https://github.com/Hsief/FMCW-simulator/actions/runs/49104973391)。以下为较早工程阶段的记录，保留原有数据和结论，适用范围以各节的版本号为准。
 
 ## 早期阶段报告

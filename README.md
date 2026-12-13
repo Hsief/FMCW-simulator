@@ -47,7 +47,13 @@
 
 ## Integrated development build
 
-[Drive Cloud Pass · 6.97 km](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1&lang=en) · [Drive Pine Creek · 4.36 km](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1&lang=en) · [Terrain, data provenance and checks](docs/HILL_ROUTES.md) · [Live screenshots](https://github.com/Hsief/FMCW-simulator/actions/runs/49104973391/artifacts/16672712575)
+**Research validation** · [Chinese evidence report](docs/SOFTWAREX_PILOT.zh-CN.md) · [Native 6-DoF tracks](docs/NATIVE_TRAJECTORY.md) · [Shared mountain meshes](docs/SITE_IMPORT.md) · [IMU clocks](docs/IMU_PARITY.md)
+
+- [Real data protocol](docs/REAL_INPUT.md) and [held-out errors](docs/RESIDUAL_PILOT.zh-CN.md) cover six short Boreas-RT windows. Conditional resampling reduced marginal distribution distance while underestimating tail risk and equivalent velocity disturbances.
+- [Official FMCW-LIO](docs/OFFICIAL_LIO.md) ran 12 matched pairs. Translation improved consistently in the extruded tunnel while rotational RPE worsened. Street ATE effects varied. [KISS-ICP and Open3D](docs/EXTERNAL_ODOMETRY.md) show substantial drift on a sparse mountain sequence.
+- [Controlled interventions](docs/CONTROLLED.md) isolate translation-only mechanisms. [Native performance](docs/SITE_PERFORMANCE.md) and [chase camera measurements](docs/CHASE_VIEW.md) separate data generation from display timing.
+
+[Drive Cloud Pass · 6.97 km](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1&lang=en) · [Drive Pine Creek · 4.36 km](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1&lang=en) · [Terrain, data provenance and checks](docs/HILL_ROUTES.md) · [Live screenshots](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
 
 The two banked loops use adapted open route coordinates with synthetic elevations. Click the profile to start at a crest or dip. Finish recording before changing position. Use WASD for manual control.
 
