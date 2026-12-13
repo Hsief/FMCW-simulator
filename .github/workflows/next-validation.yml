@@ -40,6 +40,11 @@ jobs:
           python research/kit.py run example-data metrics --tof-icp --ablation --lag 10
           python bridge/test_bridge.py
           python bridge/test_inprocess.py
+      - name: Independently reconstruct sensor streams and reject deliberate corruption
+        run: |
+          mkdir -p evidence
+          python -m unittest discover -s validation -v
+          python validation/check_native.py build/fmcw_dataset evidence/native-checks.json
       - name: Web, locked dependencies and pointwise comparisons
         run: |
           bun install --frozen-lockfile
@@ -91,6 +96,9 @@ jobs:
           python research/controlled.py --native build/fmcw_dataset --out evidence/controlled
           cat evidence/controlled/summary.csv
           build/fmcw_dataset --trajectory slalom --frames 150 --rate 10 --scene street --columns 180 --threads 1 --out slalom
+          python validation/verify.py slalom --out evidence/slalom-audit.json
+          python validation/blind.py slalom delivery/01 --sensor fmcw
+          python validation/blind.py slalom delivery/02 --sensor tof
           build/fmcw_dataset --site-mesh "$RUNNER_TEMP/alpine_pass/site.ply" --trajectory-csv "$RUNNER_TEMP/alpine_pass/trajectory.csv" --frames 150 --rate 10 --columns 180 --threads 1 --out hill
           for dataset in slalom hill; do
             for deskew in causal raw; do
@@ -104,6 +112,11 @@ jobs:
         with:
           name: six-dof-sample
           path: slalom/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: observation-only-sample
+          path: delivery/
           retention-days: 14
       - name: Save test evidence
         if: always()
