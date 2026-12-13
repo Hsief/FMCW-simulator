@@ -1,0 +1,66 @@
+name: Build and replay the verified Windows research kit
+on:
+  push:
+    branches: ['release/softwarex-research-rc1']
+    paths: ['.github/workflows/verified-win.yml', 'scripts/package_verified.py', 'scripts/verified_kit.py', 'scripts/web_notices.py', 'cpp_core/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Release build with Eigen 3.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip install numpy==1.26.4 scipy==1.13.1
+          git clone -q --depth 1 -b 3.4.0 https://gitlab.com/libeigen/eigen.git "$RUNNER_TEMP/eigen"
+          git -C "$RUNNER_TEMP/eigen" rev-parse HEAD
+          cmake -S "$RUNNER_TEMP/eigen" -B eigen-build -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdk" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --install eigen-build --config Release
+          cmake -S cpp_core -B build -A x64 -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdk" -DBUILD_TESTING=OFF
+          cmake --build build --config Release --parallel 2 --target fmcw_dataset fmcw_optics
+          python -B -m unittest discover -s validation -v
+          python -B validation/check_native.py build/Release/fmcw_dataset.exe native.json
+      - name: Locked web build
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run build
+          python scripts/web_notices.py
+      - name: Validate the delivered ZIP from an empty folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B scripts/package_verified.py --build build/Release --site dist --web-build locked-vite --eigen "$RUNNER_TEMP/eigen" --output FMCW-Sim-Windows-x64.zip
+          python -m zipfile -e FMCW-Sim-Windows-x64.zip replay
+          cd replay/FMCW-Sim
+          python -B -c 'import json,os; m=json.load(open("build.json")); assert not m["local_changes"] and m["git_base"]==os.environ["GITHUB_SHA"]'
+          python -B run.py check
+          python -B run.py replay
+          bin/fmcw_dataset.exe --out iq --scene dynamic --trajectory slalom --frames 30 --rate 10 --level 0 --columns 180 --threads 1
+          python -B validation/chirps.py iq --count 512 --out ../../iq-check.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FMCW-Sim-Windows-x64
+          path: |
+            FMCW-Sim-Windows-x64.zip
+            native.json
+            iq-check.json
+          retention-days: 90
