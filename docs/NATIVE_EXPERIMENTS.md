@@ -8,7 +8,7 @@ See [the kit guide](RESEARCH_KIT.md) for formats, metrics and limitations.
 
 ## Build and integration
 
-- All 23 GoogleTest cases passed, including the original 15 P1 checks. Eight
+- All 23 initial GoogleTest cases passed, including the original 15 P1 checks. The integrated build added six optical tests and passed 29/29. Eight
   Python tests passed, including binary layout, timestamp, visibility of
   reference fields, missing data and frame association checks.
 - `validate_native.py` verified the analytical range and Doppler of four
@@ -24,7 +24,9 @@ See [the kit guide](RESEARCH_KIT.md) for formats, metrics and limitations.
   produced 982 and 989 ideal hits respectively over 1,024 rays. Invalid
   options, exact endpoint times and existing output directories were rejected.
 - PCD and PLY headers and binary payloads were checked against the packed
-  record definition. Third-party PCL and ROS 2 interoperability remain unverified.
+  record definition. Third-party PCL interoperability remains unverified.
+  A separate ROS 2 Humble job on Ubuntu 22.04 reopened its SQLite3 bag
+  and verified CDR hashes and timestamps for 12 clouds and 240 IMU records.
 
 ## Dynamic run
 

@@ -232,6 +232,34 @@ test('A glass panel and backing wall share one firing time and measurement model
   }
 });
 
+test('Live history omits only the optional clean array, including dual and auxiliary returns', () => {
+  const initial = truthAt();
+  initial.pose.position.z = 2;
+  initial.velocityWorld.x = initial.velocityBody.x = 4;
+  const walls = [10, 20].map((x, i) => createWallObject(i ? 'back' : 'glass', i ? 'back' : 'glass',
+    { x, y: 0, z: 0 }, { x: 0.2, y: 20, z: 5 }));
+  const run = (includeCleanScan?: boolean) => {
+    const rng = new SeededRandom(712);
+    const result = simulateFmcwScan({
+      frameIndex: 0, frameTimestamp: 0, egoTruthAtStart: initial, egoConfig: createDefaultEgoConfig('large_city'),
+      sceneObjects: walls, rng, usePhysicsEgoKinematics: true, includeCleanScan,
+      lidarConfig: {
+        ...createDefaultLidarConfig(), modality: 'fmcw', scanMechanism: 'custom_schedule', multiReturnMode: 'dual',
+        customSchedule: [{ azimuthDeg: 0, elevationDeg: 0, timeOffsetFrac: 0.1, channel: 0 }],
+        enableSecondaryTofLidar: true, minRange: 0.1, maxRange: 100, rangeNoiseStd: 0.02,
+        dopplerNoiseStd: 0.03, outlierRate: 0, dropoutRate: 0,
+      },
+    });
+    return { ...result, followingNoise: [rng.gaussian(0, 1), rng.next()] };
+  };
+  const full = run();
+  assert.deepEqual(full.truth.slice(0, 2).map(t => t.objectId), ['glass', 'back']);
+  assert.ok(full.scan.some(p => p.sensorId === 'tof_aux'));
+  assert.equal(full.scanClean.length, full.scan.length);
+  assert.deepEqual(run(true), full);
+  assert.deepEqual(run(false), { ...full, scanClean: [] });
+});
+
 test('Interleaved auxiliary points cannot displace every Doppler ray during joint subsampling', () => {
   // Three distinct positions cannot yield a local plane. Any information beyond
   // the initial frame must come from measured Doppler velocities.

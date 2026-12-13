@@ -1,6 +1,6 @@
-# FMCW-Sim · Level 0 native simulator
+# FMCW-Sim · Native LiDAR and IMU simulator
 
-Standalone C++17 static library for ideal coherent FMCW LiDAR and IMU measurements.
+C++17 library for ideal coherent FMCW LiDAR and IMU measurements with an optional [Level 1 observation stage](../docs/MEASUREMENT.md). The `fmcw_dataset` executable generates paired synthetic sequences. [Run an example](../docs/RESEARCH_KIT.md) or [compare individual returns with the web engine](../docs/PARITY.md). The separate [optical edge experiment](../docs/OPTICS.md) is an uncalibrated Level 2 component.
 Read the [coordinate, clock and output contract](../docs/SPEC_CONTRACT.md) first.
 See [the verification record](../docs/P1_VERIFICATION.md) for the measured results.
 

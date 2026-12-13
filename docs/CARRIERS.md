@@ -56,6 +56,8 @@ Walking excursions are amplitudes. Their envelope decreases toward zero when sta
 
 Set `gaitScale` to zero for rigid control runs. The explicit failure mode `crash_fall` removes rotor thrust after a significant obstacle impact. The solver may distribute momentum transfer across iterations. The controller checks the largest reported point impulse and the loss of normal momentum during a closing contact, using the 1.2 N·s threshold for each. Only the raw contact value is logged as the point impulse. The momentum check is approximate when contacts coexist. The existing `stop` mode explicitly damps velocity on impact.
 
+The collision telemetry counts significant substep contacts. Holding throttle against one wall can yield many events. A static contact with a positive closing speed above 1 m/s also counts if the normal speed loss exceeds both 0.5 m/s and 30 m/s² times the fixed step. This secondary test covers split CCD stops where the last manifold impulse alone underreports the impact. Ground-support checks still apply. The count does not measure unique crash incidents.
+
 ## Timing and Doppler implications
 
 For a fresh constant-rate sequence, `scanSubsteps` rounds each absolute scan boundary to the nearest physics tick. Tick counts are the difference of consecutive rounded boundaries. The initial frame uses zero steps. The resulting time quantization is at most half a tick, about 4.17 ms at 120 Hz. The browser retains nominal scan timestamps, so this quantization should be included in any timing analysis. The scripted path and existing replay clocks are unchanged.

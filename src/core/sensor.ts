@@ -567,6 +567,9 @@ export function simulateFmcwScan(params: {
   physicsDynamicStates?: ObjectStateAtTime[];
   /** Use the explicitly declared constant-twist model between physics snapshots. */
   usePhysicsEgoKinematics?: boolean;
+  /** Default true. Set false for live displays that consume observations and
+   * correspondence labels only. scanClean then has length zero. */
+  includeCleanScan?: boolean;
   /** Research default is per-ray. Approximate time slices must be requested explicitly. */
   motionSampling?: { mode: 'per_ray' | 'time_slices'; slices?: number };
 }): FmcwScanSimulationResult {
@@ -585,6 +588,7 @@ export function simulateFmcwScan(params: {
     disableFlatGround = false,
     physicsDynamicStates,
     usePhysicsEgoKinematics = false,
+    includeCleanScan = true,
   } = params;
 
   if (!lidarConfig.enabled) {
@@ -750,8 +754,6 @@ export function simulateFmcwScan(params: {
     const rawY = uSensor.y * measRange;
     const rawZ = uSensor.z * measRange;
 
-    // Ground-truth motion-compensated coordinate in frame-start sensor frame (for clean reference)
-    const pHitInStart = quatRotateVec(qStartInv, vecSub(hit.pointWorld, pStart));
     const sensorIdTag: LidarPoint['sensorId'] = supportsDoppler ? 'fmcw_main' : 'tof_aux';
 
     scan.push({
@@ -770,24 +772,27 @@ export function simulateFmcwScan(params: {
       sensorId: sensorIdTag,
     });
 
-    scanClean.push({
-      x: uSensor.x * hit.range,
-      y: uSensor.y * hit.range,
-      z: uSensor.z * hit.range,
-      xComp: pHitInStart.x,
-      yComp: pHitInStart.y,
-      zComp: pHitInStart.z,
-      range: hit.range,
-      intensity: cleanIntensity,
-      doppler: trueDoppler,
-      timestamp: absTime,
-      timestampNs,
-      timeOffset,
-      ring: ray.channel,
-      rangeStd: 0,
-      dopplerStd: 0,
-      sensorId: sensorIdTag,
-    });
+    if (includeCleanScan) {
+      const pHitInStart = quatRotateVec(qStartInv, vecSub(hit.pointWorld, pStart));
+      scanClean.push({
+        x: uSensor.x * hit.range,
+        y: uSensor.y * hit.range,
+        z: uSensor.z * hit.range,
+        xComp: pHitInStart.x,
+        yComp: pHitInStart.y,
+        zComp: pHitInStart.z,
+        range: hit.range,
+        intensity: cleanIntensity,
+        doppler: trueDoppler,
+        timestamp: absTime,
+        timestampNs,
+        timeOffset,
+        ring: ray.channel,
+        rangeStd: 0,
+        dopplerStd: 0,
+        sensorId: sensorIdTag,
+      });
+    }
 
     truth.push({
       objectId: hit.objectId,
@@ -813,7 +818,6 @@ export function simulateFmcwScan(params: {
         const relV2 = vecSub(hit2.objectVelocityAtHitWorld, egoAtRay.velocityWorld);
         const trueDoppler2 = supportsDoppler ? dopplerSign * vecDot(dirWorld, relV2) : 0;
         const d2 = sampleDoppler(trueDoppler2, dopplerStd2);
-        const comp2 = quatRotateVec(qStartInv, vecSub(hit2.pointWorld, pStart));
         scan.push({
           x: uSensor.x * r2,
           y: uSensor.y * r2,
@@ -829,24 +833,27 @@ export function simulateFmcwScan(params: {
           dopplerStd: dopplerStd2,
           sensorId: sensorIdTag,
         });
-        scanClean.push({
-          x: uSensor.x * hit2.range,
-          y: uSensor.y * hit2.range,
-          z: uSensor.z * hit2.range,
-          xComp: comp2.x,
-          yComp: comp2.y,
-          zComp: comp2.z,
-          range: hit2.range,
-          intensity: Math.max(0.04, cleanIntensity * 0.45),
-          doppler: trueDoppler2,
-          timestamp: absTime,
-          timestampNs,
-          timeOffset,
-          ring: ray.channel,
-          rangeStd: 0,
-          dopplerStd: 0,
-          sensorId: sensorIdTag,
-        });
+        if (includeCleanScan) {
+          const comp2 = quatRotateVec(qStartInv, vecSub(hit2.pointWorld, pStart));
+          scanClean.push({
+            x: uSensor.x * hit2.range,
+            y: uSensor.y * hit2.range,
+            z: uSensor.z * hit2.range,
+            xComp: comp2.x,
+            yComp: comp2.y,
+            zComp: comp2.z,
+            range: hit2.range,
+            intensity: Math.max(0.04, cleanIntensity * 0.45),
+            doppler: trueDoppler2,
+            timestamp: absTime,
+            timestampNs,
+            timeOffset,
+            ring: ray.channel,
+            rangeStd: 0,
+            dopplerStd: 0,
+            sensorId: sensorIdTag,
+          });
+        }
         truth.push({
           objectId: hit2.objectId,
           isDynamic: hit2.isDynamic,
@@ -895,8 +902,10 @@ export function simulateFmcwScan(params: {
         sensorId: 'tof_aux',
       };
       scan.push(pt);
-      const clean = vecScale(uSensor, hit.range);
-      scanClean.push({ ...pt, ...clean, range: hit.range, xComp: clean.x, yComp: clean.y, zComp: clean.z });
+      if (includeCleanScan) {
+        const clean = vecScale(uSensor, hit.range);
+        scanClean.push({ ...pt, ...clean, range: hit.range, xComp: clean.x, yComp: clean.y, zComp: clean.z });
+      }
       truth.push({ objectId: hit.objectId, isDynamic: hit.isDynamic, trueRange: hit.range, trueDoppler: 0, isOutlier: false, sourceRegion: hit.sourceRegion });
     }
   }

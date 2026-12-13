@@ -1365,6 +1365,8 @@ export default function App() {
         disableFlatGround: isModeledSite(scenePreset),
         physicsDynamicStates: dynStates,
         usePhysicsEgoKinematics: true,
+        // The live window and v2 recordings use measured points plus labels.
+        includeCleanScan: false,
       });
       setLastLidarMs(performance.now() - lidarT0);
 
@@ -1382,8 +1384,9 @@ export default function App() {
           terrainPreset: scenePreset,
           terrainAmpM: worldDims.terrainAmplitudeM,
           disableFlatGround: isModeledSite(scenePreset),
-        physicsDynamicStates: dynStates,
+          physicsDynamicStates: dynStates,
           usePhysicsEgoKinematics: true,
+          includeCleanScan: false,
         });
         setSecondaryScan(scanResB.scan);
       }
@@ -1458,7 +1461,6 @@ export default function App() {
         timestamp: tSec,
         truth,
         scan: scanRes.scan,
-        scanClean: scanRes.scanClean,
         scanTruth: scanRes.truth,
         imuSamples,
         slamOutput: out,
