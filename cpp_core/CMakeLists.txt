@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Eigen3 3.4 REQUIRED NO_MODULE)
 add_library(fmcwsim STATIC
     src/geometry.cpp src/trajectory.cpp src/scan_pattern.cpp
-    src/imu_simulator.cpp src/simulator.cpp)
+    src/imu_simulator.cpp src/simulator.cpp src/measurement.cpp src/optics.cpp)
 add_library(fmcwsim::fmcwsim ALIAS fmcwsim)
 target_compile_features(fmcwsim PUBLIC cxx_std_17)
 target_include_directories(fmcwsim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -26,6 +26,14 @@ endif()
 
 add_executable(main_smoke cli/main_smoke.cpp)
 target_link_libraries(main_smoke PRIVATE fmcwsim::fmcwsim)
+
+foreach(tool IN ITEMS dataset parity optics)
+    add_executable(fmcw_${tool} cli/${tool}.cpp)
+    target_link_libraries(fmcw_${tool} PRIVATE fmcwsim::fmcwsim)
+endforeach()
+install(TARGETS fmcwsim main_smoke fmcw_dataset fmcw_parity fmcw_optics
+        RUNTIME DESTINATION bin ARCHIVE DESTINATION lib)
+install(DIRECTORY include/ DESTINATION include)
 
 if(BUILD_TESTING)
     if(FMCWSIM_SYSTEM_GTEST)
@@ -45,7 +53,7 @@ if(BUILD_TESTING)
     endif()
     include(GoogleTest)
     add_executable(p1_verification tests/test_p1_verification.cpp tests/test_trajectory.cpp
-        tests/test_invariants.cpp)
+        tests/test_invariants.cpp tests/test_measurement.cpp tests/test_emission.cpp tests/test_optics.cpp)
     target_link_libraries(p1_verification PRIVATE fmcwsim::fmcwsim GTest::gtest_main)
     gtest_discover_tests(p1_verification)
 endif()

@@ -43,20 +43,36 @@ Frame Simulator::simulate(const Scene& scene, const ITrajectorySE3& body, const 
     std::exception_ptr error;
     const auto& T = cfg_.T_BL;
 
+    // Rotating heads can fire many rings simultaneously. Reuse only an
+    // identical emission instant on the same worker. No interpolation,
+    // quantization, or cross-frame state. Each ray still traces its own
+    // moving targets, visibility, Doppler and indexed random stream.
+    struct LaserPose {
+        double time = std::numeric_limits<double>::quiet_NaN();
+        Mat3 R_WB;
+        Vec3 o, v;
+    } pose;
+
     // No reductions or shared random state. Each task owns its input slot,
     // including misses. The serial stable compaction below is independent
     // of scheduling and the size of the actual OpenMP team.
 #ifdef _OPENMP
-#pragma omp parallel for schedule(static) num_threads(threads) if(threads > 1)
+#pragma omp parallel for schedule(static) num_threads(threads) if(threads > 1) private(pose)
 #endif
     for (std::int64_t i = 0; i < static_cast<std::int64_t>(n); ++i) {
         try {
             const auto& ray = rays[i];
             const double t = t_k + ray.dt_scan + cfg_.dt_sync;
-            const auto s = body.evaluate(t);
-            const Vec3 o = s.p_WB + s.R_WB*T.p_BL;
-            const Vec3 v = s.v_WB_W + s.R_WB*s.omega_WB_B.cross(T.p_BL);
-            const Vec3 d = s.R_WB*(T.R_BL*ray.u_L);
+            if (pose.time != t || (t == 0.0 && std::signbit(t) != std::signbit(pose.time))) {
+                const auto s = body.evaluate(t);
+                pose.o = s.p_WB + s.R_WB*T.p_BL;
+                pose.v = s.v_WB_W + s.R_WB*s.omega_WB_B.cross(T.p_BL);
+                pose.R_WB = s.R_WB;
+                pose.time = t;
+            }
+            const Vec3& o = pose.o;
+            const Vec3& v = pose.v;
+            const Vec3 d = pose.R_WB*(T.R_BL*ray.u_L);
             const auto h = scene.intersect(t,o,d,cfg_.min_range,cfg_.max_range);
             if (!h) continue;
             const Vec3 p = h->range*ray.u_L, q = o+h->range*d;
