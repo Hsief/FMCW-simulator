@@ -4,13 +4,16 @@ on:
     branches: ['release/softwarex-research-rc1']
     paths: ['paper/**','docs/p0/**','.github/workflows/paper.yml']
   workflow_dispatch:
-
 permissions:
   contents: read
 jobs:
   manuscript:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
+    env:
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      PYTHONHASHSEED: 0
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,55 +21,57 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Check aggregate effects and replay the two physical fixtures
+      - name: Replay public evidence and draw figures
         run: |
-          python docs/p0/check.py --rerun docs/p0
-          python docs/examples/check_p0.py
-          python docs/reliability/hand_check.py
-          pip install numpy==1.26.4 matplotlib==3.9.2
-          python paper/figures.py
-      - name: Compile the article and inspect the output
-        run: |
-          set -eo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y texlive-publishers texlive-latex-recommended texlive-fonts-recommended texlive-science lmodern poppler-utils
-          cd paper
-          export SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
-          pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode manuscript.tex
-          bibtex manuscript
-          pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode manuscript.tex
-          pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode manuscript.tex
-          if grep -E 'undefined (references|citations)|Citation .* undefined|Reference .* undefined|Overfull .[hv]box' manuscript.log; then exit 1; fi
-          pdfinfo manuscript.pdf
-          pdftotext -layout manuscript.pdf readable.txt
-          cat readable.txt
-          test "$(grep -c 'bibitem' manuscript.bbl)" = 8
-          mkdir review
-          pdftoppm -scale-to 1050 -png manuscript.pdf review/page
-          cp manuscript.pdf FMCW-Sim-SoftwareX.pdf
-          zip -q FMCW-Sim-LaTeX.zip manuscript.tex refs.bib manuscript.bbl optical.pdf groups.pdf transfer.pdf highlights.txt README.md
-          cd ..
+          set -euo pipefail
+          pip install numpy==1.26.4 scipy==1.13.1 matplotlib==3.9.2
+          python -B benchmarks/run.py --suite all --out "$RUNNER_TEMP/checks"
+          python -B paper/figures.py
           git rev-parse HEAD > paper/revision.txt
-          zip -qr paper/reproduce.zip paper/figures.py docs/p0 docs/examples/check_p0.py docs/reliability/P0* docs/reliability/hand_check.py docs/reliability/dynamic docs/reliability/street docs/reliability/rays.csv docs/reliability/chirps.json docs/reliability/native-windows.json docs/official/paired.json validation/chirps.py LICENSE
+          git archive -o paper/reproduce.zip HEAD paper benchmarks validation research docs/p0 docs/paper docs/reliability docs/official docs/hill_benchmark.csv docs/examples docs/CHIRPS.md docs/REAL_INPUT.md docs/SPEC_CONTRACT.md docs/IMU_PARITY.md cpp_core/cli/imu_start.csv LICENSE CITATION.cff CHANGELOG.md public/assets/hills/NOTICE.txt .github/workflows
           unzip -q paper/reproduce.zip -d "$RUNNER_TEMP/isolated"
           (
             cd "$RUNNER_TEMP/isolated"
-            python -B docs/reliability/hand_check.py
-            python -B docs/examples/check_p0.py
-            python -B docs/p0/check.py --rerun docs/p0
+            python -B benchmarks/run.py --suite all --out "$RUNNER_TEMP/replayed"
             python -B paper/figures.py
-            for fig in optical groups transfer; do
-              cmp "paper/$fig.pdf" "$GITHUB_WORKSPACE/paper/$fig.pdf"
-            done
+            test "$(ls paper/*.pdf | wc -l)" = 13
+            for fig in paper/*.pdf; do cmp "$fig" "$GITHUB_WORKSPACE/$fig"; done
           )
+      - name: Compile both editions and check the output
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 update -qq
+          sudo apt-get install --no-install-recommends -y texlive-publishers texlive-latex-recommended texlive-fonts-recommended texlive-science lmodern poppler-utils pandoc
           cd paper
-          sha256sum FMCW-Sim* reproduce.zip > SHA256SUMS
+          export SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+          cp ../public/assets/hills/NOTICE.txt NOTICE.txt
+          zip -q FMCW-Sim-Figures.zip *.png *.pdf figures.py NOTICE.txt
+          pandoc --fail-if-warnings manuscript.zh-CN.md -o FMCW-Sim-CN.docx
+          test "$(unzip -Z1 FMCW-Sim-CN.docx | grep -c '^word/media/.*png$')" = 6
+          build() { pdflatex -no-shell-escape -halt-on-error -interaction=nonstopmode manuscript.tex; }
+          build
+          bibtex manuscript
+          build
+          build
+          if grep -E 'undefined references|Citation .* undefined|Reference .* undefined|Overfull .[hv]box|multiply defined' manuscript.log; then exit 1; fi
+          test "$(grep -c 'bibitem' manuscript.bbl)" = 11
+          pdfinfo manuscript.pdf
+          pdftotext -layout manuscript.pdf readable.txt
+          cat readable.txt
+          mkdir review
+          pdftoppm -scale-to 1050 -png manuscript.pdf review/page
+          cp manuscript.pdf FMCW-Sim-SoftwareX.pdf
+          zip -qr FMCW-Sim-LaTeX.zip manuscript.tex refs.bib related.bib manuscript.bbl architecture.pdf workbench.pdf optical.pdf residuals.pdf long.pdf performance.pdf highlights.txt README.md NOTICE.txt submission
+          cp -r "$RUNNER_TEMP/checks" "$RUNNER_TEMP/replayed" .
+          zip -qr FMCW-Sim-Replay-Logs.zip checks replayed manuscript.log manuscript.blg readable.txt revision.txt
+          sha256sum FMCW-Sim-* reproduce.zip > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: FMCW-Sim-SoftwareX
           path: |
+            paper/FMCW-Sim-*.zip
             paper/FMCW-Sim-SoftwareX.pdf
-            paper/FMCW-Sim-LaTeX.zip
+            paper/FMCW-Sim-CN.docx
             paper/reproduce.zip
             paper/revision.txt
             paper/SHA256SUMS

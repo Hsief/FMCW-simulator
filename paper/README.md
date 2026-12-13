@@ -1,36 +1,35 @@
-# FMCW-Sim manuscript and experiment supplement
+# FMCW-Sim · Original Software Publication
 
-**FMCW-Sim: Continuous-time simulation and verification of Doppler LiDAR for robot motion estimation**
+[English article](manuscript.tex) · [中文对照稿](manuscript.zh-CN.md) · [Downloadable release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2) · [Evidence](../docs/paper/CLAIM_EVIDENCE_MATRIX.md) · [Experiments](../benchmarks/README.md) · [Submission checklist](submission/CHECKLIST.md)
 
-[Simulator revision](https://github.com/Hsief/FMCW-simulator/tree/a4d77ded012bc49e3846a3e385d9e2322dbfecc1) · [Windows build](https://github.com/Hsief/FMCW-simulator/actions/runs/49115871749/artifacts/16677032942) · [Manuscript builds](https://github.com/Hsief/FMCW-simulator/actions/workflows/paper.yml) · [中文实验报告](../docs/p0/RESULTS.zh-CN.md)
+## Rebuild from source
 
-## Check the results
-
-From the checkout root, run the following with Python 3.11 or 3.12. The first three commands use the standard library. The public checks recompute paired contrasts, simulation averages and decisions from aggregate records and archived confidence limits. The [full replay](../docs/p0/README.md) uses the original provider files to compute those limits.
+Use Python 3.11, NumPy 1.26.4, SciPy 1.13.1, Matplotlib 3.9.2, TeX Live with elsarticle, lmodern, amsmath, hyperref and booktabs, BibTeX and Pandoc. From the project root run the following commands.
 
 ~~~sh
-python -B docs/examples/check_p0.py
-python -B docs/p0/check.py --rerun docs/p0
-python -B docs/reliability/hand_check.py
-python -m pip install numpy==1.26.4 matplotlib==3.9.2
+python -B benchmarks/run.py --suite all --out ../paper-checks
 python -B paper/figures.py
-~~~
-
-The first figure reconstructs an occlusion and resolves signed optical beats. The other two compare recorded-ray experiments using the tables in [docs/p0](../docs/p0). See [native reconstruction](../docs/reliability/native-windows.json), [optical sweep](../docs/reliability/chirps.json) and [paired odometry](../docs/official/paired.json) for the separate synthetic trials. The supplement contains no recorded point clouds or empirical donor banks.
-
-## Compile the manuscript
-
-Use TeX Live with elsarticle, Latin Modern, amsmath, booktabs and hyperref. From a source checkout, first generate the plots and enter the paper directory. The editable archive already contains the three figure PDFs, so run the four commands directly beside manuscript.tex.
-
-~~~sh
+cd paper
 pdflatex -no-shell-escape -halt-on-error manuscript.tex
 bibtex manuscript
 pdflatex -no-shell-escape -halt-on-error manuscript.tex
 pdflatex -no-shell-escape -halt-on-error manuscript.tex
+pandoc manuscript.zh-CN.md -o FMCW-Sim-CN.docx
 ~~~
 
-The [workflow](../.github/workflows/paper.yml) also checks citations and layout, then produces a PDF, LaTeX sources, page previews and supporting files. The paper cites the fixed simulator revision. Later changes to the supplement and packaging are tracked separately.
+The TeX archive already includes the six figure PDFs. For plots use the reproduction archive or a checkout. The workflow reruns the public experiments in an isolated extraction, compares regenerated PDFs and tests for missing references, figures and overflowing boxes. The comparison uses one pinned environment. TeX and font versions affect cross-system layout.
 
-## Author review
+## Artwork and data
 
-This is an English research manuscript for SoftwareX. Before submission, supply approved author names, affiliations, corresponding author and contact address, CRediT roles, funding and competing-interest declarations. Describe the actual use of AI for coding, analysis and writing, identify the tools and state who verified the work. Confirm the current [author guide](https://www.sciencedirect.com/journal/softwarex/publish/guide-for-authors), software archive identifier and rights for any additional data. The issue tracker serves as the public support channel. The paper has not been submitted.
+| Figure | Output stem | Input |
+|---|---|---|
+| 1 | architecture | Interface and information flow from the documented code |
+| 2 | workbench | [Six original captures](../docs/paper/plates/manifest.json) |
+| 3 | optical | [Ray fixture](../docs/reliability/rays.csv) and [complex waveforms](../validation/chirps.py) |
+| 4 | residuals | [Measured-ray summary](../docs/p0/) and matched controls |
+| 5 | long | [Local information](../docs/paper/geometry/README.md) and [paired scores](../docs/paper/long/README.md) |
+| 6 | performance | [Hardware trials](../docs/paper/performance/README.md) |
+
+Each stem has PDF and 400 dpi PNG output. Six additional route plates and lap.pdf show 3D, plan, elevation, errors over time and distance and RPE. Display paths are decimated. Summary scores use every eligible pose. Original images retain native pixel resolution. Source attribution for the adapted mountain plan is in [NOTICE](../public/assets/hills/NOTICE.txt).
+
+The [submission folder](submission/) includes the letter, availability text, author declarations and reviewer questions. Confirm the [publisher requirements](../docs/paper/GUIDE.md) before submission. This branch does not submit to a journal.
