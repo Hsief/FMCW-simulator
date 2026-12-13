@@ -1,0 +1,90 @@
+name: Archive verified research candidate
+on:
+  push:
+    branches: ['release/softwarex-research-rc1']
+    paths: ['.github/workflows/archive-rc1.yml']
+permissions: {}
+jobs:
+  archive:
+    if: github.repository == 'Hsief/FMCW-simulator' && github.ref == 'refs/heads/release/softwarex-research-rc1' && github.event.head_commit.message == 'release: publish verified research candidate v1.0.0-rc.1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check immutable build inputs and publish the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          tag=v1.0.0-rc.1
+          mkdir assets
+          printf 'run\trevision\tartifact_id\tname\tarchive_sha256\n' > assets/BUILD-SOURCES.tsv
+          verify_run() {
+            run_id=$1
+            revision=$2
+            test "$(gh api "$repo/actions/runs/$1" --jq '.head_sha + " " + .conclusion')" = "$2 success"
+          }
+          download() {
+            gh api "$repo/actions/artifacts/$1/zip" > "$2.zip"
+            printf '%s  %s.zip\n' "$3" "$2" | sha256sum -c -
+            unzip -tq "$2.zip"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$run_id" "$revision" "$1" "$2" "$3" >> assets/BUILD-SOURCES.tsv
+          }
+          verify_run 49115285104 a4d77ded012bc49e3846a3e385d9e2322dbfecc1
+          download 16677465226 observation-only-sample 69e5d5e69c9218c5993869396a7920d9d67987e00780790464c7a2d188e2b8be
+          download 16677425560 six-dof-sample 567e70af675011345f0e1a595052b2af9d6845e1fd4e69489bced1f06f42ae38
+          download 16677041877 simulation-checks 2a1d5e120b2b6ab6f2db03a717eeb3c4f248c89793bac7edf7606efc9c514f53
+          download 16676658527 offline-web-locked e5eb05d7661214bd42edeb1fc8d389146c8fee39b4489a16b0fa5d81cec238eb
+          download 16676054525 ubuntu22-humble ea8f3c596d307720b3a00818f66d871fce502f80dbef0f84fb7b9df514c96055
+          verify_run 49115871749 e067e94d5505f4d179585479ab30575684573737
+          download 16677032942 FMCW-Sim-Windows-x64 5f20d13fb8b3e3666ee4a2d19ab835b16c62a79fd1f082b686c800b5c5922113
+          verify_run 49117483526 7376dd87c1acb0fa507dc287caf0e49adbe332cc
+          download 16677930647 FMCW-Sim-SoftwareX f2b0f37a6a252e8ee07b80addb0dc61eb399611e6e679bc7093074c4866576f7
+          for f in observation-only-sample six-dof-sample simulation-checks; do
+            cp "$f.zip" assets/
+          done
+          unzip -p FMCW-Sim-Windows-x64.zip FMCW-Sim-Windows-x64.zip > assets/FMCW-Sim-Windows-x64.zip
+          echo "af599cd13392a89695dccea7fac5402e304f69ddba857c9f28ba04e45fb7a7ac  assets/FMCW-Sim-Windows-x64.zip" | sha256sum -c -
+          unzip -p ubuntu22-humble.zip FMCW-Sim-Ubuntu22-x86_64.tar.gz > assets/FMCW-Sim-Ubuntu22-x86_64.tar.gz
+          unzip -p offline-web-locked.zip FMCW-Sim-Vite.zip > assets/FMCW-Sim-Vite.zip
+          test "$(unzip -p FMCW-Sim-SoftwareX.zip revision.txt)" = "7376dd87c1acb0fa507dc287caf0e49adbe332cc"
+          for f in FMCW-Sim-SoftwareX.pdf FMCW-Sim-LaTeX.zip reproduce.zip; do
+            unzip -p FMCW-Sim-SoftwareX.zip "$f" > "assets/$f"
+          done
+          unzip -p FMCW-Sim-SoftwareX.zip SHA256SUMS > paper-checks.txt
+          (
+            cd assets
+            sha256sum -c ../paper-checks.txt
+            gzip -t FMCW-Sim-Ubuntu22-x86_64.tar.gz
+            for file in *.zip; do unzip -tq "$file"; done
+            sha256sum * > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+          cat > notes.md <<'NOTES'
+          FMCW-Sim 1.0.0-rc.1 | Research preview
+
+          [Launch the interactive preview](https://hsief.github.io/FMCW-simulator/next/) · [Windows quick start](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0-rc.1/docs/VERIFIED_KIT.zh-CN.md) · [实验结果](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0-rc.1/docs/p0/RESULTS.zh-CN.md) · [Reproduce the article](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0-rc.1/paper/README.md)
+
+          ## Getting started
+
+          - Windows x64 includes the C++ generators, local web application, verification scripts and a reference run. Install Python 3.11 or 3.12, extract the archive and run 1_CHECK.cmd. For 2_REPLAY.cmd install NumPy 1.26.4, SciPy 1.13.1 and the VC++ x64 runtime. Use 3_WEB.cmd to drive offline.
+          - The Ubuntu 22.04 x86_64 archive targets Linux or WSL. The separate Vite archive contains the browser application.
+          - Use observation-only-sample.zip for an external estimator. Keep six-dof-sample.zip separate for scoring. Both files refer to the same synthetic experiment.
+          - The SoftwareX PDF is a research manuscript for review. The LaTeX sources and reproduce.zip provide the figures, recorded-ray summary statistics, per-seed results and reference tests. Obtain original scans from the dataset provider for a full replay.
+
+          ## Evidence and scope
+
+          FMCW-Sim evaluates the first visible surface and its radial velocity at each firing time. A second implementation reconstructed 1,233,664 emissions. Experiments on 4,300,800 recorded Boreas-RT returns demonstrate how assigning the same residuals to different rays changes a velocity estimate. The recorded-ray experiments evaluate residual resynthesis. Transferring absolute estimator gains to hardware at the specified tolerance remains open.
+
+          [Native and browser validation](https://github.com/Hsief/FMCW-simulator/actions/runs/49115285104) · [Windows archive replay](https://github.com/Hsief/FMCW-simulator/actions/runs/49115871749) · [FMCW-LIO](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101) · [Paper and data checks](https://github.com/Hsief/FMCW-simulator/actions/runs/49117483526)
+
+          The simulator code is fixed at a4d77de. Windows packaging was verified at e067e94. The tagged source adds the article and public reproduction tables. See SHA256SUMS.txt for file integrity and BUILD-SOURCES.tsv for build identities. Project code is MIT licensed. Bundled assets and dependencies retain their [own terms](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0-rc.1/docs/RESOURCES.md).
+          NOTES
+          gh release create "$tag" assets/* --repo "$GITHUB_REPOSITORY" \
+            --target 7376dd87c1acb0fa507dc287caf0e49adbe332cc --prerelease --latest=false \
+            --title "FMCW-Sim v1.0.0-rc.1 · Research preview" --notes-file notes.md
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,url,assets --jq '{url, isPrerelease, files: [.assets[].name]}'
