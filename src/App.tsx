@@ -85,6 +85,7 @@ import {
   type RuntimePerformanceSnapshot,
   type WebGpuBackendCapability,
 } from './core/performance';
+import { stepDriveWindow } from './core/driveView';
 import { createZeroDrivingInput, initRapierPhysics, PhysicsWorldManager } from './core/physics';
 import { buildRouteTemplates, computeRouteAutopilotInput } from './core/routePlanner';
 import { applyLidarPreset } from './core/scanEngine';
@@ -270,9 +271,13 @@ export default function App() {
 
   // Mutable simulation engine refs (never stale inside setInterval/step callbacks)
   const chunkMgrRef = useRef<WorldChunkManager>(new WorldChunkManager(INITIAL_PRESET, 2026, WORLD_PRESET_META[INITIAL_PRESET].defaultDims));
-  const controllerRef = useRef<EgoTrajectoryController>(
-    new EgoTrajectoryController(WORLD_PRESET_META[INITIAL_PRESET].defaultWaypoints, true, INITIAL_PRESET, 0)
-  );
+  // Construct the long route spline only once, not on every HUD refresh.
+  const [controllerRef] = useState(() => ({
+    current: new EgoTrajectoryController(WORLD_PRESET_META[INITIAL_PRESET].defaultWaypoints, true, INITIAL_PRESET, 0)
+  }));
+  const driveSamplesRef = useRef<GroundTruthState[]>([]);
+  const chaseEnabledRef = useRef(false);
+  chaseEnabledRef.current = layers.cameraMode === 'third_person';
   const physicsMgrRef = useRef<PhysicsWorldManager | null>(null);
   const imuSimRef = useRef<ImuSimulator>(new ImuSimulator(createDefaultImuConfig()));
   const slamRef = useRef<SlamAlgorithm>(createSlamAlgorithm('lidar_imu_fusion'));
@@ -1384,9 +1389,8 @@ export default function App() {
 
       phys.beginFrameWindow();
       const substeps = scanSubsteps(fIdx, dt, phys.fixedDt);
-      phys.stepFixedSubsteps(substeps, driveInput);
-
-      const truth = phys.getEgoGroundTruthState(fIdx, tSec, true);
+      const {truth, samples} = stepDriveWindow(phys, substeps, driveInput, fIdx, tSec, dt, chaseEnabledRef.current);
+      driveSamplesRef.current = samples;
       const dynStates = phys.getDynamicObjectStates();
       const telemetry = phys.getTelemetry();
       setPhysicsTelemetry(telemetry);
@@ -1629,34 +1633,37 @@ export default function App() {
     prevEstPoseRef.current = out.pose;
   }, [lidarConfig, experimentMode, activeDataset, egoConfig, customObjects, scenePreset, worldDims.terrainAmplitudeM, reconstructedWorld, appendLog, captureRecordedFrame]);
 
+  const baseMs = 1000 / Math.max(1, lidarConfig.scanRateHz);
+  const targetMs = Math.max(22, Math.round(baseMs / Math.max(0.25, playbackSpeed)));
   // Non-overlapping simulation scheduler (never stacks ticks on software WebGL or heavy scenes; zero ray decimation)
   useEffect(() => {
     if (!isRunning) return;
     let cancelled = false;
     let timerId = 0;
-    const baseMs = 1000 / Math.max(1, lidarConfig.scanRateHz);
-    const targetMs = Math.max(22, Math.round(baseMs / Math.max(0.25, playbackSpeed)));
     const isSwGl =
       typeof document !== 'undefined' &&
       document.querySelector('canvas[data-software-gl="1"]') !== null;
 
+    const startup = isSwGl ? 180 : Math.min(40, targetMs);
+    let deadline = performance.now() + startup;
     const tick = () => {
       if (cancelled) return;
-      const t0 = performance.now();
       stepOneFrame();
-      const elapsed = performance.now() - t0;
-      const minYield = isSwGl ? 160 : 12;
-      const nextDelay = Math.max(minYield, Math.round(targetMs - elapsed));
+      const now = performance.now();
+      const minYield = isSwGl ? (chaseEnabledRef.current ? 32 : 160) : 12;
+      // Compensate for normal timer jitter, never queue a burst of late scans.
+      deadline = Math.max(now + minYield, deadline + targetMs);
+      const nextDelay = Math.round(deadline - now);
       if (!cancelled) {
         timerId = window.setTimeout(tick, nextDelay);
       }
     };
-    timerId = window.setTimeout(tick, isSwGl ? 180 : Math.min(40, targetMs));
+    timerId = window.setTimeout(tick, startup);
     return () => {
       cancelled = true;
       window.clearTimeout(timerId);
     };
-  }, [isRunning, playbackSpeed, lidarConfig.scanRateHz, stepOneFrame]);
+  }, [isRunning, targetMs, stepOneFrame]);
 
   // Handlers for scene preset switch, Dual Mode, Challenges, Project Share, object CRUD, local bridge
   // A model change also changes the LiDAR origin and the motion profile.
@@ -2188,6 +2195,8 @@ export default function App() {
           zenMode={true}
           onToggleZenMode={() => {}}
           simRunning={isRunning}
+          driveSamples={driveSamplesRef.current}
+          scanPeriodMs={targetMs}
           playMode={true}
           hideTerrain={isModeledSite(scenePreset)}
           onRenderFps={setRenderFps}
@@ -2673,6 +2682,8 @@ export default function App() {
                     zenMode={zenMode}
                     onToggleZenMode={() => setZenMode((v) => !v)}
                     simRunning={isRunning}
+                    driveSamples={driveSamplesRef.current}
+                    scanPeriodMs={targetMs}
                     hideTerrain={isModeledSite(scenePreset) || experimentMode !== 'synthetic_sim'}
                     onRenderFps={setRenderFps}
                     onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}

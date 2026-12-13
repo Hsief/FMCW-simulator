@@ -1,3 +1,4 @@
+import { DriveView, ChaseAngles } from '../core/driveView';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SoftwareViewport } from './SoftwareViewport';
@@ -82,6 +83,8 @@ export interface Viewport3DProps {
   zenMode: boolean;
   onToggleZenMode: () => void;
   simRunning: boolean;
+  driveSamples?: readonly GroundTruthState[];
+  scanPeriodMs?: number;
   hideTerrain?: boolean;
   playMode?: boolean;
   onRenderFps?: (fps: number) => void;
@@ -167,14 +170,23 @@ function buildRainStreaks(): THREE.LineSegments {
 
 // Keep recording, physics, and dataset workflows usable on machines with no WebGL 2.
 export function Viewport3D(props: Viewport3DProps) {
-  const [webgl] = useState(() => {
+  const [backend] = useState(() => {
     try {
-      const context = document.createElement('canvas').getContext('webgl2');
-      if (!context) return false;
-      context.getExtension('WEBGL_lose_context')?.loseContext();
-      return true;
-    } catch { return false; }
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return 'canvas';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      const gpu = String(gl.getParameter(param) ?? '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu) ? 'software' : 'gpu';
+    } catch { return 'canvas'; }
   });
+  // Dense hill meshes are exceptionally slow in emulated WebGL. The
+  // dedicated CPU rasterizer uses the same textured mesh in play mode.
+  const useCpuHill = backend === 'software' && props.playMode && isHillSite(props.scenePreset)
+    && props.layers.cameraMode === 'third_person' && props.layers.sceneMode === 'solid'
+    && new URLSearchParams(window.location.search).get('renderer') !== 'webgl';
+  const webgl = backend !== 'canvas' && !useCpuHill;
   const [rig, setRig] = useState<CarrierRig>();
   const [failed, setFailed] = useState<CarrierType>();
   const type = props.carrierType;
@@ -196,7 +208,7 @@ export function Viewport3D(props: Viewport3DProps) {
     && props.importedMeshes[id];
   return <>
     {webgl
-      ? <WebglViewport {...props} carrierRig={carrierRig} />
+      ? <WebglViewport {...props} carrierRig={carrierRig} softwareGl={backend === 'software'} />
       : <SoftwareViewport {...props} street={street || undefined} carrierRig={carrierRig} colorPoint={colorPoint} />}
     {!carrierRig && failed !== type && <span role="status" className="pointer-events-none absolute inset-x-0 bottom-28 text-center text-xs text-cyan-50">
       <span className="rounded bg-slate-950/80 px-3 py-1.5">{props.locale === 'zh' ? '正在载入载体模型…' : 'Loading carrier…'}</span>
@@ -208,7 +220,8 @@ export function Viewport3D(props: Viewport3DProps) {
 
 }
 
-const WebglViewport: React.FC<Viewport3DProps> = ({
+const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
+  softwareGl: isSoftwareGl,
   locale,
   scenePreset,
   worldDims,
@@ -239,6 +252,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   zenMode,
   onToggleZenMode,
   hideTerrain = false,
+  simRunning,
+  driveSamples,
+  scanPeriodMs = 100,
   playMode = false,
   onRenderFps,
   onAssetsHydrated,
@@ -256,6 +272,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   const controlsRef = useRef<OrbitControls | null>(null);
   const anisotropyRef = useRef<number>(4);
   const requestRenderRef = useRef<() => void>(() => {});
+  const [view] = useState(() => new DriveView());
+  const [angles] = useState(() => new ChaseAngles());
+  const chaseRunningRef = useRef(false);
+  const chaseDrawRef = useRef<((now: number) => boolean) | null>(null);
   const afterDrawRef = useRef<() => void>(() => {});
 
   // Lighting & Sky refs
@@ -322,16 +342,6 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     if (!el) return;
 
     THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
-
-    const isSoftwareGl = (() => {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) return true;
-      const ext = probe.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-      const gpuStr = String(probe.getParameter(param) ?? '');
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpuStr);
-    })();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -557,12 +567,13 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
             timeoutId = window.setTimeout(poll, 8);
           } else {
             if (sync) gl2.deleteSync(sync);
-            timeoutId = window.setTimeout(cb, 85);
+            if (chaseDrawRef.current) cb();
+            else timeoutId = window.setTimeout(cb, 85);
           }
         };
         timeoutId = window.setTimeout(poll, 8);
       } else {
-        timeoutId = window.setTimeout(cb, 90);
+        timeoutId = window.setTimeout(cb, chaseDrawRef.current ? 16 : 90);
       }
     };
 
@@ -570,7 +581,15 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       rafId = 0;
       if (disposed) return;
       renderDirty = false;
-      controls.update();
+      const chase = chaseDrawRef.current;
+      if (chase) renderDirty = chase(performance.now());
+      else controls.update();
+      if (isSoftwareGl) {
+        // Limit fill cost on software WebGL only. Pause restores full resolution.
+        const ratio = chase && chaseRunningRef.current
+          ? Math.min(1, Math.sqrt(260000 / Math.max(1, el.clientWidth * el.clientHeight))) : 1;
+        if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+      }
       if (waterMeshRef.current && waterMeshRef.current.visible) {
         const wMat = waterMeshRef.current.material as THREE.ShaderMaterial;
         if (wMat.uniforms?.uTime) {
@@ -830,6 +849,13 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     requestRenderRef.current();
   }, [scenePreset, worldDims.terrainAmplitudeM, worldDims.chunkSizeM, ox, oy, layers.sceneMode, hideTerrain, environment, cc0AssetVersion]);
 
+  // Move the complete scene as one on floating-origin shifts. Rebuilding
+  // all imported materials and meshes here stalls the first draw in a cell.
+  useEffect(() => {
+    staticGroupRef.current?.position.set(-ox, -oy, 0);
+    requestRenderRef.current();
+  }, [ox, oy]);
+
   // Rebuild static scene objects using high-fidelity PBR composite builders + real CC0 glTFs
   useEffect(() => {
     const group = staticGroupRef.current;
@@ -853,7 +879,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
     for (const obj of staticObjects) {
       const m = buildHighFidelityObjectMesh(obj, importedMeshes, opts);
-      m.position.set(obj.position.x - ox, obj.position.y - oy, obj.position.z);
+      m.position.set(obj.position.x, obj.position.y, obj.position.z);
       m.rotation.set(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z, 'ZYX');
       // Soft contact shading from the same ground plan as the route map.
       // Generated after mesh registration and isolated from all raycasts.
@@ -880,7 +906,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       group.add(m);
     }
     requestRenderRef.current();
-  }, [scenePreset, staticObjects, layers.sceneMode, ox, oy, importedMeshes, environment, cc0AssetVersion]);
+  }, [scenePreset, staticObjects, layers.sceneMode, importedMeshes, environment, cc0AssetVersion]);
 
   // Build / cache dynamic object meshes ONLY when actor list, sceneMode, or assets change (zero per-frame rebuilds!)
   useEffect(() => {
@@ -1102,36 +1128,46 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     const ez = egoTruth.pose.position.z;
     const q = egoTruth.pose.quaternion;
 
+    const chaseEnabled = drivingMode && layers.cameraMode === 'third_person';
+    chaseDrawRef.current = null;
+    chaseRunningRef.current = simRunning;
+    view.update(egoTruth, performance.now(), chaseEnabled && simRunning,
+      chaseEnabled ? [scenePreset, carrierType, scanPeriodMs].join('/') : '',
+      scanPeriodMs, driveSamples, chaseEnabled ? dynamicStates : undefined);
     if (egoGroup) {
       egoGroup.visible = layers.cameraMode !== 'first_person';
-      carrierRig?.pose(egoTruth, ox, oy);
+      if (!chaseEnabled) carrierRig?.pose(egoTruth, ox, oy);
     }
 
-    // Keep rain streaks, sky dome & blind-driving radar rings centered on Ego
-    if (skyDomeRef.current) {
-      skyDomeRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez : 0);
-    }
-    // Keep the shadow frustum on the vehicle as both the floating origin
-    // and the height of the road change. Preserve the world sun direction.
-    const sun = sunLightRef.current;
-    if (isHillSite(scenePreset) && sun?.userData.direction) {
-      const [a,b,c] = sun.userData.direction;
-      sun.target.position.set(ex,ey,ez);
-      sun.position.set(ex+a,ey+b,ez+c);
-    }
-    if (blindRadarGroupRef.current && blindRadarGroupRef.current.visible) {
-      blindRadarGroupRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez - 1.5 : Math.max(0, ez - 1.5));
-    }
-    if (rainLinesRef.current && rainLinesRef.current.visible) {
-      rainLinesRef.current.position.set(ex, ey, (isHillSite(scenePreset) ? ez - 2 : Math.max(0, ez - 2)) - ((egoTruth.frameIndex * 1.1) % 6));
-    }
+    const moveEnvironment = (ex: number, ey: number, ez: number) => {
+      // Keep rain streaks, sky dome & blind-driving radar rings centered on Ego
+      if (skyDomeRef.current) {
+        skyDomeRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez : 0);
+      }
+      // Keep the shadow frustum on the vehicle as both the floating origin
+      // and the height of the road change. Preserve the world sun direction.
+      const sun = sunLightRef.current;
+      if (isHillSite(scenePreset) && sun?.userData.direction) {
+        const [a,b,c] = sun.userData.direction;
+        sun.target.position.set(ex,ey,ez);
+        sun.position.set(ex+a,ey+b,ez+c);
+      }
+      if (blindRadarGroupRef.current && blindRadarGroupRef.current.visible) {
+        blindRadarGroupRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez - 1.5 : Math.max(0, ez - 1.5));
+      }
+      if (rainLinesRef.current && rainLinesRef.current.visible) {
+        rainLinesRef.current.position.set(ex, ey, (isHillSite(scenePreset) ? ez - 2 : Math.max(0, ez - 2)) - ((egoTruth.frameIndex * 1.1) % 6));
+      }
+    };
+    if (!chaseEnabled) moveEnvironment(ex, ey, ez);
 
     // Live FMCW point cloud + Doppler velocity vector field
     if (scanPoints) {
       scanPoints.visible = layers.showLiveScan && latestScan.length > 0;
       (scanPoints.material as THREE.PointsMaterial).size = layers.pointSize;
 
-      if (latestScan.length > 0) {
+      if (dopLine) dopLine.visible = false;
+      if (latestScan.length > 0 && (layers.showLiveScan || layers.showDopplerField)) {
         const n = latestScan.length;
         const pos = new Float32Array(n * 3);
         const col = new Float32Array(n * 3);
@@ -1301,25 +1337,48 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
           eyeZ + lookFwd.z * 26 + lookPitch * 14
         );
       } else if (camMode === 'third_person') {
-        const chase = chaseView(carrierType, scenePreset, ez, lookPitch);
-        const desiredPos = new THREE.Vector3(
-          ex - lookFwd.x * chase.distance, ey - lookFwd.y * chase.distance, chase.eyeZ
-        );
-        const desiredTarget = new THREE.Vector3(
-          ex + lookFwd.x * chase.ahead, ey + lookFwd.y * chase.ahead, chase.targetZ
-        );
-        if (isHillSite(scenePreset)) {
-          desiredPos.z -= lookFwd.z * chase.distance;
-          desiredTarget.z += lookFwd.z * chase.ahead;
-          const floor = evaluateTerrainHeight(scenePreset,desiredPos.x+ox,desiredPos.y+oy,0);
-          if (Number.isFinite(floor)) desiredPos.z = Math.max(desiredPos.z,floor+.45);
-        }
-        if (modeChanged || ctxChanged) {
-          camera.position.copy(desiredPos);
-          controls.target.copy(desiredTarget);
+        const hill = isHillSite(scenePreset);
+        const orient = new THREE.Quaternion();
+        const forward = new THREE.Vector3();
+        const updateBoom = (x: number, y: number, z: number, yaw: number, slope: number) => {
+          const look = yaw + (drivingMode ? freeLookRef.current.yaw : 0);
+          const chase = chaseView(carrierType, scenePreset, z, drivingMode ? freeLookRef.current.pitch : 0);
+          const dx = Math.cos(look) * Math.cos(slope);
+          const dy = Math.sin(look) * Math.cos(slope);
+          const dz = Math.sin(slope);
+          camera.position.set(x - dx * chase.distance, y - dy * chase.distance, chase.eyeZ - dz * chase.distance);
+          controls.target.set(x + dx * chase.ahead, y + dy * chase.ahead, chase.targetZ + dz * chase.ahead);
+          if (hill) {
+            const floor = evaluateTerrainHeight(scenePreset, camera.position.x + ox, camera.position.y + oy, 0);
+            if (Number.isFinite(floor)) camera.position.z = Math.max(camera.position.z, floor + .45);
+          }
+        };
+        if (chaseEnabled) {
+          // A single visual clock owns car, traffic, camera and shadows.
+          // Lidar/SLAM overlays above retain their acquisition coordinates.
+          chaseDrawRef.current = (now) => {
+            const visual = view.sample(now);
+            carrierRig?.pose(visual, ox, oy);
+            const p = visual.pose.position;
+            const r = (visual.carrierPose ?? visual.pose).quaternion;
+            forward.set(1, 0, 0).applyQuaternion(orient.set(r.x, r.y, r.z, r.w));
+            angles.update(now, view.generation, Math.atan2(forward.y, forward.x),
+              hill ? Math.atan2(forward.z, Math.hypot(forward.x, forward.y)) : 0);
+            updateBoom(p.x - ox, p.y - oy, p.z, angles.yaw, angles.slope);
+            camera.lookAt(controls.target);
+            moveEnvironment(p.x - ox, p.y - oy, p.z);
+            view.actorsAtCursor((id, from, to, t) => {
+              const m = dynamicMeshMapRef.current.get(id);
+              if (!m) return;
+              const a = from.pose.position, b = to.pose.position;
+              m.position.set(a.x + t*(b.x-a.x) - ox, a.y + t*(b.y-a.y) - oy, a.z + t*(b.z-a.z));
+              const u = from.pose.quaternion, v = to.pose.quaternion;
+              m.quaternion.set(u.x,u.y,u.z,u.w).slerp(orient.set(v.x,v.y,v.z,v.w),t);
+            });
+            return view.active;
+          };
         } else {
-          camera.position.lerp(desiredPos, 0.35);
-          controls.target.lerp(desiredTarget, 0.45);
+          updateBoom(ex, ey, ez, Math.atan2(fwd.y, fwd.x), hill ? Math.atan2(fwd.z, Math.hypot(fwd.x, fwd.y)) : 0);
         }
       } else if (camMode === 'lidar_view') {
         const chase = chaseView(carrierType, scenePreset, ez, lookPitch, true);
@@ -1337,6 +1396,12 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     afterDrawRef.current();
   }, [
     egoTruth,
+    simRunning,
+    driveSamples,
+    scanPeriodMs,
+    dynamicStates,
+    view,
+    angles,
     latestScan,
     latestSlamOutput,
     sampledRaysWorld,

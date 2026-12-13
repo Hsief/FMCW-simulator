@@ -4,6 +4,7 @@ import { Box, Crosshair, Layers, Minus, Plus, ScanLine } from 'lucide-react';
 import * as THREE from 'three';
 import { StreetRasterizer } from '../core/softwareStreet';
 import { chaseView } from '../core/carrierMesh';
+import { ChaseAngles, DriveView } from '../core/driveView';
 import { hillRoute, isHillSite } from '../core/hillSites';
 import { MeshBvhRegistry } from '../core/meshBvh';
 import { evaluateTerrainHeight } from '../core/world';
@@ -238,29 +239,39 @@ class StreetView {
   private readonly back = document.createElement('canvas');
   private readonly point = new THREE.Vector3();
   private readonly terrain?: THREE.MeshStandardMaterial;
+  private readonly angles = new ChaseAngles();
   private lastKey = '';
 
-  constructor(readonly root: THREE.Object3D, readonly width: number, readonly height: number, readonly carrier: Props['carrierType']) {
+  constructor(readonly root: THREE.Object3D, readonly width: number, readonly height: number, readonly carrier: Props['carrierType'], readonly cruising: boolean) {
     const terrain = root.getObjectByName('hill-terrain') as THREE.Mesh | undefined;
     if (terrain?.material instanceof THREE.MeshStandardMaterial) this.terrain = terrain.material;
-    const scale = Math.min(1, 1200 / width, 720 / height);
+    const scale = cruising ? Math.min(1, 640 / width, 384 / height) : Math.min(1, 1200 / width, 720 / height);
     this.back.width = Math.max(1, Math.round(width * scale));
     this.back.height = Math.max(1, Math.round(height * scale));
     this.raster = new StreetRasterizer(this.back.width, this.back.height);
   }
 
-  draw(ctx: Drawing, props: Props) {
-    const { position: pos, quaternion: q } = props.egoTruth.pose;
+  draw(ctx: Drawing, props: Props, now: number, look: {yaw:number; pitch:number}, drive?: DriveView) {
+    const display = drive?.sample(now) ?? props.egoTruth;
+    const pos = display.pose.position;
+    const q = drive ? (display.carrierPose ?? display.pose).quaternion : display.pose.quaternion;
     const mode = props.layers.cameraMode, light = props.environment.timeOfDay;
-    const key = [props.carrierRig?.group.uuid, this.terrain?.version, mode, light, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
+    const key = [props.carrierRig?.group.uuid, this.terrain?.version, mode, light, look.yaw, look.pitch, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
     if (this.lastKey !== key) {
       const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+      if (drive) {
+        const slope = isHillSite(props.scenePreset) ? Math.atan2(fwd.z, Math.hypot(fwd.x, fwd.y)) : 0;
+        this.angles.update(now, drive.generation, Math.atan2(fwd.y, fwd.x), slope);
+        const horizontal = Math.cos(this.angles.slope);
+        const heading = this.angles.yaw + look.yaw;
+        fwd.set(Math.cos(heading) * horizontal, Math.sin(heading) * horizontal, Math.sin(this.angles.slope));
+      }
       const eye = new THREE.Vector3().copy(pos), target = eye.clone();
       if (mode === 'first_person') {
         eye.addScaledVector(fwd, .55); eye.z -= .18;
         target.copy(eye).addScaledVector(fwd, 26);
       } else {
-        const chase = chaseView(this.carrier, props.scenePreset, pos.z, 0, mode === 'lidar_view');
+        const chase = chaseView(this.carrier, props.scenePreset, pos.z, drive ? look.pitch : 0, mode === 'lidar_view');
         eye.addScaledVector(fwd, -chase.distance);
         eye.z = chase.eyeZ;
         target.addScaledVector(fwd, chase.ahead);
@@ -275,13 +286,14 @@ class StreetView {
       this.raster.begin(eye, target, light);
       this.raster.draw(this.root);
       if (mode !== 'first_person' && props.carrierRig) {
-        props.carrierRig.pose(props.egoTruth);
+        props.carrierRig.pose(display);
         this.raster.draw(props.carrierRig.group);
       }
       this.back.getContext('2d')!.putImageData(this.raster.pixels, 0, 0);
       this.lastKey = key;
     }
     ctx.drawImage(this.back, 0, 0, this.width, this.height);
+    // Keep observations at their committed scan pose, even between scans.
     drawLayers(ctx, props, (p, checkVisibility) => {
       const v = this.raster.project(this.point.copy(p), checkVisibility);
       return v && { x: v.x * this.width / this.back.width, y: v.y * this.height / this.back.height };
@@ -296,6 +308,7 @@ export function SoftwareViewport(props: Props) {
   const view = useRef<View | null>(null);
   const [scale, setScale] = useState(7);
   const [center, setCenter] = useState<XY | null>(null);
+  const look = useRef({yaw:0, pitch:0, pointer:-1, x:0, y:0, dirty:false});
   const pan = useRef<{ from: XY; center: XY; moved: boolean } | null>(null);
   const perspective = !!street && !routePickMode && layers.sceneMode === 'solid'
     && ['third_person', 'first_person', 'lidar_view'].includes(layers.cameraMode);
@@ -306,6 +319,9 @@ export function SoftwareViewport(props: Props) {
     const ctx = surface.getContext('2d');
     if (!ctx) return;
     let streetView: StreetView | undefined;
+    let drive: DriveView | undefined;
+    let received: typeof latest.current | undefined;
+    let motionUntil = -Infinity;
     let frame = 0, renders = 0, start = performance.now(), lastDraw = -Infinity;
     let rendered: typeof latest.current | undefined;
     const resize = new ResizeObserver(() => { rendered = undefined; });
@@ -314,21 +330,45 @@ export function SoftwareViewport(props: Props) {
       frame = requestAnimationFrame(refresh);
       const current = latest.current;
       const { props: p, scale, center, perspective } = current;
-      if (rendered === current || now - lastDraw < (perspective ? 100 : 32)) return;
+      if (received !== current) {
+        received = current;
+        if (perspective && p.layers.cameraMode === 'third_person' && p.drivingMode) {
+          drive ??= new DriveView();
+          const period = p.scanPeriodMs ?? 100;
+          const generation = drive.generation;
+          const moving = drive.update(p.egoTruth, now, p.simRunning, [p.scenePreset, p.carrierType, period].join('/'), period, p.driveSamples);
+          // Keep one size between scans. Restore full detail on stop, pause or teleport.
+          // A slow raster can miss a scan. Clearing interpolation on a gap
+          // should not promote an already moving vehicle to the idle resolution.
+          const speed = p.egoTruth.velocityBody;
+          if (moving || (p.simRunning && Math.hypot(speed.x, speed.y, speed.z) > .15)) {
+            motionUntil = now + Math.max(350, 2 * period);
+          }
+          else if (!p.simRunning || drive.generation !== generation) motionUntil = -Infinity;
+        } else {
+          drive = undefined;
+          motionUntil = -Infinity;
+        }
+      }
+      const cruising = now < motionUntil;
+      if (!look.current.dirty && rendered === current && !drive?.active && !!streetView?.cruising === cruising) return;
+      if (now - lastDraw < (cruising ? 24 : perspective ? 100 : 32)) return;
       const width = surface.clientWidth, height = surface.clientHeight;
       if (!width || !height) return;
       rendered = current;
       lastDraw = now;
+      if (!perspective) look.current.dirty = false;
       const dpr = perspective ? 1 : Math.min(2, window.devicePixelRatio || 1);
       const w = Math.round(width * dpr), h = Math.round(height * dpr);
       if (surface.width !== w || surface.height !== h) { surface.width = w; surface.height = h; }
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (perspective && p.street) {
         view.current = null;
-        if (streetView?.root !== p.street || streetView.width !== width || streetView.height !== height || streetView.carrier !== p.carrierType) {
-          streetView = new StreetView(p.street, width, height, p.carrierType);
+        if (streetView?.root !== p.street || streetView.width !== width || streetView.height !== height || streetView.carrier !== p.carrierType || streetView.cruising !== cruising) {
+          streetView = new StreetView(p.street, width, height, p.carrierType, cruising);
         }
-        streetView.draw(ctx!, p);
+        streetView.draw(ctx!, p, now, look.current, drive);
+        look.current.dirty = false;
       } else {
         streetView = undefined;
         const v = { width, height, dpr, scale, center: center ?? p.egoTruth.pose.position };
@@ -354,13 +394,31 @@ export function SoftwareViewport(props: Props) {
     <canvas ref={canvas} data-software-gl="1" aria-label={label}
       className={'block h-full w-full touch-none ' + (perspective ? '' : routePickMode ? 'cursor-crosshair' : 'cursor-grab')}
       onWheel={e => { if (!perspective) zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2); }}
+      onDoubleClick={() => {
+        if (perspective) Object.assign(look.current, {yaw:0, pitch:0, dirty:true});
+      }}
       onPointerDown={e => {
+        if (perspective && layers.cameraMode === 'third_person' && props.drivingMode && e.button === 0) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          Object.assign(look.current, {pointer:e.pointerId, x:e.clientX, y:e.clientY});
+          return;
+        }
         const v = view.current;
         if (!v) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         pan.current = { from: { x: e.clientX, y: e.clientY }, center: v.center, moved: false };
       }}
+      onLostPointerCapture={() => { look.current.pointer = -1; }}
       onPointerMove={e => {
+        const l = look.current;
+        if (l.pointer === e.pointerId && perspective) {
+          l.yaw -= (e.clientX-l.x)*.0055;
+          l.pitch = clamp(l.pitch + (e.clientY-l.y)*.004,-.55,.65);
+          l.x = e.clientX;
+          l.y = e.clientY;
+          l.dirty = true;
+          return;
+        }
         const v = view.current, drag = pan.current;
         if (!drag || !v) return;
         const dx = e.clientX - drag.from.x, dy = e.clientY - drag.from.y;
