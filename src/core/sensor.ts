@@ -57,6 +57,10 @@ import type {
   Vec3,
 } from './types';
 
+// Explicit research entry point. The legacy stateful IMU below keeps its clock.
+export { simulateCanonicalImu, imuBodyFromTrajectory, canonicalImuCalibration, NATIVE_GRAVITY_MPS2 } from './imuParity';
+export type { ImuWindow, ImuBodyState } from './imuParity';
+
 export interface RayHit {
   range: number;
   pointWorld: Vec3;

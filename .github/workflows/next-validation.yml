@@ -35,6 +35,7 @@ jobs:
           build/fmcw_optics
           python -m unittest discover -s research -v
           python research/validate_native.py build/fmcw_dataset --threads 2
+          python cpp_core/tests/check_pose_track.py build/fmcw_dataset --threads 2
           build/fmcw_dataset --out example-data --scene dynamic --frames 30 --level 1 --threads 2
           python research/kit.py run example-data metrics --tof-icp --ablation --lag 10
           python bridge/test_bridge.py
@@ -50,6 +51,14 @@ jobs:
           node --import tsx scripts/parity.ts build/fmcw_parity
           mkdir -p evidence
           node --import tsx scripts/site_parity.ts build/fmcw_site_parity evidence/t04
+          set -o pipefail
+          node --import tsx scripts/imu_parity.ts build/fmcw_imu_parity | tee evidence/imu.log
+          for site in alpine_pass ridge_loop; do
+            target="$RUNNER_TEMP/$site"
+            node --import tsx scripts/export_site.ts "$site" "$target" build/fmcw_dataset
+            mkdir -p "evidence/$site"
+            cp "$target"/{manifest,report}.json "evidence/$site/"
+          done
           bun run build
           python scripts/package_preview.py FMCW-Sim-Vite.zip
       - name: Browser and cross-runtime data flow
@@ -71,6 +80,30 @@ jobs:
         with:
           name: offline-web-locked
           path: FMCW-Sim-Vite.zip
+          retention-days: 14
+      - name: Paired Doppler ablation and external SE(3) odometry
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -eo pipefail
+          python -m pip install 'numpy==1.26.4' 'scipy==1.13.1' 'kiss-icp==1.3.0' 'open3d-cpu==0.19.0'
+          python research/controlled.py --native build/fmcw_dataset --out evidence/controlled
+          cat evidence/controlled/summary.csv
+          build/fmcw_dataset --trajectory slalom --frames 150 --rate 10 --scene street --columns 180 --threads 2 --out slalom
+          build/fmcw_dataset --site-mesh "$RUNNER_TEMP/alpine_pass/site.ply" --trajectory-csv "$RUNNER_TEMP/alpine_pass/trajectory.csv" --frames 150 --rate 10 --columns 180 --threads 2 --out hill
+          for dataset in slalom hill; do
+            for deskew in causal raw; do
+              flags=()
+              if [[ "$deskew" == raw ]]; then flags+=(--no-deskew); fi
+              python research/external_odometry.py "$dataset" "evidence/$dataset-$deskew" --methods kiss gicp plane --lag 10 "${flags[@]}"
+            done
+          done
+          python -m pip freeze > evidence/requirements-linux.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: six-dof-sample
+          path: slalom/
           retention-days: 14
       - name: Save test evidence
         if: always()
@@ -211,7 +244,7 @@ jobs:
           python3 research/ros2_export.py paired example-bag
           ros2 bag info example-bag
           mkdir -p release
-          cp build/{main_smoke,fmcw_dataset,fmcw_parity,fmcw_optics,fmcw_site_parity} LICENSE release/
+          cp build/{main_smoke,fmcw_dataset,fmcw_parity,fmcw_optics,fmcw_site_parity,fmcw_imu_parity} LICENSE release/
           cp /usr/share/doc/libeigen3-dev/copyright release/Eigen-notices
           cp -r research docs/RESEARCH_KIT.md docs/SPEC_CONTRACT.md release/
           tar czf FMCW-Sim-Ubuntu22-x86_64.tar.gz -C release .

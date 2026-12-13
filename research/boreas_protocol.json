@@ -1,0 +1,15 @@
+{
+  "version": "boreas-residual-v1",
+  "training": ["boreas-2024-12-04-14-28","boreas-2024-12-04-14-44"],
+  "evaluation": {
+    "highway_cross_day": ["boreas-2024-12-10-12-24","boreas-2024-12-10-12-56"],
+    "tunnel_same_day": ["boreas-2024-12-04-14-38","boreas-2024-12-04-14-50"]
+  },
+  "sampling": {"frames":300,"sample_per_scan":1024,"start_fraction":0.30,"context_scans":5,"seed":20261213},
+  "seeds": [17,29,43,61,83],
+  "fixed_sigma": 0.1,
+  "features": ["range","quality","reflectivity","speed","omega"],
+  "bins": [4,4,4,2,2],
+  "min_cell": 200,
+  "quantiles": 2048
+}

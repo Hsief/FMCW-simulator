@@ -55,15 +55,21 @@ def run(source, output, *, tof_icp=False, ablation=False, export=True, lag=1):
         status["scores"] = None
         if not status["failures"]:
             est = rows(output / mode / "estimate.csv", POSE)
-            if mode == "irls":
+            # The diagnostic map reconstructs points using a fixed
+            # orientation. It does not apply to an imported or slalom path.
+            if mode == "irls" and config.get("trajectory", "straight") == "straight":
                 trajectory = est
             status["scores"] = pose_scores(ref, est, lag)
             export_path(output / mode / "estimate", est)
     predictions = None if runs["irls"]["failures"] else output / "irls" / "predictions.csv"
     observations = observation_scores(source, n, output / "clouds" if export else None,
                                       predictions, trajectory, config.get("p_BL"))
+    if config.get("trajectory", "straight") != "straight":
+        observations["map_exclusion"] = "fixed-orientation diagnostic is invalid on rotating paths"
+        for status in runs.values():
+            status["scope"] = "translation-only baseline; rotation is not estimated"
     inputs = ["config.json", "obs.csv", "tof.csv", "truth.csv", "imu.csv", "poses.csv"]
-    inputs += [name for name in ("actors.csv", "rays.csv") if (source / name).is_file()]
+    inputs += [name for name in ("actors.csv", "rays.csv", "trajectory.csv") if (source / name).is_file()]
     result = {"version": "native-eval-v1", "config": config,
               "inputs_sha256": {name: digest(source / name) for name in inputs},
               "python": sys.version.split()[0], "numpy": np.__version__,

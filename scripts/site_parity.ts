@@ -12,22 +12,9 @@ import { loadModeledSite } from '../src/core/modeledSites';
 import { generateScanSchedule } from '../src/core/scanEngine';
 import { createDefaultEgoConfig, createDefaultLidarConfig } from '../src/core/scenes';
 import { simulateFmcwScan } from '../src/core/sensor';
-import type { FmcwLidarConfig, GroundTruthState, TriMeshData } from '../src/core/types';
+import type { FmcwLidarConfig, GroundTruthState } from '../src/core/types';
 
-function ply({ vertices, indices }: TriMeshData) {
-  const header = Buffer.from(['ply','format binary_little_endian 1.0','comment fmcw-site-v1 ENU metres',
-    'element vertex ' + vertices.length/3,'property float x','property float y','property float z',
-    'element face ' + indices.length/3,'property list uchar uint vertex_indices','end_header',''].join('\n'));
-  const data = Buffer.alloc(header.length + vertices.length*4 + indices.length/3*13);
-  let o = header.copy(data);
-  for (const x of vertices) o = data.writeFloatLE(x,o);
-  for (let i=0; i<indices.length; ++i) {
-    if (i % 3 === 0) o = data.writeUInt8(3,o);
-    o = data.writeUInt32LE(indices[i],o);
-  }
-  assert.equal(o,data.length);
-  return data;
-}
+import { ply } from './export_site_ply';
 
 const executable = process.argv[2];
 if (!executable) throw new Error('Supply fmcw_site_parity executable path and optionally a new output directory.');

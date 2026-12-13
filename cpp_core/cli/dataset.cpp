@@ -1,4 +1,7 @@
 #include "fmcwsim/measurement.hpp"
+#include "fmcwsim/pose_track.hpp"
+#include "fmcwsim/site_io.hpp"
+#include <memory>
 #include "fmcwsim/simulator.hpp"
 
 #include <array>
@@ -21,6 +24,8 @@ constexpr unsigned rings = 16;
 constexpr unsigned maxRays = 1048576;
 constexpr auto usage =
     "fmcw_dataset --out NEW_DIR [--frames 30] [--scene street|tunnel|dynamic]\n"
+    "  [--site-mesh FILE.ply instead of --scene] [--trajectory straight|slalom | --trajectory-csv FILE.csv]\n"
+    "  Pose header t,x,y,z,qx,qy,qz,qw (world-from-body, relative seconds).\n"
     "  [--columns 180] [--pattern rotating|grid|risley] or [--rays FILE.csv]\n"
     "  [--rate 10] [--level 0|1] [--seed 42] [--threads 1] [--sync SECONDS]\n"
     "  Level 1: --range-sigma --doppler-sigma --correlation --dropout --outliers\n"
@@ -39,7 +44,8 @@ T number(const std::string& s, const std::string& name) {
 }
 
 struct Options {
-    fs::path out, custom;
+    fs::path out, custom, track, siteMesh;
+    std::string trajectory = "straight";
     std::string scene = "street", pattern = "rotating";
     unsigned frames = 30, columns = 180, level = 0;
     double rate = 10.0;
@@ -74,6 +80,9 @@ Options parse(int argc, char** argv) {
             throw std::invalid_argument("missing value for " + key);
         if (key == "--out") c.out = value;
         else if (key == "--scene") c.scene = value;
+        else if (key == "--trajectory") c.trajectory = value;
+        else if (key == "--trajectory-csv") c.track = value;
+        else if (key == "--site-mesh") c.siteMesh = value;
         else if (key == "--pattern") c.pattern = value;
         else if (key == "--rays") c.custom = value;
         else if (key == "--frames") c.frames = number<unsigned>(value, key);
@@ -90,6 +99,16 @@ Options parse(int argc, char** argv) {
         throw std::invalid_argument("--out must name a new directory");
     if (c.scene != "street" && c.scene != "dynamic" && c.scene != "tunnel")
         throw std::invalid_argument("unknown scene");
+    if (!c.siteMesh.empty()) {
+        if (seen.count("--scene")) throw std::invalid_argument("--site-mesh replaces --scene");
+        c.scene = "site_mesh";
+    }
+    if (!c.track.empty()) {
+        if (seen.count("--trajectory")) throw std::invalid_argument("--trajectory-csv replaces --trajectory");
+        c.trajectory = "pose_csv";
+    } else if (c.trajectory != "straight" && c.trajectory != "slalom") {
+        throw std::invalid_argument("unknown trajectory");
+    }
     if (c.pattern != "rotating" && c.pattern != "grid" && c.pattern != "risley")
         throw std::invalid_argument("unknown scan pattern");
     if (!c.custom.empty()) {
@@ -159,6 +178,10 @@ struct World {
 // A metric fixture. All details are surfaces in the same LiDAR acceleration structure.
 World road(const Options& c) {
     World world;
+    if (!c.siteMesh.empty()) {
+        world.scene.mesh = SAHBVH(loadSiteMesh(c.siteMesh));
+        return world;
+    }
     TriangleMesh mesh;
     const double left = -310, right = c.frames*5.0/c.rate + 310;
     mesh.addQuad({left,-12,0}, {right,-12,0}, {right,12,0}, {left,12,0}, 1);
@@ -267,7 +290,9 @@ void metadata(Options& c, const ScanTable& table) {
         << ", \"threads\": " << c.threads << ", \"sign\": 1,\n"
         << "  \"world\": \"ENU\", \"body\": \"FLU\", \"sensor\": \"FLU\",\n"
         << "  \"p_BL\": [0,0,1.65], \"R_BL\": [[1,0,0],[0,1,0],[0,0,1]],\n"
-        << "  \"speed_mps\": 5, \"imu_hz\": " << c.sim.imu_hz << ", \"dt_sync\": " << c.sim.dt_sync
+        << "  \"trajectory\": \"" << c.trajectory << "\",\n"
+        << "  \"speed_mps\": " << (c.trajectory == "straight" ? "5" : "null")
+        << ", \"imu_hz\": " << c.sim.imu_hz << ", \"dt_sync\": " << c.sim.dt_sync
         << ", \"min_range\": " << c.sim.min_range << ", \"max_range\": " << c.sim.max_range;
     for (const auto& entry : c.parameters())
         out << ",\n  \"" << entry.first.substr(2) << "\": " << *entry.second;
@@ -286,9 +311,22 @@ int main(int argc, char** argv) try {
     MeasurementModel model(c.noise);
     auto table = scanner(c);
     const double period = table.period();
+    std::unique_ptr<ITrajectorySE3> motion;
+    if (!c.track.empty()) {
+        std::ifstream input(c.track,std::ios::binary);
+        auto track = std::make_unique<PoseTrack>(input);
+        track->requireSupport(c.frames/c.rate,c.sim.dt_sync);
+        motion = std::move(track);
+    } else if (c.trajectory == "slalom") {
+        motion = std::make_unique<SlalomTrajectory>();
+    } else {
+        motion = std::make_unique<AnalyticTrajectorySE3>(
+            AnalyticTrajectorySE3::constantVelocity(Vec3::Zero(),{5,0,0}));
+    }
+    const auto& body = *motion;
     const auto world = road(c);
-    const auto body = AnalyticTrajectorySE3::constantVelocity(Vec3::Zero(),{5,0,0});
     if (!fs::create_directories(c.out)) throw std::runtime_error("output directory already exists");
+    if (!c.track.empty()) fs::copy_file(c.track,c.out/"trajectory.csv");
     Csv obs(c.out/"obs.csv","frame,ray_id,ring,dt_scan,x,y,z,range,doppler");
     Csv tof(c.out/"tof.csv","frame,ray_id,ring,dt_scan,x,y,z,range");
     Csv truth(c.out/"truth.csv","frame,ray_id,ring,dt_scan,t_emit,x,y,z,range,doppler,hit_x_W,hit_y_W,hit_z_W,object_id,is_dynamic,vx,vy,vz");
@@ -308,7 +346,9 @@ int main(int argc, char** argv) try {
         const auto frame = sim.simulate(world.scene,body,table,t,i,c.threads);
         const auto measured = model.observe(frame,i);
         const auto state = body.evaluate(t);
-        poses.row(i,t,state.p_WB.x(),state.p_WB.y(),state.p_WB.z(),0,0,0,1,
+        const Eigen::Quaterniond orientation(state.R_WB);
+        poses.row(i,t,state.p_WB.x(),state.p_WB.y(),state.p_WB.z(),
+                  orientation.x(),orientation.y(),orientation.z(),orientation.w(),
                   state.v_WB_W.x(),state.v_WB_W.y(),state.v_WB_W.z());
         for (const auto& actor : world.actors) {
             const auto s = actor.second->evaluate(t);
