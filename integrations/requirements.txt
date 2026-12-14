@@ -1,0 +1,8 @@
+# Python >= 3.11. Install in a venv; no ROS packages are installed here.
+numpy==2.3.5
+scipy==1.17.0
+scikit-learn==1.6.1
+hdbscan==0.8.40
+open3d==0.19.0
+# The authors' actual NumPy implementation, not a local reimplementation.
+dynamic-icp @ git+https://github.com/JMUWRobotics/Dynamic-ICP.git@4e01713e6c74df20dd1ce9c7bebad268f1f96168

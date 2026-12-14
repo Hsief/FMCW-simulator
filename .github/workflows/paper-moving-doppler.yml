@@ -1,0 +1,43 @@
+name: Paper Moving LiDAR Velocity Captures
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Build simulator
+        run: |
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run build
+      - name: Install browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/paper-browser" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/paper-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Drive carrier and record paired velocity-color screenshots
+        env:
+          FMCW_PREVIEW_URL: http://127.0.0.1:4173/
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/paper-browser/node_modules"
+          bun run preview --port 4173 --host 127.0.0.1 --strictPort > /tmp/preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused "$FMCW_PREVIEW_URL" -o /dev/null
+          node scripts/capture_paper_velocity.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-moving-doppler
+          path: paper_velocity/
+          retention-days: 14

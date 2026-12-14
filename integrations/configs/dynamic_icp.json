@@ -1,0 +1,7 @@
+{
+  "output_map": "outputs/dynamic_icp/map.ply",
+  "output_manifest": "outputs/dynamic_icp/map.ply.run.json",
+  "map_voxel_size": 0.15,
+  "sensor_id": "fmcw_main",
+  "config": {}
+}

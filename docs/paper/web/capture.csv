@@ -1,0 +1,3 @@
+key,starts_utc,duration_s,triggers,near_trigger_over_100ms,gaps,draw_hz,p50_ms,p95_ms,p99_ms,max_ms,over_50_ms,over_100_ms,stationary_pct,px_p95,px_p99,px_max,held_shift_px1,range_delta_max_m,large_steps,large_steps_px_max,sha256
+with-images,2026-12-13T14:12:53.184Z,193.5795,4,5,26855,138.753,5.6,27.0,31.7,231.2,5,5,0.0,0.00078,0.00257,0.01089,0,0.00072,10,0.00047,eadc9b20e3708b7590e853925a9f1693255c51dfe6b541d7bb61f8cd99965f00
+no-images,2026-12-13T14:16:16.302Z,192.194,4,1,25980,135.182,5.6,28.0,33.1,194.0,4,2,0.0,0.00084,0.00269,0.02394,0,0.00154,10,0.00064,8e027c13d2d350fb9310b58d2a8e03895dff6af3e107e01193eb000fbb6e6738

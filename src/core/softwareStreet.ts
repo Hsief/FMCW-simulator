@@ -3,15 +3,50 @@ import * as THREE from 'three';
 /** A CPU-only fallback for viewers without WebGL 2. Renders actual authored
  * faces, base colors and texture coordinates, never a picture of the street.
  * The sensor and physics pipelines are independent of these preview pixels. */
-interface Pixels { w: number; h: number; rgba: Uint8ClampedArray }
-interface Vertex { x: number; y: number; d: number; u: number; v: number; l: number }
+interface Pixels { w: number; h: number; rgba: Uint8ClampedArray | Uint8Array; version: number }
+interface Vertex { x: number; y: number; d: number; u: number; v: number; r: number; g: number; b: number }
 const textureCache = new WeakMap<THREE.Texture, Pixels>();
+type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+const colorCache = new WeakMap<Attribute, { rgb: Float32Array; version: number }>();
 const near = 0.18;
+const stride = 8;
+
+// Match the existing sRGB material and canvas factors. Decode normalized
+// integer attributes through getX/Y/Z once, not in every projected frame.
+function displayColors(color: Attribute) {
+  const version = 'data' in color ? color.data.version : color.version;
+  const known = colorCache.get(color);
+  if (known?.version === version) return known.rgb;
+  const rgb = new Float32Array(color.count * 3);
+  const tint = new THREE.Color();
+  for (let i = 0; i < color.count; i++) {
+    tint.setRGB(color.getX(i), color.getY(i), color.getZ(i)).convertLinearToSRGB().toArray(rgb, 3*i);
+  }
+  colorCache.set(color, { rgb, version });
+  return rgb;
+}
+
+const srgbBytes = Uint8ClampedArray.from({ length: 256 }, (_, i) => {
+  const c = i / 255;
+  return 255 * (c <= .0031308 ? 12.92*c : 1.055*c**(1/2.4) - .055);
+});
 
 function texturePixels(texture: THREE.Texture | null): Pixels | undefined {
   if (!texture?.image) return;
   const known = textureCache.get(texture);
-  if (known) return known;
+  const { version } = texture;
+  if (known?.version === version) return known;
+  if ((texture as THREE.DataTexture).isDataTexture) {
+    // DataTexture.image is a typed array descriptor, never a CanvasImageSource.
+    const { width: w, height: h, data } = (texture as THREE.DataTexture).image;
+    if (!(data instanceof Uint8Array || data instanceof Uint8ClampedArray)
+      || texture.format !== THREE.RGBAFormat || data.length !== 4*w*h) return;
+    const rgba = texture.colorSpace === THREE.SRGBColorSpace ? data
+      : data.map((v,i) => (i & 3) === 3 ? v : srgbBytes[v]);
+    const result = { w, h, rgba, version };
+    textureCache.set(texture, result);
+    return result;
+  }
   const surface = document.createElement('canvas');
   const source = texture.image as ImageBitmap | HTMLImageElement | HTMLCanvasElement;
   const w = surface.width = source.width;
@@ -21,17 +56,18 @@ function texturePixels(texture: THREE.Texture | null): Pixels | undefined {
   if (!ctx) return;
   try {
     ctx.drawImage(source, 0, 0);
-    const result = { w, h, rgba: ctx.getImageData(0, 0, w, h).data };
+    const result = { w, h, rgba: ctx.getImageData(0, 0, w, h).data, version };
     textureCache.set(texture, result);
     return result;
   } catch { return; }
 }
 
-const vtx = (): Vertex => ({ x: 0, y: 0, d: 1, u: 0, v: 0, l: 1 });
+const vtx = (): Vertex => ({ x: 0, y: 0, d: 1, u: 0, v: 0, r: 1, g: 1, b: 1 });
 function intersection(a: Vertex, b: Vertex): Vertex {
   const t = (near - a.d) / (b.d - a.d);
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), d: near,
-    u: a.u + t * (b.u - a.u), v: a.v + t * (b.v - a.v), l: a.l + t * (b.l - a.l) };
+    u: a.u + t * (b.u - a.u), v: a.v + t * (b.v - a.v),
+    r: a.r + t * (b.r - a.r), g: a.g + t * (b.g - a.g), b: a.b + t * (b.b - a.b) };
 }
 
 /** Rasterize indexed triangles with near clipping, reciprocal-depth testing
@@ -75,10 +111,16 @@ export class StreetRasterizer {
     }
   }
 
-  project(point: THREE.Vector3) {
+  project(point: THREE.Vector3, checkVisibility = false) {
     point.applyMatrix4(this.view);
     if (point.z >= -near) return null;
-    return { x: this.width / 2 - this.focal * point.x / point.z, y: this.height / 2 + this.focal * point.y / point.z };
+    const x = this.width / 2 - this.focal * point.x / point.z;
+    const y = this.height / 2 + this.focal * point.y / point.z;
+    if (checkVisibility && x >= 0 && x < this.width && y >= 0 && y < this.height) {
+      const depth = this.depth[Math.floor(y)*this.width + Math.floor(x)];
+      if (depth > 0 && -point.z > 1/depth + .25) return null;
+    }
+    return { x, y };
   }
 
   draw(root: THREE.Object3D) {
@@ -100,26 +142,31 @@ export class StreetRasterizer {
       const ly = normal[3] * sun.x + normal[4] * sun.y + normal[5] * sun.z;
       const lz = normal[6] * sun.x + normal[7] * sun.y + normal[8] * sun.z;
       const tex = texturePixels(mat.map);
+      const colors = mat.vertexColors && geo.attributes.color ? displayColors(geo.attributes.color) : undefined;
       const factor = (mat.color ?? this.white).clone().convertLinearToSRGB();
       const count = pos.count;
-      if (this.projected.length < count * 6) this.projected = new Float32Array(count * 6);
+      if (this.projected.length < count * stride) this.projected = new Float32Array(count * stride);
       const arr = this.projected;
-      for (let i = 0, p = 0; i < count; i++, p += 6) {
+      for (let i = 0, p = 0; i < count; i++, p += stride) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
         arr[p] = x * m[0] + y * m[4] + z * m[8] + m[12];
         arr[p+1] = x * m[1] + y * m[5] + z * m[9] + m[13];
         arr[p+2] = -(x * m[2] + y * m[6] + z * m[10] + m[14]);
         arr[p+3] = uv ? uv.getX(i) : 0;
         arr[p+4] = uv ? (mat.map?.flipY ? 1 - uv.getY(i) : uv.getY(i)) : 0;
-        arr[p+5] = norm ? .73 + .58 * Math.max(0, norm.getX(i) * lx + norm.getY(i) * ly + norm.getZ(i) * lz) : .93;
+        const l = norm ? .73 + .58 * Math.max(0, norm.getX(i) * lx + norm.getY(i) * ly + norm.getZ(i) * lz) : .93;
+        arr[p+5] = colors ? l*colors[3*i] : l;
+        arr[p+6] = colors ? l*colors[3*i+1] : l;
+        arr[p+7] = colors ? l*colors[3*i+2] : l;
       }
       const read = (v: Vertex, i: number) => {
-        v.x = arr[i]; v.y = arr[i+1]; v.d = arr[i+2]; v.u = arr[i+3]; v.v = arr[i+4]; v.l = arr[i+5];
+        v.x = arr[i]; v.y = arr[i+1]; v.d = arr[i+2]; v.u = arr[i+3]; v.v = arr[i+4];
+        v.r = arr[i+5]; v.g = arr[i+6]; v.b = arr[i+7];
       };
       const n = idx?.count ?? count;
       const hw = this.width * .5 / this.focal, hh = this.height * .5 / this.focal;
       for (let i = 0; i + 2 < n; i += 3) {
-        const ai = 6 * (idx ? idx.getX(i) : i), bi = 6 * (idx ? idx.getX(i+1) : i+1), ci = 6 * (idx ? idx.getX(i+2) : i+2);
+        const ai = stride * (idx ? idx.getX(i) : i), bi = stride * (idx ? idx.getX(i+1) : i+1), ci = stride * (idx ? idx.getX(i+2) : i+2);
         const ad = arr[ai+2], bd = arr[bi+2], cd = arr[ci+2];
         if (ad < near && bd < near && cd < near) continue;
         if ((arr[ai] < -hw*ad && arr[bi] < -hw*bd && arr[ci] < -hw*cd) ||
@@ -172,12 +219,11 @@ export class StreetRasterizer {
           if (tex.rgba[off+3] < alpha*255) continue;
           red = tex.rgba[off]; green = tex.rgba[off+1]; blue = tex.rgba[off+2];
         }
-        const light = (a0*a.l + a1*b.l + a2*c.l)*d;
         const haze = Math.min(.35, d*.0017);
-        const k = light*(1-haze);
-        buf[p*4] = red*r*k + 177*haze*tint[0];
-        buf[p*4+1] = green*g*k + 202*haze*tint[1];
-        buf[p*4+2] = blue*bFactor*k + 224*haze*tint[2];
+        const k = d*(1-haze);
+        buf[p*4] = red*r*(a0*a.r + a1*b.r + a2*c.r)*k + 177*haze*tint[0];
+        buf[p*4+1] = green*g*(a0*a.g + a1*b.g + a2*c.g)*k + 202*haze*tint[1];
+        buf[p*4+2] = blue*bFactor*(a0*a.b + a1*b.b + a2*c.b)*k + 224*haze*tint[2];
         z[p] = depth;
       }
     }

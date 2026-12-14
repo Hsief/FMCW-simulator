@@ -33,7 +33,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Fetch open-licensed CC0 PBR, HDRI & glTF assets
-        run: bun run assets:fetch
+        run: bun run assets:verify
 
       - name: Type-check & run automated unit + physics tests
         run: |
@@ -46,7 +46,11 @@ jobs:
         run: bun run build
 
       - name: Create SPA 404 fallback for GitHub Pages
-        run: cp dist/index.html dist/404.html
+        run: |
+          cp dist/index.html dist/404.html
+          python3 scripts/pages_redirects.py
+          python3 scripts/web_notices.py
+          git rev-parse HEAD > dist/revision.txt
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

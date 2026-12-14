@@ -5,17 +5,16 @@
  * Strictly avoids CSS backdrop-filter over WebGL canvas to keep software & hardware rendering smooth.
  */
 
+import { CarrierSelector } from './CarrierSelector';
 import React, { useEffect, useRef } from 'react';
 import {
   AlertTriangle,
-  Car,
   CircleDot,
   Cloud,
   CloudFog,
   CloudRain,
   MapPin,
   Moon,
-  Plane,
   RotateCcw,
   Square,
   Sun,
@@ -323,15 +322,7 @@ export const DrivingHudOverlay: React.FC<DrivingHudOverlayProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => onToggleCarrierType(carrierType === 'uav' ? 'vehicle' : 'uav')}
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-slate-200 hover:border-cyan-500"
-            title={locale === 'zh' ? '切换地面车辆 / 6-DOF 无人机物理载体' : 'Switch Vehicle / 6-DOF UAV'}
-          >
-            {carrierType === 'uav' ? <Plane className="h-3 w-3 text-cyan-400" /> : <Car className="h-3 w-3 text-cyan-400" />}
-            <span>{carrierType === 'uav' ? 'UAV 6-DOF' : locale === 'zh' ? '车辆刚体' : 'Vehicle'}</span>
-          </button>
+          <CarrierSelector locale={locale} value={carrierType} onChange={onToggleCarrierType} disabled={isRecordingDrive} />
 
           <button
             type="button"

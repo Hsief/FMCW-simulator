@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { StudioTools, ResizeGrip } from './components/StudioTools';
+import { scanSubsteps } from './core/carrierDynamics';
 import {
   BookOpen,
   Car,
@@ -36,13 +38,16 @@ import { PlayModeHud } from './components/PlayModeHud';
 import { RightSlamPanel } from './components/RightSlamPanel';
 import { SensorDesignerView } from './components/SensorDesignerView';
 import { Viewport3D } from './components/Viewport3D';
+import { MotionCapturePanel } from './components/MotionCapturePanel';
+import { buildMotionComparison, type MotionComparisonBundle } from './core/motionComparison';
 import {
   checkAlgorithmDatasetCompatibility,
   DEFAULT_ALGORITHM_PLUGINS,
   getBuiltinPluginById,
 } from './core/algorithmRegistry';
 import { globalAssetManager, type LoadedAssetStats } from './core/assetManager';
-import { BISTRO_ASSET_ID, loadBistroAsset } from './core/bistroAsset';
+import { builtInAssetId, isModeledSite, isPackagedSite, loadModeledSite } from './core/modeledSites';
+import { CARRIER_PRESETS, spawnHeight, switchCarrier } from './core/carriers';
 import { LocalBridgeClient, type BridgeConnectionState } from './core/bridgeClient';
 import { associateExternalTrajectory, type ExternalDatasetRun, type ExternalTrajectoryPoint } from './core/externalAlgorithm';
 import {
@@ -82,8 +87,9 @@ import {
   type RuntimePerformanceSnapshot,
   type WebGpuBackendCapability,
 } from './core/performance';
+import { stepDriveWindow } from './core/driveView';
 import { createZeroDrivingInput, initRapierPhysics, PhysicsWorldManager } from './core/physics';
-import { computeRouteAutopilotInput } from './core/routePlanner';
+import { buildRouteTemplates, computeRouteAutopilotInput } from './core/routePlanner';
 import { applyLidarPreset } from './core/scanEngine';
 import {
   buildDynamicActorsForPreset,
@@ -133,13 +139,27 @@ import type {
   WorldDimensionsConfig,
   WorldEnvironmentConfig,
 } from './core/types';
+import { isHillSite, hillRoute, type HillId } from './core/hillSites';
+import { isXLSite } from './core/xlSites';
 import { evaluateTerrainHeight, SPAWN_POINTS_BY_PRESET, WORLD_PRESET_META, WorldChunkManager } from './core/world';
 import { t, type Locale } from './i18n';
 
 type TopViewId = 'workbench' | 'sensors' | 'datasets' | 'algorithms' | 'experiments' | 'export' | 'docs';
 type AppMode = 'play' | 'research';
 
-const INITIAL_PRESET: ScenePresetId = 'bistro_exterior';
+const launchParams = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+const motionCaptureMode = ['1', 'motion'].includes(launchParams.get('capture') ?? '');
+const MOTION_TRIAL_THROTTLE = 0.35;
+const requestedSite = launchParams.get('scene') as ScenePresetId | null;
+const INITIAL_PRESET: ScenePresetId = requestedSite && Object.hasOwn(WORLD_PRESET_META, requestedSite)
+  ? requestedSite : 'bistro_exterior';
+
+function hillPin(id: HillId, fraction: number): SpawnPointPreset {
+  const route = hillRoute(id);
+  const p = route[Math.round(fraction*route.length)%route.length];
+  return { id:id+'_'+p.s, position:{x:p.x,y:p.y,z:p.z+.86}, yawRad:Math.atan2(p.ty,p.tx),
+    labelZh:'环线位置', labelEn:'Loop station' };
+}
 
 function resolveInitialAppMode(): AppMode {
   if (typeof window === 'undefined') return 'play';
@@ -151,7 +171,7 @@ function resolveInitialAppMode(): AppMode {
 }
 
 export default function App() {
-  const [locale, setLocale] = useState<Locale>('zh');
+  const [locale, setLocale] = useState<Locale>(launchParams.get('lang') === 'en' ? 'en' : 'zh');
   const [appMode, setAppMode] = useState<AppMode>(() => resolveInitialAppMode());
   const [activeView, setActiveView] = useState<TopViewId>('workbench');
   const [experimentMode, setExperimentMode] = useState<ExperimentMode>('synthetic_sim');
@@ -163,7 +183,8 @@ export default function App() {
   const [customObjects, setCustomObjects] = useState<SceneObject[]>(() =>
     buildDynamicActorsForPreset(INITIAL_PRESET, WORLD_PRESET_META[INITIAL_PRESET].defaultDims)
   );
-  const [sceneLoading, setSceneLoading] = useState<string | null>('正在准备街区场景…');
+  const [loadingPreset, setLoadingPreset] = useState<ScenePresetId>(INITIAL_PRESET);
+  const [sceneLoading, setSceneLoading] = useState<string | null>('正在准备场景…');
   const [sceneLoadError, setSceneLoadError] = useState<string | null>(null);
   const sceneRequestRef = useRef(0);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -201,10 +222,16 @@ export default function App() {
   const bridgeCheckId = useRef(0);
 
   // Workbench UI Layout & Viewport Layers
-  const [showLeftDock, setShowLeftDock] = useState(true);
+  const [showLeftDock, setShowLeftDock] = useState(() => window.innerWidth >= 1380);
   const [showRightDock, setShowRightDock] = useState(true);
   const [bottomCollapsed, setBottomCollapsed] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  useEffect(() => {
+    const small = window.matchMedia('(max-width:1379px)');
+    const adapt = () => setShowLeftDock(!small.matches);
+    small.addEventListener('change', adapt);
+    return () => small.removeEventListener('change', adapt);
+  }, []);
 
   // PBR Environment, World Backend, Driving Mode & Rapier3D Rigid-Body Physics state
   const [environment, setEnvironment] = useState<WorldEnvironmentConfig>({ timeOfDay: 'day', weather: 'clear' });
@@ -238,6 +265,23 @@ export default function App() {
 
   // Simulation runtime state
   const [isRunning, setIsRunning] = useState(false);
+  const [motionComparison, setMotionComparison] = useState<MotionComparisonBundle | null>(null);
+  const [motionComparisonIndex, setMotionComparisonIndex] = useState(-1);
+  const [motionCaptureBusy, setMotionCaptureBusy] = useState(false);
+  const [motionCaptureError, setMotionCaptureError] = useState<string | null>(null);
+  const [motionReplayIndex, setMotionReplayIndex] = useState<number | null>(null);
+  const [motionReplayActive, setMotionReplayActive] = useState(false);
+  const motionDriveRemainingRef = useRef(0);
+  const motionEvidenceRef = useRef<RecordedFrame[]>([]);
+  useEffect(() => {
+    if (!motionReplayActive) return;
+    const timer = window.setInterval(() => setMotionReplayIndex(previous => {
+      const next = (previous ?? -1) + 1;
+      if (next >= motionEvidenceRef.current.length) return 0;
+      return next;
+    }), 200);
+    return () => window.clearInterval(timer);
+  }, [motionReplayActive]);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [recordedFrames, setRecordedFrames] = useState<RecordedFrame[]>([]);
   const [viewFrameIndex, setViewFrameIndex] = useState(0);
@@ -248,9 +292,13 @@ export default function App() {
 
   // Mutable simulation engine refs (never stale inside setInterval/step callbacks)
   const chunkMgrRef = useRef<WorldChunkManager>(new WorldChunkManager(INITIAL_PRESET, 2026, WORLD_PRESET_META[INITIAL_PRESET].defaultDims));
-  const controllerRef = useRef<EgoTrajectoryController>(
-    new EgoTrajectoryController(WORLD_PRESET_META[INITIAL_PRESET].defaultWaypoints, true, INITIAL_PRESET, 0)
-  );
+  // Construct the long route spline only once, not on every HUD refresh.
+  const [controllerRef] = useState(() => ({
+    current: new EgoTrajectoryController(WORLD_PRESET_META[INITIAL_PRESET].defaultWaypoints, true, INITIAL_PRESET, 0)
+  }));
+  const driveSamplesRef = useRef<GroundTruthState[]>([]);
+  const chaseEnabledRef = useRef(false);
+  chaseEnabledRef.current = layers.cameraMode === 'third_person';
   const physicsMgrRef = useRef<PhysicsWorldManager | null>(null);
   const imuSimRef = useRef<ImuSimulator>(new ImuSimulator(createDefaultImuConfig()));
   const slamRef = useRef<SlamAlgorithm>(createSlamAlgorithm('lidar_imu_fusion'));
@@ -294,6 +342,7 @@ export default function App() {
 
   // User-defined custom route waypoints & physics-driven autonomous cruise state
   const [routeWaypoints, setRouteWaypoints] = useState<Vec3[]>([]);
+  const generatedHillRoute = useRef(false);
   const [routeClosedLoop, setRouteClosedLoop] = useState(false);
   const [routeAutopilotActive, setRouteAutopilotActive] = useState(false);
   const [routeCompleted, setRouteCompleted] = useState(false);
@@ -482,13 +531,17 @@ export default function App() {
         uavCollisionMode: useUavMode,
         terrainPreset: usePreset,
         terrainAmpM: meta.hasTerrain ? useDims.terrainAmplitudeM : 0,
-        enableGroundPlane: usePreset !== 'bistro_exterior' && !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
+        enableGroundPlane: !isModeledSite(usePreset) && !(meta.hasTerrain && useDims.terrainAmplitudeM > 0.1),
       });
 
-      const sp = opts?.spawnPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
+      const sp = opts?.spawnPose ?? prevTruthRef.current?.carrierPose ?? prevTruthRef.current?.pose ?? { position: { x: 0, y: 0, z: 1.78 }, quaternion: quatIdentity() };
       const yaw = eulerZYXFromQuat(sp.quaternion).z;
       const groundZ = evaluateTerrainHeight(usePreset, sp.position.x, sp.position.y, meta.hasTerrain ? useDims.terrainAmplitudeM : 0);
-      const bodyZ = useCarrier === 'uav' ? Math.max(6.0, sp.position.z) : groundZ + 0.86;
+      if (!Number.isFinite(groundZ)) {
+        phys.dispose();
+        throw new Error('出发位置已超出地形网格，请选择场景内的出发点。');
+      }
+      const bodyZ = groundZ + spawnHeight(useCarrier, usePreset, sp.position.z - groundZ);
       phys.spawnEgo({ x: sp.position.x, y: sp.position.y, z: bodyZ }, yaw);
       phys.syncStaticWorld(
         chunkMgrRef.current,
@@ -497,6 +550,7 @@ export default function App() {
         1.6
       );
       phys.syncDynamicActors(useObjects.filter((o) => o.isDynamic));
+      physicsMgrRef.current?.dispose();
       physicsMgrRef.current = phys;
       setPhysicsTelemetry(phys.getTelemetry());
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
@@ -517,6 +571,7 @@ export default function App() {
       dims?: WorldDimensionsConfig;
       seedVal?: number;
       ego?: EgoMotionConfig;
+      drivingTruth?: GroundTruthState;
       algo?: SlamAlgorithmId;
       params?: SlamAlgorithmParams;
       mode?: ExperimentMode;
@@ -552,7 +607,7 @@ export default function App() {
       imuSimRef.current = new ImuSimulator(useImu);
       rngRef.current = new SeededRandom(useSeed);
 
-      const initTruth = controllerRef.current.evaluateState(0, 0, useEgo);
+      const initTruth = overrides?.drivingTruth ?? controllerRef.current.evaluateState(0, 0, useEgo);
       const { objects: chunkStatic } =
         useMode === 'reconstruct_rescan' || useMode === 'mixed_reality'
           ? { objects: [] as SceneObject[] }
@@ -633,6 +688,7 @@ export default function App() {
         frameIndex: 0,
         frameTimestamp: 0,
         egoTruthAtStart: initTruth,
+        usePhysicsEgoKinematics: !!overrides?.drivingTruth,
         trajectoryController: controllerRef.current,
         egoConfig: useEgo,
         sceneObjects: simSceneObjs,
@@ -642,7 +698,7 @@ export default function App() {
         terrainAmpM: useDims.terrainAmplitudeM,
         reconstructedSurfels:
           useMode === 'reconstruct_rescan' || useMode === 'mixed_reality' ? reconstructedWorld?.surfels : undefined,
-        disableFlatGround: usePreset === 'bistro_exterior' || useMode === 'reconstruct_rescan' || useMode === 'mixed_reality',
+        disableFlatGround: isModeledSite(usePreset) || useMode === 'reconstruct_rescan' || useMode === 'mixed_reality',
       });
 
       const out0 = solver.processFrame({
@@ -719,26 +775,28 @@ export default function App() {
   const prepareSceneObjects = useCallback(async (preset: ScenePresetId, actors: SceneObject[]) => {
     const request = ++sceneRequestRef.current;
     setIsRunning(false);
+    setLoadingPreset(preset);
     setSceneLoadError(null);
-    if (preset !== 'bistro_exterior') {
+    if (!isModeledSite(preset)) {
       setSceneLoading(null);
       return actors;
     }
-    setSceneLoading('正在载入 Bistro 街区模型与材质…');
+    setSceneLoading(`正在载入 ${WORLD_PRESET_META[preset].nameZh} 的模型与材质…`);
     try {
-      const asset = await loadBistroAsset((label) => {
+      const id = builtInAssetId(preset)!;
+      const asset = await loadModeledSite(preset, (label) => {
         if (request === sceneRequestRef.current) setSceneLoading(label);
       });
       if (request !== sceneRequestRef.current) return null;
-      setImportedMeshes((prev) => ({ ...prev, [BISTRO_ASSET_ID]: asset.root }));
+      setImportedMeshes((prev) => ({ ...prev, [id]: asset.root }));
       setSceneLoading(null);
-      return [asset.object, ...actors.filter((o) => o.importedAssetId !== BISTRO_ASSET_ID)];
+      return [asset.object, ...actors.filter((o) => o.importedAssetId !== id)];
     } catch (err) {
       if (request === sceneRequestRef.current) {
         const message = err instanceof Error ? err.message : String(err);
         setSceneLoading(null);
         setSceneLoadError(message);
-        appendLog('error', `街区加载失败：${message}`);
+        appendLog('error', `场景加载失败：${message}`);
       }
       return null;
     }
@@ -750,15 +808,24 @@ export default function App() {
     bootedRef.current = true;
     void (async () => {
       const shared = typeof window !== 'undefined' ? decodeShareableProjectHash(window.location.hash) : null;
-      const preset = shared && Object.hasOwn(WORLD_PRESET_META, shared.scene) ? shared.scene : INITIAL_PRESET;
+      const demo = motionCaptureMode
+        ? parseProjectSnapshotJson(await (await fetch(`${import.meta.env.BASE_URL}motion-demo.fmcwproj.json`)).text()) : null;
+      const preset = demo?.scenePreset ?? (shared && Object.hasOwn(WORLD_PRESET_META, shared.scene) ? shared.scene : INITIAL_PRESET);
       const dims = { ...WORLD_PRESET_META[preset].defaultDims };
-      const actors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
+      const actors = await prepareSceneObjects(preset, demo?.customSceneObjects ?? buildDynamicActorsForPreset(preset, dims));
       if (!actors) return;
-      const ego: EgoMotionConfig = shared ? {
-        ...createDefaultEgoConfig(preset), carrierType: shared.carrier,
-        mode: shared.trajMode, targetSpeed: shared.speed,
-      } : createDefaultEgoConfig(preset);
-      const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar };
+      const requested = shared?.carrier ?? (launchParams.get('carrier') as CarrierType | null);
+      const defaults = createDefaultEgoConfig(preset);
+      const initial = requested && Object.hasOwn(CARRIER_PRESETS, requested) && requested !== defaults.carrierType
+        ? switchCarrier(defaults, requested, preset) : defaults;
+      const ego: EgoMotionConfig = demo?.egoConfig ?? (shared ? {
+        ...initial, mode: shared.trajMode, targetSpeed: shared.speed,
+      } : initial);
+      setRouteDefaultAltM((isPackagedSite(preset) || isHillSite(preset)) ? spawnHeight('uav', preset) : 14);
+      setRouteTargetSpeedMps(ego.targetSpeed);
+      const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar, ...demo?.lidarConfig,
+        ...(motionCaptureMode ? { dopplerNoiseStd: 0, dopplerBiasMps: 0, outlierRate: 0,
+          maxUnambiguousVelMps: 0, velocityQuantizationMps: 0 } : {}) };
       const mode = shared?.mode ?? appModeRef.current;
       setScenePreset(preset);
       setWorldDims(dims);
@@ -774,15 +841,37 @@ export default function App() {
       }
       resetSimulation({ preset, dims, seedVal: shared?.seed, ego, algo: shared?.alg, objects: actors, lidar, mode: 'synthetic_sim' });
       if (mode === 'play') {
-        await syncPhysicsWorldFromCurrentScene({ preset, dims, carrier: ego.carrierType, objects: actors });
+        const hills = !shared && isHillSite(preset);
+        const fraction = Number(launchParams.get('fraction'));
+        const pin = hills && fraction > 0 && fraction < 1 ? hillPin(preset, fraction) : null;
+        const spawnPose = pin ? {position:pin.position,quaternion:{
+          x:0,y:0,z:Math.sin(pin.yawRad*.5),w:Math.cos(pin.yawRad*.5),
+        }} : undefined;
+        const phys = await syncPhysicsWorldFromCurrentScene({
+          preset, dims, carrier: ego.carrierType, objects: actors, spawnPose,
+        });
+        if (motionCaptureMode) resetSimulation({ preset, dims, ego, objects: actors, lidar,
+          mode: 'synthetic_sim', drivingTruth: phys.getEgoGroundTruthState(0, 0) });
+        if (pin) resetSimulation({ preset, dims, ego, objects:actors, lidar, mode:'synthetic_sim',
+          drivingTruth:phys.getEgoGroundTruthState(0,0) });
+        if (hills && launchParams.get('cruise') === '1') {
+          const loop = buildRouteTemplates(preset,phys.getEgoBodyPose().position,ego.carrierType)[0];
+          handleApplyRouteTemplate(loop.waypoints,true);
+          setRouteAutopilotActive(true);
+          routeAutopilotActiveRef.current = true;
+        }
         setDrivingMode(true);
-        setIsRunning(true);
+        setIsRunning(!motionCaptureMode);
       }
       setLayers((prev) => ({ ...prev,
-        cameraMode: mode === 'play' ? 'third_person' : prev.cameraMode,
+        cameraMode: mode === 'play' || (isPackagedSite(preset) || isHillSite(preset)) ? 'third_person' : prev.cameraMode,
         sceneMode: shared?.blindDriving ? 'hidden' : prev.sceneMode,
-        showLiveScan: shared?.blindDriving || mode !== 'play' || preset !== 'bistro_exterior',
-        showAccumulatedMap: mode !== 'play' || preset !== 'bistro_exterior',
+        showLiveScan: shared?.blindDriving || mode !== 'play' || !isModeledSite(preset),
+        showAccumulatedMap: mode !== 'play' || !isModeledSite(preset),
+        ...(motionCaptureMode ? { cameraMode: 'lidar_view', showLiveScan: true,
+          showAccumulatedMap: false, showGtTrajectory: false, showEstTrajectory: false,
+          showSensorFrustum: false, showContactPoints: false, showDynamicVectors: false,
+          colorMode: 'doppler', pointSize: 0.52 } as Partial<ViewportLayers> : {}),
       }));
     })().catch((err) => {
       setSceneLoading(null);
@@ -811,7 +900,7 @@ export default function App() {
       }));
       appendLog(
         'info',
-        `已进入 Rapier3D 120Hz 刚体物理驾驶模式 (${egoConfig.carrierType === 'uav' ? '6-DOF UAV' : '自动驾驶车辆'}) · W/S/A/D 驾驶 · C 切视角 · R 重置 · Esc 退出`
+        `已进入 Rapier3D 120Hz 刚体物理驾驶模式 (${CARRIER_PRESETS[egoConfig.carrierType].nameZh}) · W/S/A/D 驾驶 · C 切视角 · R 重置 · Esc 退出`
       );
     } catch (err) {
       appendLog('error', `无法进入驾驶模式：${err instanceof Error ? err.message : String(err)}`);
@@ -829,21 +918,22 @@ export default function App() {
     routeActiveIdxRef.current = 0;
     setRouteCompleted(false);
     const phys = physicsMgrRef.current;
-    if (phys) {
+    if (phys && drivingModeRef.current) {
       const meta = WORLD_PRESET_META[scenePreset];
       const spawn = SPAWN_POINTS_BY_PRESET[scenePreset]?.[0];
       const x = spawn?.position.x ?? 0;
       const y = spawn?.position.y ?? 0;
       const gz = evaluateTerrainHeight(scenePreset, x, y, meta.hasTerrain ? worldDims.terrainAmplitudeM : 0);
-      phys.spawnEgo({ x, y, z: egoConfig.carrierType === 'uav' ? 8.0 : gz + 0.86 }, spawn?.yawRad ?? 0);
+      phys.spawnEgo({ x, y, z: gz + spawnHeight(egoConfig.carrierType, scenePreset) }, spawn?.yawRad ?? 0);
       phys.clearCollisionCounters();
+      if (!isRunning) resetSimulation({ drivingTruth: phys.getEgoGroundTruthState(0, 0) });
       setPhysicsTelemetry(phys.getTelemetry());
       setPhysicsDebugColliders(phys.getColliderDebugItems(120));
       appendLog('info', '已返回场景出发点。');
     } else {
       resetSimulation();
     }
-  }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, resetSimulation, appendLog]);
+  }, [scenePreset, worldDims.terrainAmplitudeM, egoConfig.carrierType, isRunning, resetSimulation, appendLog]);
 
   // Custom Route Editing & Physics-Driven Autopilot Handlers
   const syncRouteToEgoConfig = useCallback((nextWaypoints: Vec3[], nextClosed: boolean) => {
@@ -857,6 +947,7 @@ export default function App() {
   const handleAddRouteWaypoint = useCallback(
     (pt: Vec3) => {
       setRouteCompleted(false);
+      generatedHillRoute.current = false;
       setRouteWaypoints((prev) => {
         const next = [...prev, pt];
         routeWaypointsRef.current = next;
@@ -868,6 +959,7 @@ export default function App() {
   );
 
   const handleUndoRouteWaypoint = useCallback(() => {
+    generatedHillRoute.current = false;
     setRouteWaypoints((prev) => {
       const next = prev.slice(0, -1);
       routeWaypointsRef.current = next;
@@ -887,6 +979,7 @@ export default function App() {
   }, [syncRouteToEgoConfig]);
 
   const handleClearRoute = useCallback(() => {
+    generatedHillRoute.current = false;
     setRouteWaypoints([]);
     routeWaypointsRef.current = [];
     setRouteAutopilotActive(false);
@@ -900,6 +993,7 @@ export default function App() {
 
   const handleApplyRouteTemplate = useCallback(
     (waypoints: Vec3[], closedLoop: boolean) => {
+      generatedHillRoute.current = isHillSite(scenePreset) && closedLoop;
       setRouteWaypoints(waypoints);
       routeWaypointsRef.current = waypoints;
       setRouteClosedLoop(closedLoop);
@@ -911,7 +1005,7 @@ export default function App() {
       syncRouteToEgoConfig(waypoints, closedLoop);
       appendLog('info', `已加载预设路线 (${waypoints.length} 个路径点)`);
     },
-    [syncRouteToEgoConfig, appendLog]
+    [syncRouteToEgoConfig, appendLog, scenePreset]
   );
 
   const handleToggleRouteAutopilot = useCallback(() => {
@@ -936,10 +1030,16 @@ export default function App() {
 
   const handleTeleportToSpawn = useCallback(
     async (sp: SpawnPointPreset) => {
+      if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
       try {
+        if (isHillSite(scenePreset)) {
+          setRouteAutopilotActive(false);
+          routeAutopilotActiveRef.current = false;
+          if (generatedHillRoute.current) handleClearRoute();
+        }
         const nextCarrier = sp.recommendedCarrier ?? egoConfig.carrierType;
         if (nextCarrier !== egoConfig.carrierType) {
-          setEgoConfig((prev) => ({ ...prev, carrierType: nextCarrier }));
+          setEgoConfig((prev) => switchCarrier(prev, nextCarrier, scenePreset));
         }
         setExperimentMode('synthetic_sim');
         const phys = await syncPhysicsWorldFromCurrentScene({
@@ -955,6 +1055,10 @@ export default function App() {
           },
         });
         phys.clearCollisionCounters();
+        if (isHillSite(scenePreset)) {
+          // Never integrate the teleport as an odometry step or IMU impulse.
+          resetSimulation({mode:'synthetic_sim',drivingTruth:phys.getEgoGroundTruthState(0,0)});
+        }
         setPhysicsTelemetry(phys.getTelemetry());
         setPhysicsDebugColliders(phys.getColliderDebugItems(120));
         setDrivingMode(true);
@@ -968,7 +1072,7 @@ export default function App() {
         appendLog('error', `Spawn teleport failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog]
+    [scenePreset, egoConfig.carrierType, syncPhysicsWorldFromCurrentScene, appendLog, handleClearRoute, resetSimulation]
   );
 
   // Recording is independent of the bounded live display cache.
@@ -1099,7 +1203,7 @@ export default function App() {
     const camCycleOrder: CameraMode[] = ['third_person', 'first_person', 'lidar_view', 'top_down', 'god'];
 
     const down = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
+      if (isTypingTarget(e.target) || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
       const k = e.key.toLowerCase();
       if (k === 'escape' && drivingModeRef.current && appModeRef.current === 'research') {
         e.preventDefault();
@@ -1221,9 +1325,9 @@ export default function App() {
       const vBody = phys.getEgoGroundTruthState(fIdx, fIdx * dt).velocityBody;
       const fwdVel = vBody.x;
 
-      const wantAccel = k.has('w') || k.has('arrowup');
+      const wantAccel = k.has('w') || k.has('arrowup') || motionDriveRemainingRef.current > 0;
       const wantDecelOrRev = k.has('s') || k.has('arrowdown');
-      let throttleVal = wantAccel ? 1 : 0;
+      let throttleVal = wantAccel ? (motionDriveRemainingRef.current > 0 ? MOTION_TRIAL_THROTTLE : 1) : 0;
       let brakeVal = wantDecelOrRev && fwdVel > 0.6 ? 1 : 0;
       let reverseVal = wantDecelOrRev && fwdVel <= 0.6 ? 1 : 0;
       let steerVal = (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0);
@@ -1277,7 +1381,7 @@ export default function App() {
       if (routeAutopilotActiveRef.current && routeWaypointsRef.current.length > 0 && !manualOverride) {
         const preTruth = phys.getEgoGroundTruthState(fIdx, fIdx * dt);
         const autoOut = computeRouteAutopilotInput({
-          egoTruth: preTruth,
+          scenePreset, egoTruth: preTruth,
           carrierType: egoConfig.carrierType,
           waypoints: routeWaypointsRef.current,
           closedLoop: routeClosedLoopRef.current,
@@ -1315,10 +1419,9 @@ export default function App() {
       }
 
       phys.beginFrameWindow();
-      const substeps = Math.max(1, Math.round(dt / phys.fixedDt));
-      phys.stepFixedSubsteps(substeps, driveInput);
-
-      const truth = phys.getEgoGroundTruthState(fIdx, tSec, true);
+      const substeps = scanSubsteps(fIdx, dt, phys.fixedDt);
+      const {truth, samples} = stepDriveWindow(phys, substeps, driveInput, fIdx, tSec, dt, chaseEnabledRef.current);
+      driveSamplesRef.current = samples;
       const dynStates = phys.getDynamicObjectStates();
       const telemetry = phys.getTelemetry();
       setPhysicsTelemetry(telemetry);
@@ -1337,9 +1440,11 @@ export default function App() {
         rng: rngRef.current,
         terrainPreset: scenePreset,
         terrainAmpM: worldDims.terrainAmplitudeM,
-        disableFlatGround: scenePreset === 'bistro_exterior',
+        disableFlatGround: isModeledSite(scenePreset),
         physicsDynamicStates: dynStates,
         usePhysicsEgoKinematics: true,
+        // The live window and v2 recordings use measured points plus labels.
+        includeCleanScan: false,
       });
       setLastLidarMs(performance.now() - lidarT0);
 
@@ -1356,9 +1461,10 @@ export default function App() {
           rng: rngRef.current,
           terrainPreset: scenePreset,
           terrainAmpM: worldDims.terrainAmplitudeM,
-          disableFlatGround: scenePreset === 'bistro_exterior',
-        physicsDynamicStates: dynStates,
+          disableFlatGround: isModeledSite(scenePreset),
+          physicsDynamicStates: dynStates,
           usePhysicsEgoKinematics: true,
+          includeCleanScan: false,
         });
         setSecondaryScan(scanResB.scan);
       }
@@ -1433,7 +1539,6 @@ export default function App() {
         timestamp: tSec,
         truth,
         scan: scanRes.scan,
-        scanClean: scanRes.scanClean,
         scanTruth: scanRes.truth,
         imuSamples,
         slamOutput: out,
@@ -1441,6 +1546,12 @@ export default function App() {
         dynamicObjectsSnapshot: dynStates,
         gtQuality: 'exact_gt',
       };
+
+      if (motionCaptureMode && motionDriveRemainingRef.current > 0) {
+        motionEvidenceRef.current.push(rec);
+        motionDriveRemainingRef.current -= 1;
+        if (motionDriveRemainingRef.current === 0) setIsRunning(false);
+      }
 
       captureRecordedFrame(rec);
 
@@ -1499,7 +1610,7 @@ export default function App() {
         experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality'
           ? reconstructedWorld?.surfels
           : undefined,
-      disableFlatGround: scenePreset === 'bistro_exterior' || experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality',
+      disableFlatGround: isModeledSite(scenePreset) || experimentMode === 'reconstruct_rescan' || experimentMode === 'mixed_reality',
     });
 
     const imuSamples = imuSimRef.current.generateSamples(tSec - dt, tSec, fIdx, controllerRef.current, egoConfig, rngRef.current);
@@ -1559,36 +1670,81 @@ export default function App() {
     prevEstPoseRef.current = out.pose;
   }, [lidarConfig, experimentMode, activeDataset, egoConfig, customObjects, scenePreset, worldDims.terrainAmplitudeM, reconstructedWorld, appendLog, captureRecordedFrame]);
 
+  const baseMs = 1000 / Math.max(1, lidarConfig.scanRateHz);
+  const targetMs = Math.max(22, Math.round(baseMs / Math.max(0.25, playbackSpeed)));
   // Non-overlapping simulation scheduler (never stacks ticks on software WebGL or heavy scenes; zero ray decimation)
   useEffect(() => {
     if (!isRunning) return;
     let cancelled = false;
     let timerId = 0;
-    const baseMs = 1000 / Math.max(1, lidarConfig.scanRateHz);
-    const targetMs = Math.max(22, Math.round(baseMs / Math.max(0.25, playbackSpeed)));
     const isSwGl =
       typeof document !== 'undefined' &&
       document.querySelector('canvas[data-software-gl="1"]') !== null;
 
+    const startup = isSwGl ? 180 : Math.min(40, targetMs);
+    let deadline = performance.now() + startup;
     const tick = () => {
       if (cancelled) return;
-      const t0 = performance.now();
       stepOneFrame();
-      const elapsed = performance.now() - t0;
-      const minYield = isSwGl ? 160 : 12;
-      const nextDelay = Math.max(minYield, Math.round(targetMs - elapsed));
+      const now = performance.now();
+      const minYield = isSwGl ? (chaseEnabledRef.current ? 32 : 160) : 12;
+      // Compensate for normal timer jitter, never queue a burst of late scans.
+      deadline = Math.max(now + minYield, deadline + targetMs);
+      const nextDelay = Math.round(deadline - now);
       if (!cancelled) {
         timerId = window.setTimeout(tick, nextDelay);
       }
     };
-    timerId = window.setTimeout(tick, isSwGl ? 180 : Math.min(40, targetMs));
+    timerId = window.setTimeout(tick, startup);
     return () => {
       cancelled = true;
       window.clearTimeout(timerId);
     };
-  }, [isRunning, playbackSpeed, lidarConfig.scanRateHz, stepOneFrame]);
+  }, [isRunning, targetMs, stepOneFrame]);
 
   // Handlers for scene preset switch, Dual Mode, Challenges, Project Share, object CRUD, local bridge
+  // A model change also changes the LiDAR origin and the motion profile.
+  // Start a fresh observation sequence instead of splicing two calibrations.
+  const handleSelectCarrier = (next: CarrierType, config?: EgoMotionConfig) => {
+    if (isRecordingDriveRef.current || recordingTransitionRef.current) {
+      appendLog('warn', '请先停止录制，再切换载体。');
+      return;
+    }
+    const phys = physicsMgrRef.current;
+    if (next === egoConfig.carrierType) return;
+    const ego = config ?? switchCarrier(egoConfig, next, scenePreset);
+    if (isHillSite(scenePreset) && generatedHillRoute.current) {
+      handleClearRoute();
+      ego.customWaypoints = switchCarrier(createDefaultEgoConfig(scenePreset), next, scenePreset).customWaypoints;
+    } else if (isHillSite(scenePreset) && routeWaypointsRef.current.length) {
+      // Ground markers and aircraft waypoints have different clearances.
+      // Keep the user's XY alignment, re-anchor it to the actual mesh.
+      const changed = routeWaypointsRef.current.map(({x,y})=>({
+        x,y,z:evaluateTerrainHeight(scenePreset,x,y,0) + (next === 'uav' ? routeDefaultAltM : .2),
+      }));
+      routeWaypointsRef.current = changed;
+      setRouteWaypoints(changed);
+      ego.customWaypoints = changed;
+      setRouteCompleted(false);
+    }
+    setEgoConfig(ego);
+    setRouteTargetSpeedMps(ego.targetSpeed);
+    setRouteAutopilotActive(false);
+    routeAutopilotActiveRef.current = false;
+    if (!phys || !drivingModeRef.current) {
+      setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
+      resetSimulation({ ego });
+      return;
+    }
+    phys.setCarrierType(next, uavCollisionMode);
+    phys.clearCollisionCounters();
+    setPhysicsTelemetry(phys.getTelemetry());
+    setPhysicsDebugColliders(phys.getColliderDebugItems(120));
+    resetSimulation({ ego, mode: 'synthetic_sim', drivingTruth: phys.getEgoGroundTruthState(0, 0) });
+    if (isRunning) setIsRunning(true);
+    appendLog('info', `载体模型已切换为${CARRIER_PRESETS[next].nameZh}`);
+  };
+
   const handleSelectScenePreset = async (preset: ScenePresetId) => {
     if (isRecordingDriveRef.current || recordingTransitionRef.current) {
       appendLog('warn', '请先停止并保存当前录制，再切换场景。');
@@ -1598,7 +1754,16 @@ export default function App() {
     const dims = { ...meta.defaultDims };
     const newActors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
     if (!newActors) return;
-    const newEgo = createDefaultEgoConfig(preset);
+    const defaults = createDefaultEgoConfig(preset);
+    const newEgo = isModeledSite(preset) && defaults.carrierType !== egoConfig.carrierType
+      ? switchCarrier(defaults, egoConfig.carrierType, preset) : defaults;
+    setRouteDefaultAltM((isPackagedSite(preset) || isHillSite(preset)) ? spawnHeight('uav', preset) : 14);
+    setRouteTargetSpeedMps(newEgo.targetSpeed);
+    setLayers(prev => ({
+      ...prev, cameraMode: (isPackagedSite(preset) || isHillSite(preset)) ? 'third_person' : prev.cameraMode,
+      showLiveScan: prev.sceneMode === 'hidden' || appModeRef.current !== 'play' || !isModeledSite(preset),
+      showAccumulatedMap: appModeRef.current !== 'play' || !isModeledSite(preset),
+    }));
     setScenePreset(preset);
     setWorldDims(dims);
     setCustomObjects(newActors);
@@ -1606,6 +1771,7 @@ export default function App() {
     setEgoConfig(newEgo);
     setExperimentMode('synthetic_sim');
     setActiveChallenge(null);
+    generatedHillRoute.current = false;
     setRouteWaypoints([]);
     routeWaypointsRef.current = [];
     setRouteAutopilotActive(false);
@@ -1621,10 +1787,12 @@ export default function App() {
         dims,
         carrier: newEgo.carrierType,
         objects: newActors,
-        spawnPose: prevTruthRef.current?.pose,
+        spawnPose: prevTruthRef.current?.carrierPose ?? prevTruthRef.current?.pose,
       }).then(() => {
         setDrivingMode(true);
         setIsRunning(true);
+      }).catch(err => {
+        setSceneLoadError(err instanceof Error ? err.message : String(err));
       });
     }
   };
@@ -1637,9 +1805,8 @@ export default function App() {
       if (nextMode === 'play') {
         setActiveView('workbench');
         setExperimentMode('synthetic_sim');
-        if (!physicsMgrRef.current) {
-          await syncPhysicsWorldFromCurrentScene();
-        }
+        // A research scene or mount may have changed since the last drive.
+        await syncPhysicsWorldFromCurrentScene();
         setDrivingMode(true);
         setIsRunning(true);
         setLayers((prev) => ({
@@ -1664,10 +1831,7 @@ export default function App() {
       const meta = WORLD_PRESET_META[def.scenePreset];
       const dims = { ...meta.defaultDims };
       const actors = buildDynamicActorsForPreset(def.scenePreset, dims);
-      const nextEgo: EgoMotionConfig = {
-        ...createDefaultEgoConfig(def.scenePreset),
-        carrierType: def.carrierType,
-      };
+      const nextEgo = switchCarrier(createDefaultEgoConfig(def.scenePreset), def.carrierType, def.scenePreset);
       setScenePreset(def.scenePreset);
       setWorldDims(dims);
       setCustomObjects(actors);
@@ -1823,7 +1987,7 @@ export default function App() {
       seed,
       worldDims,
       environment,
-      customSceneObjects: customObjects.filter((obj) => obj.importedAssetId !== BISTRO_ASSET_ID),
+      customSceneObjects: customObjects.filter((obj) => !obj.importedAssetId || obj.importedAssetId !== builtInAssetId(scenePreset)),
       egoConfig,
       lidarConfig,
       secondaryLidarConfig,
@@ -1843,6 +2007,9 @@ export default function App() {
       if (!restoredObjects) return;
       setExperimentMode(snap.experimentMode);
       setScenePreset(snap.scenePreset);
+      if ((isPackagedSite(snap.scenePreset) || isHillSite(snap.scenePreset))) setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
+      setRouteDefaultAltM((isPackagedSite(snap.scenePreset) || isHillSite(snap.scenePreset)) ? spawnHeight('uav', snap.scenePreset) : 14);
+      setRouteTargetSpeedMps(snap.egoConfig.targetSpeed);
       setSeed(snap.seed);
       setWorldDims(snap.worldDims);
       if (snap.environment) setEnvironment(snap.environment);
@@ -1982,6 +2149,80 @@ export default function App() {
     activeFrame?.dynamicObjectsSnapshot ??
     dynamicObjectsForViewport.map((o) => evaluateObjectStateAtTime(o, 0, scenePreset, worldDims.terrainAmplitudeM));
 
+  const selectedComparisonScan = motionComparison?.scans[motionComparisonIndex];
+  const replayFrame = motionReplayIndex === null ? null : motionEvidenceRef.current[motionReplayIndex];
+  const shownTruth = replayFrame?.truth ?? motionComparison?.truth ?? fallbackTruth;
+  const shownActors = replayFrame?.dynamicObjectsSnapshot ?? motionComparison?.actors ?? fallbackDynStates;
+  const shownScan = replayFrame?.scan ?? selectedComparisonScan?.scan ?? activeFrame?.scan ?? [];
+  const shownLidar = replayFrame ? lidarConfig : selectedComparisonScan?.config ?? lidarConfig;
+
+  const startMotionTrial = () => {
+    if (!drivingModeRef.current || !physicsMgrRef.current || motionCaptureBusy) return;
+    setMotionComparison(null);
+    setMotionReplayActive(false);
+    setMotionReplayIndex(null);
+    setMotionComparisonIndex(-1);
+    setMotionCaptureError(null);
+    keysPressedRef.current.clear();
+    motionEvidenceRef.current = activeFrame ? [activeFrame] : [];
+    motionDriveRemainingRef.current = Math.round(2 * lidarConfig.scanRateHz);
+    setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: true,
+      showAccumulatedMap: false, colorMode: 'doppler', cameraMode: 'lidar_view' }));
+    setIsRunning(true);
+  };
+
+  const freezeMotionComparison = () => {
+    if (!activeFrame || motionCaptureBusy) return;
+    const source = replayFrame ?? activeFrame;
+    setIsRunning(false);
+    setMotionReplayActive(false);
+    setMotionReplayIndex(null);
+    motionDriveRemainingRef.current = 0;
+    keysPressedRef.current.clear();
+    setMotionCaptureBusy(true);
+    setMotionCaptureError(null);
+    window.setTimeout(() => {
+      try {
+        if (motionEvidenceRef.current.length < 2) throw new Error('Run the moving carrier first.');
+        const bundle = buildMotionComparison({ frame: source,
+          sceneObjects: [...new Map([...streamedStaticObjects, ...customObjects].map(object => [object.id, object])).values()], egoConfig,
+          terrainPreset: scenePreset, terrainAmpM: worldDims.terrainAmplitudeM,
+          baseLidarConfig: lidarConfig, seed });
+        setMotionComparison(bundle);
+        setMotionComparisonIndex(-1);
+        setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: false,
+          showAccumulatedMap: false, showDynamicVectors: false, colorMode: 'doppler' }));
+      } catch (error) {
+        setMotionCaptureError(error instanceof Error ? error.message : String(error));
+      } finally { setMotionCaptureBusy(false); }
+    }, 50);
+  };
+
+  const selectMotionPanel = (index: number) => {
+    setMotionReplayActive(false);
+    setMotionReplayIndex(null);
+    setMotionComparisonIndex(index);
+    setLayers(prev => ({ ...prev, sceneMode: index < 0 ? 'solid' : 'hidden',
+      showLiveScan: index >= 0, showAccumulatedMap: false, colorMode: 'doppler' }));
+  };
+
+  const exportMotionEvidence = () => {
+    if (!motionComparison) return;
+    const evidence = { ...motionComparison, scene: scenePreset,
+      motionFrames: motionEvidenceRef.current.map(frame => ({
+        frameIndex: frame.frameIndex, timestamp: frame.timestamp,
+        truth: frame.truth, actors: frame.dynamicObjectsSnapshot.map(({ triMeshData, ...actor }) => actor),
+        scan: frame.scan, scanTruth: frame.scanTruth,
+      })),
+      capture: { mode: 'actual_physics_drive_then_matched_frame_rescan',
+        noise: 'doppler noise, bias, ambiguity, quantization and injected outliers disabled',
+        physicsHz: 120, cameraMode: layers.cameraMode,
+        requestedThrottle: MOTION_TRIAL_THROTTLE, driveDurationSec: 2,
+        note: 'Per-ray constant-twist propagation from the same physics snapshot for every sensor.' },
+    };
+    triggerTextDownload(`FMCW-Sim-motion-f${motionComparison.frameIndex}.json`, JSON.stringify(evidence), 'application/json');
+  };
+
   const bvhStats = MeshBvhRegistry.getStats();
   const perfSnapshot: RuntimePerformanceSnapshot = {
     renderFps,
@@ -2001,20 +2242,32 @@ export default function App() {
     maxAbsDoppler: dopplerStats.maxAbs,
   };
 
+  const studio = <StudioTools locale={locale} frame={activeFrame?.frameIndex ?? 0} lidar={lidarConfig}
+    seed={seed} scene={scenePreset} locked={isRecordingDrive || recordingSaving}
+    pause={() => { setIsRunning(false); keysPressedRef.current.clear(); }}
+    step={() => { setIsRunning(false); stepOneFrame(); }}
+    display={patch => { setLayers(prev=>({...prev,...patch})); setActiveView('workbench'); }}
+    project={handleSaveProject}
+    select={id=>{setActiveView('workbench'); void handleSelectScenePreset(id);}}
+    go={id=>{ if (!recordingTransitionRef.current && !isRecordingDriveRef.current) {
+      if (appMode === 'play') void handleSwitchAppMode('research').then(()=>setActiveView(id));
+      else setActiveView(id);
+    }}} />;
+
   // PLAY MODE: Clean Full-Screen Interactive 4D LiDAR Driving & Challenge Sandbox
   if (sceneLoading || sceneLoadError) {
     return <main className="flex min-h-screen items-center justify-center bg-[#06101c] p-6 text-slate-100">
       <section className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900/90 p-7 shadow-2xl">
         <div className="mb-5 flex items-center gap-3 text-cyan-300"><Radar className="h-7 w-7" /><span className="font-semibold tracking-wide">FMCW-Sim</span></div>
-        <h1 className="text-2xl font-semibold">{sceneLoadError ? '街区未能加载' : 'Bistro · 写实街区'}</h1>
+        <h1 className="text-2xl font-semibold">{sceneLoadError ? (loadingPreset === 'bistro_exterior' ? '街区未能加载' : '场景未能加载') : WORLD_PRESET_META[loadingPreset].nameZh}</h1>
         <p role={sceneLoadError ? 'alert' : 'status'} className="my-4 break-words text-sm leading-6 text-slate-300">{sceneLoadError || sceneLoading}</p>
         {!sceneLoadError && <div aria-hidden="true" className="mb-5 h-1 animate-pulse rounded bg-cyan-500" />}
-        <p className="mb-5 text-xs leading-5 text-slate-400">首次打开需下载约 56 MiB 场景资源。载入后，车辆碰撞检测和激光扫描会使用同一份街区网格。</p>
+        <p className="mb-5 text-xs leading-5 text-slate-400">{loadingPreset === 'bistro_exterior' && '街区首次加载约需 56 MiB。'}{isXLSite(loadingPreset) ? '激光扫描完整网格。碰撞保留实体障碍物，平路忽略约 2 mm 的标线厚度。' : '碰撞检测和激光扫描使用同一份三角网格。'}</p>
         <div className="flex flex-wrap gap-3">
-          {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset('bistro_exterior')}>重新加载</button>}
+          {sceneLoadError && <button className="rounded bg-cyan-400 px-4 py-2 text-sm font-medium text-slate-950" onClick={() => void handleSelectScenePreset(loadingPreset)}>重新加载</button>}
           <button className="rounded border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800" onClick={() => void handleSelectScenePreset('large_city')}>打开轻量城市场景</button>
         </div>
-        <a href={`${import.meta.env.BASE_URL}assets/bistro/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型</a>
+        {isHillSite(loadingPreset) ? <a href={import.meta.env.BASE_URL + 'assets/hills/NOTICE.txt'} className="mt-4 block text-xs text-slate-300 underline" target="_blank" rel="noreferrer">路线改编 · Tomislav Bacinger · MIT · 合成高程与地形</a> : isXLSite(loadingPreset) ? <p className="mt-4 text-xs text-slate-400">XL · FMCW-Sim · MIT</p> : loadingPreset === 'gallery_t04' ? <p className="mt-4 text-xs text-slate-400">T04 · FMCW-Sim · MIT</p> : <a href={`${import.meta.env.BASE_URL}assets/${loadingPreset === 'bistro_exterior' ? 'bistro' : 'sites'}/ATTRIBUTION.md`} target="_blank" rel="noreferrer" className="mt-6 block text-xs text-slate-400 underline">{loadingPreset === 'bistro_exterior' ? 'Amazon Lumberyard Bistro · CC BY 4.0 · 合成街区模型' : 'FMCW-Sim · 合成场景与材质来源'}</a>}
       </section>
     </main>;
   }
@@ -2032,12 +2285,15 @@ export default function App() {
           drivingMode={true}
           staticObjects={staticObjectsForViewport}
           dynamicObjects={dynamicObjectsForViewport}
-          dynamicStates={fallbackDynStates}
+          dynamicStates={shownActors}
           selectedObjectId={selectedObjectId}
           onSelectObject={setSelectedObjectId}
-          egoTruth={fallbackTruth}
-          latestScan={activeFrame?.scan ?? []}
-          latestSlamOutput={activeFrame?.slamOutput ?? null}
+          egoTruth={shownTruth}
+          latestScan={shownScan}
+          dopplerSignConvention={shownLidar.dopplerSignConvention}
+          lidarModality={shownLidar.modality}
+          showDopplerLegend={!motionCaptureMode}
+          latestSlamOutput={motionComparison ? null : activeFrame?.slamOutput ?? null}
           sampledRaysWorld={sampledRaysWorld}
           accumulatedMapPoints={accumulatedMapPoints}
           reconstructedSurfels={reconstructedWorld?.surfels ?? []}
@@ -2053,8 +2309,10 @@ export default function App() {
           zenMode={true}
           onToggleZenMode={() => {}}
           simRunning={isRunning}
+          driveSamples={driveSamplesRef.current}
+          scanPeriodMs={targetMs}
           playMode={true}
-          hideTerrain={scenePreset === 'bistro_exterior'}
+          hideTerrain={isModeledSite(scenePreset)}
           onRenderFps={setRenderFps}
           onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
           customRouteWaypoints={routeWaypoints}
@@ -2065,7 +2323,26 @@ export default function App() {
           onPickRoutePoint={handleAddRouteWaypoint}
         />
 
-        <PlayModeHud
+        {motionCaptureMode && <MotionCapturePanel
+          truth={shownTruth} scan={shownScan} config={shownLidar}
+          running={isRunning} busy={motionCaptureBusy} bundle={motionComparison}
+          replaying={motionReplayActive} replayIndex={motionReplayIndex}
+          replayCount={motionEvidenceRef.current.length}
+          selected={motionComparisonIndex} error={motionCaptureError}
+          onDrive={startMotionTrial} onFreeze={freezeMotionComparison}
+          onSelect={selectMotionPanel} onExport={exportMotionEvidence}
+          onLiveCloud={() => setLayers(prev => ({ ...prev, sceneMode: 'hidden', showLiveScan: true }))}
+          onStop={() => { motionDriveRemainingRef.current = 0; setIsRunning(false); setMotionReplayActive(false); }}
+          onReplay={() => { setMotionReplayIndex(0); setMotionReplayActive(true);
+            setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: true })); }}
+          onReplayFrame={index => { setMotionReplayActive(false); setMotionReplayIndex(index);
+            setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: true })); }}
+        />}
+
+        {!motionCaptureMode && <PlayModeHud
+          onHillJump={isHillSite(scenePreset) && !sceneLoading && !recordingSaving
+            ? fraction=>void handleTeleportToSpawn(hillPin(scenePreset, fraction)) : undefined}
+          studio={studio}
           locale={locale}
           onToggleLocale={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
           onSwitchToResearch={() => {
@@ -2074,16 +2351,7 @@ export default function App() {
           scenePreset={scenePreset}
           onSelectScene={handleSelectScenePreset}
           carrierType={egoConfig.carrierType}
-          onSelectCarrier={(nextType) => {
-            if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
-            const nextEgo = { ...egoConfig, carrierType: nextType };
-            setEgoConfig(nextEgo);
-            if (physicsMgrRef.current) {
-              physicsMgrRef.current.setCarrierType(nextType, uavCollisionMode);
-              setPhysicsTelemetry(physicsMgrRef.current.getTelemetry());
-              setPhysicsDebugColliders(physicsMgrRef.current.getColliderDebugItems(120));
-            }
-          }}
+          onSelectCarrier={(next) => handleSelectCarrier(next)}
           environment={environment}
           onCycleTimeOfDay={() =>
             setEnvironment((prev) => ({
@@ -2199,6 +2467,7 @@ export default function App() {
           onUndoRouteWaypoint={handleUndoRouteWaypoint}
           onClearRoute={handleClearRoute}
           onSetRouteClosedLoop={(closed) => {
+            generatedHillRoute.current = false;
             setRouteClosedLoop(closed);
             routeClosedLoopRef.current = closed;
             syncRouteToEgoConfig(routeWaypointsRef.current, closed);
@@ -2211,7 +2480,7 @@ export default function App() {
           onToggleRoutePickMode={() => setRoutePickMode((v) => !v)}
           onApplyRouteTemplate={handleApplyRouteTemplate}
           onToggleRouteAutopilot={handleToggleRouteAutopilot}
-        />
+        />}
 
         {dualLidarOpen && (
           <DualLidarComparePanel
@@ -2231,7 +2500,7 @@ export default function App() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#080B12] text-slate-100">
       {/* Clean Single-Line 3-Zone Research Top Bar */}
-      <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0A0E17] px-3 select-none">
+      <header className="studio-research flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-[#0A0E17] px-3 select-none">
         {/* Left: Brand + Mode Switch + Dock Toggles */}
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -2255,21 +2524,28 @@ export default function App() {
             <span>{locale === 'zh' ? '体验模式' : 'Play Mode'}</span>
           </button>
 
+          {studio}
           {activeView === 'workbench' && !zenMode && (
             <div className="ml-1 flex items-center gap-1 border-l border-slate-800 pl-2">
               <button
                 type="button"
-                onClick={() => setShowLeftDock((v) => !v)}
+                onClick={() => {
+                  if (!showLeftDock && window.innerWidth < 1380) setShowRightDock(false);
+                  setShowLeftDock(v=>!v);
+                }}
                 className={`rounded p-1 ${showLeftDock ? 'bg-slate-800 text-cyan-300' : 'text-slate-500 hover:text-slate-200'}`}
-                title="切换左侧配置面板"
+                title={locale === 'zh' ? '切换左侧配置面板' : 'Toggle settings'}
               >
                 <PanelLeft className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setShowRightDock((v) => !v)}
+                onClick={() => {
+                  if (!showRightDock && window.innerWidth < 1380) setShowLeftDock(false);
+                  setShowRightDock(v=>!v);
+                }}
                 className={`rounded p-1 ${showRightDock ? 'bg-slate-800 text-cyan-300' : 'text-slate-500 hover:text-slate-200'}`}
-                title="切换右侧评估面板"
+                title={locale === 'zh' ? '切换右侧评估面板' : 'Toggle metrics'}
               >
                 <PanelRight className="h-3.5 w-3.5" />
               </button>
@@ -2286,6 +2562,9 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   if (item.id === 'workbench') return setActiveView(item.id);
                   if (recordingTransitionRef.current) return;
@@ -2341,7 +2620,7 @@ export default function App() {
                 className={`flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold disabled:opacity-50 ${isRecordingDrive ? 'border-rose-400 bg-rose-600 text-white' : 'border-rose-700 bg-rose-950 text-rose-200'}`}
                 title={storageNotice}>
                 {isRecordingDrive ? <Square className="h-3 w-3 fill-current" /> : <Circle className="h-3 w-3" />}
-                {recordingSaving ? '保存中…' : isRecordingDrive ? `停止录制 · ${recordedDriveFramesCount}` : '录制序列'}
+                {locale === 'en' ? (recordingSaving ? 'Saving…' : isRecordingDrive ? 'Stop · ' + recordedDriveFramesCount : 'Record') : recordingSaving ? '保存中…' : isRecordingDrive ? `停止录制 · ${recordedDriveFramesCount}` : '录制序列'}
               </button>
               <button
                 type="button"
@@ -2423,7 +2702,7 @@ export default function App() {
           <div className="flex h-full w-full flex-col overflow-hidden">
             <div className="flex flex-1 overflow-hidden">
               {showLeftDock && !zenMode && (
-                <LeftConfigPanel
+                <><LeftConfigPanel
                   locale={locale}
                   experimentMode={experimentMode}
                   onChangeExperimentMode={(mode) => {
@@ -2464,6 +2743,10 @@ export default function App() {
                   egoConfig={egoConfig}
                   onChangeEgoConfig={(cfg) => {
                     if (isRecordingDriveRef.current || recordingTransitionRef.current) return;
+                    if (cfg.carrierType !== egoConfig.carrierType) {
+                      handleSelectCarrier(cfg.carrierType, cfg);
+                      return;
+                    }
                     setEgoConfig(cfg);
                     if (cfg.mode === 'manual_drive') {
                       if (!drivingModeRef.current) {
@@ -2494,9 +2777,10 @@ export default function App() {
                     appendLog('info', `已更新 UAV 碰撞策略为 ${m}`);
                   }}
                 />
+                <ResizeGrip edge="left" label={locale === 'zh' ? '调整配置栏宽度' : 'Resize settings'} /></>
               )}
 
-              <div className="relative flex flex-1 overflow-hidden">
+              <div className="relative flex min-w-0 flex-1 overflow-hidden">
                 <div className="relative flex-1 overflow-hidden">
                   <Viewport3D
                     locale={locale}
@@ -2512,6 +2796,8 @@ export default function App() {
                     onSelectObject={setSelectedObjectId}
                     egoTruth={fallbackTruth}
                     latestScan={activeFrame?.scan ?? []}
+                    dopplerSignConvention={lidarConfig.dopplerSignConvention}
+                    lidarModality={lidarConfig.modality}
                     latestSlamOutput={activeFrame?.slamOutput ?? null}
                     sampledRaysWorld={sampledRaysWorld}
                     accumulatedMapPoints={accumulatedMapPoints}
@@ -2528,7 +2814,9 @@ export default function App() {
                     zenMode={zenMode}
                     onToggleZenMode={() => setZenMode((v) => !v)}
                     simRunning={isRunning}
-                    hideTerrain={scenePreset === 'bistro_exterior' || experimentMode !== 'synthetic_sim'}
+                    driveSamples={driveSamplesRef.current}
+                    scanPeriodMs={targetMs}
+                    hideTerrain={isModeledSite(scenePreset) || experimentMode !== 'synthetic_sim'}
                     onRenderFps={setRenderFps}
                     onAssetsHydrated={() => setAssetStats(globalAssetManager.getLoadedStats())}
                     customRouteWaypoints={routeWaypoints}
@@ -2563,16 +2851,7 @@ export default function App() {
                       void handleResetCarrierPose();
                     }}
                     carrierType={egoConfig.carrierType}
-                    onToggleCarrierType={(nextType) => {
-                      const nextEgo = { ...egoConfig, carrierType: nextType };
-                      setEgoConfig(nextEgo);
-                      if (physicsMgrRef.current) {
-                        physicsMgrRef.current.setCarrierType(nextType, uavCollisionMode);
-                        setPhysicsTelemetry(physicsMgrRef.current.getTelemetry());
-                        setPhysicsDebugColliders(physicsMgrRef.current.getColliderDebugItems(120));
-                      }
-                      appendLog('info', `载体物理模型已切换为 ${nextType === 'uav' ? '6-DOF UAV 无人机' : '地面自动驾驶车辆'}`);
-                    }}
+                    onToggleCarrierType={(next) => handleSelectCarrier(next)}
                     egoTruth={fallbackTruth}
                     physicsTelemetry={physicsTelemetry}
                     latestSlamOutput={activeFrame?.slamOutput ?? null}
@@ -2603,6 +2882,7 @@ export default function App() {
                     layers={layers}
                     externalTrajectory={externalComparison?.poses}
                     dopplerSignConvention={lidarConfig.dopplerSignConvention}
+                    lidarModality={lidarConfig.modality}
                     locale={locale}
                     egoTruth={fallbackTruth}
                     latestScan={activeFrame?.scan ?? []}
@@ -2617,6 +2897,7 @@ export default function App() {
               </div>
 
               {showRightDock && !zenMode && (
+                <><ResizeGrip edge="right" label={locale === 'zh' ? '调整评价栏宽度' : 'Resize metrics'} />
                 <RightSlamPanel
                   locale={locale}
                   algorithmId={algorithmId}
@@ -2631,11 +2912,12 @@ export default function App() {
                   onDuplicateObject={handleDuplicateObject}
                   onDeleteObject={handleDeleteObject}
                   compatibilityWarnings={compatWarnings}
-                />
+                /></>
               )}
             </div>
 
             {!zenMode && (
+              <>{!bottomCollapsed && <ResizeGrip edge="bottom" label={locale === 'zh' ? '调整时间轴高度' : 'Resize timeline'} />}
               <BottomTelemetryDock
                 locale={locale}
                 isRunning={isRunning}
@@ -2654,7 +2936,7 @@ export default function App() {
                 logs={logs}
                 collapsed={bottomCollapsed}
                 onToggleCollapsed={() => setBottomCollapsed((v) => !v)}
-              />
+              /></>
             )}
           </div>
         )}

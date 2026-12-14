@@ -1,0 +1,128 @@
+{
+  "schema": "fmcw-upstream-local-validation/1",
+  "date": "2026-12-14",
+  "python": "3.12.16",
+  "classification": "Integration evidence, not a research benchmark",
+  "contractTests": {
+    "passed": 3,
+    "command": "python -m unittest integrations.test_contracts -v"
+  },
+  "syntheticSmoke": {
+    "schema": "fmcw-upstream-smoke/1",
+    "status": "passed",
+    "scope": "Deterministic software integration and coordinate-convention test, not a research benchmark",
+    "inputFrames": 8,
+    "inputPointsPerFrame": 900,
+    "methods": {
+      "doppler_icp": {
+        "upstream": {
+          "name": "DICP: Doppler Iterative Closest Point",
+          "implementation": "Open3D official tensor registration",
+          "repository": "https://github.com/isl-org/Open3D",
+          "revision": "v0.19.0",
+          "paperRepository": "https://github.com/aevainc/Doppler-ICP",
+          "license": "MIT",
+          "version": "0.19.0",
+          "entrypoint": "open3d.t.pipelines.registration.icp / TransformationEstimationForDopplerICP"
+        },
+        "frames": 8,
+        "pairs": 7,
+        "displacementM": 0.3272643394495823,
+        "mapVertices": 869,
+        "mapBytes": 21207,
+        "mapSha256": "46043618d663c8652c22954ed78276e86ddcffdc8cd270c3a6a9c753d7ec4956",
+        "referenceMutationMaxDelta": 0.0,
+        "mapUnchangedUnderReferenceMutation": true,
+        "syntheticTranslationRmseM": 0.00012976808307129726
+      },
+      "dynamic_icp": {
+        "upstream": {
+          "name": "Dynamic-ICP",
+          "implementation": "Author NumPy backend",
+          "repository": "https://github.com/JMUWRobotics/Dynamic-ICP",
+          "revision": "4e01713e6c74df20dd1ce9c7bebad268f1f96168",
+          "version": "0.1.0",
+          "license": "MIT",
+          "entrypoint": "dynamic_icp.register",
+          "sourceFileSha256": "a651dd68aedf9450206613f7366fca9a80e176fd68ec6fd1569486f96c1b5e39"
+        },
+        "frames": 8,
+        "pairs": 7,
+        "displacementM": 0.32818126134544845,
+        "mapVertices": 891,
+        "mapBytes": 21735,
+        "mapSha256": "8a6f3471f55723767c9a37531ab9b00c0d230b9e5a73de5262c8bccb99be9415",
+        "referenceMutationMaxDelta": 0.0,
+        "mapUnchangedUnderReferenceMutation": true,
+        "syntheticTranslationRmseM": 0.0037623560641246766
+      }
+    }
+  },
+  "browserObservationReplay": {
+    "durationSec": 2,
+    "sourceCaptureSha256": "90c378ae71fd2b51c8f4547033c1ba31533bcbf82020194d9f200fe66f4de4fb",
+    "observationArchiveSha256": "abb3131ea6a7058eee6097c9d872075c5997ad2483c4169469666f95bbda3fcb",
+    "inputPolicy": "Whitelisted raw observed FMCW scans only; no truth, labels or fabricated IMU",
+    "methods": {
+      "doppler_icp": {
+        "frames": 21,
+        "pairs": 20,
+        "observedFmcwPoints": 70120,
+        "estimatedDisplacementM": 5.35965061470806,
+        "mapVertices": 23480,
+        "mapBytes": 563873,
+        "mapSha256": "1a408f127638d6bc01e33de5ec016612af5069c015e9e65ed5297f78e0ff6ea5",
+        "upstream": {
+          "name": "DICP: Doppler Iterative Closest Point",
+          "implementation": "Open3D official tensor registration",
+          "repository": "https://github.com/isl-org/Open3D",
+          "revision": "v0.19.0",
+          "paperRepository": "https://github.com/aevainc/Doppler-ICP",
+          "license": "MIT",
+          "version": "0.19.0",
+          "entrypoint": "open3d.t.pipelines.registration.icp / TransformationEstimationForDopplerICP"
+        },
+        "command": "python3 integrations/fmcw_adapter.py --algorithm doppler_icp",
+        "parametersFile": "integrations/configs/doppler_icp.json",
+        "usesReferencePoses": false,
+        "usesImu": false,
+        "pairStatuses": [
+          "upstream_returned"
+        ]
+      },
+      "dynamic_icp": {
+        "frames": 21,
+        "pairs": 20,
+        "observedFmcwPoints": 70120,
+        "estimatedDisplacementM": 5.6257154113140775,
+        "mapVertices": 21908,
+        "mapBytes": 526145,
+        "mapSha256": "aaf8500f99972f32feb3566b8ebfe7dff812742fce500db73341e4d78a485128",
+        "upstream": {
+          "name": "Dynamic-ICP",
+          "implementation": "Author NumPy backend",
+          "repository": "https://github.com/JMUWRobotics/Dynamic-ICP",
+          "revision": "4e01713e6c74df20dd1ce9c7bebad268f1f96168",
+          "version": "0.1.0",
+          "license": "MIT",
+          "entrypoint": "dynamic_icp.register",
+          "sourceFileSha256": "a651dd68aedf9450206613f7366fca9a80e176fd68ec6fd1569486f96c1b5e39"
+        },
+        "command": "python3 integrations/fmcw_adapter.py --algorithm dynamic_icp",
+        "parametersFile": "integrations/configs/dynamic_icp.json",
+        "usesReferencePoses": false,
+        "usesImu": false,
+        "pairStatuses": [
+          "converged",
+          "max_iterations"
+        ]
+      }
+    }
+  },
+  "fmcwLio": {
+    "revision": "5c21d1bef29a63946c2ef556dc0882fb7868c57e",
+    "localStatus": "ROS unavailable locally; wire/pose/map contract checked; official native replay is a required release CI gate",
+    "existingWorkflow": ".github/workflows/odometry-validation.yml",
+    "postprocessCommand": "python integrations/run_fmcw_lio.py --input native-data --estimated-tum runs/true/results/estimated.tum --output-dir outputs/fmcw-lio --postprocess-only"
+  }
+}

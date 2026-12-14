@@ -126,7 +126,7 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
 
   // Compute rays across `accumFrames` for visualization
   const accumulatedRaySets = useMemo(() => {
-    const sets = [];
+    const sets: ReturnType<typeof generateScanSchedule>[] = [];
     for (let k = 0; k < accumFrames; k++) {
       sets.push(generateScanSchedule(lidarConfig, previewFrameIdx + k));
     }
@@ -135,7 +135,7 @@ export const SensorDesignerView: React.FC<SensorDesignerViewProps> = ({
 
   const compareRaySetsB = useMemo(() => {
     if (!compareMode) return [];
-    const sets = [];
+    const sets: ReturnType<typeof generateScanSchedule>[] = [];
     for (let k = 0; k < accumFrames; k++) {
       sets.push(generateScanSchedule(compareConfigB, previewFrameIdx + k));
     }

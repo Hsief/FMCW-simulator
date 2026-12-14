@@ -1,0 +1,67 @@
+{
+  "seconds": 70.77729120012373,
+  "simulated_seconds": 2321.0,
+  "counters": {
+    "frames": 23210,
+    "rays": 22281600,
+    "ideal_hits": 18972335,
+    "measured_hits": 18782459,
+    "dynamic_hits": 0,
+    "imu": 464200
+  },
+  "frames_per_second": 327.9300409275825,
+  "peak_rss_MiB": 70.64453125,
+  "median_rss_MiB_per_time_decile": [
+    46.7890625,
+    46.8125,
+    46.8125,
+    46.81640625,
+    46.81640625,
+    46.8125,
+    46.81640625,
+    46.81640625,
+    46.751953125,
+    46.75
+  ],
+  "samples": 700,
+  "csv_bytes": 8378384969,
+  "csv": {
+    "actors.csv": {
+      "bytes": 54,
+      "sha256": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "rows": 0
+    },
+    "imu.csv": {
+      "bytes": 61812651,
+      "sha256": "8d3f3527ddec4a0d2850dcc0145de6a9242eaa0ac55129c48418ea00bc004d9c",
+      "rows": 464200
+    },
+    "obs.csv": {
+      "bytes": 2367922340,
+      "sha256": "9a9902549908e1539adba7fc7bda41462397f3b84c1cbe1637290c7f0b2e757b",
+      "rows": 18782459
+    },
+    "poses.csv": {
+      "bytes": 4955517,
+      "sha256": "828a375c7d1951391774efb11c0fff41467f3efd79da0e8aa3f6d37ba201344c",
+      "rows": 23210
+    },
+    "tof.csv": {
+      "bytes": 2006347255,
+      "sha256": "e4c4164dabc46b7bd4d0001d05182bef63e5cc13cb0da6eb881f7e3bc2338c54",
+      "rows": 18782459
+    },
+    "trajectory.csv": {
+      "bytes": 334187,
+      "sha256": "5e837a4d7207a53c7aa34d99e0a12308090a449a1dec71d54b87a96600481edc",
+      "rows": 2338
+    },
+    "truth.csv": {
+      "bytes": 3937012965,
+      "sha256": "6c1db92af7048a2692df947afda2dadca01acb7745e5d3156dc6fb30d8582323",
+      "rows": 18972335
+    }
+  },
+  "exe_sha256": "b100bb94d490592f55f779f98ae9002494e9661ed83cab7103dcffd79a3d2bf1",
+  "site_sha256": "9c071192260551a83f846f208a133f1c60c6062014570d3d9bcc69a9d152ae92"
+}

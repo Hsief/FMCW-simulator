@@ -1,0 +1,20 @@
+evidence_id,system,role,3d_environment,continuous_6dof_motion,per_point_timing,fmcw_radial_velocity,moving_surface_velocity,rotating_sensor_lever_arm,imu_generation,optical_beat_processing,statistical_and_correlated_errors,measurement_driven_errors,controlled_geometry_degradation,external_slam_interface,independent_physics_check,batch_and_reproduction,browser_interaction,source_and_license,evidence_or_snapshot_url
+S01,CARLA ray_cast,simulator,Y,?,?,?,?,?,Y,?,P,?,?,P,?,?,?,MIT code / assets and engine separate,https://github.com/carla-simulator/carla/tree/a8523c65b7ee4a1d4f5d3f3cc337ec60eae1d62d
+S02,Gazebo Sensors,library,Y,?,?,?,?,?,Y,?,P,?,?,?,?,?,P,Apache-2.0 gz-sensors,https://github.com/gazebosim/gz-sensors/tree/be8effdf4a199474f900ab7d922f7d6de345237e
+S03,NVIDIA Isaac Sim,simulator,Y,?,P,?,Y,?,Y,?,?,?,?,P,?,?,P,Apache-2.0 repository / other terms for runtime components,https://github.com/isaac-sim/IsaacSim/tree/b0828ac998bb243f3c193b85a121b3c847136cd6
+S04,HELIOS++,laser simulator,Y,Y,P,?,?,?,?,?,P,?,?,?,?,Y,?,GPL-3.0-or-later and LGPL-3.0-or-later,https://github.com/3dgeo-heidelberg/helios/tree/259d857d3b89e17d05c6cb84a126728bb05362f3
+S05,BlenSor,laser simulator,Y,?,P,?,?,?,?,?,P,?,?,P,?,Y,?,Blender GPL notice / addon terms see source,https://github.com/mgschwan/blensor/tree/0b6cca9f189b1e072cfd8aaa6360deeab0b96c61
+S06,LiDARsim,research model,Y,?,?,?,?,?,?,?,P,Y,?,?,?,?,?,?,https://doi.org/10.1109/CVPR42600.2020.01118
+S07,AirSim,simulator,Y,?,?,?,?,?,Y,?,Y,?,?,P,?,?,?,MIT project / dependencies separate,https://github.com/microsoft/AirSim/tree/1ca93f6f77e4e8a39b2b241c1fe2764da4d7dd41
+S08,MVSim with dataset generator,simulator,Y,Y,Y,?,?,?,Y,?,Y,?,?,P,?,Y,?,BSD-3-Clause,https://github.com/MRPT/mvsim/tree/afb535f1390956d62f7ee06b0494eee18e51b32a
+S09,IR-SIM FMCWLidar2D,simulator,?,?,?,Y,P,?,?,?,P,?,?,?,?,?,?,MIT,https://github.com/hanruihua/ir-sim/tree/788a604c83220773866e08b8b7b65b89a93574b4
+F01,Hofrichter et al. and openMSL SL-1-5,signal model,P,?,?,Y,?,?,?,Y,P,?,?,?,P,?,?,MPL-2.0 signal component,https://github.com/openMSL/sl-1-5-reflection-based-fmcw-lidar-detection-model/tree/34f1a469de6321cce227eb5a644270db8e964799
+F02,Bhaskara et al. NaRPA,sensor validation,Y,?,?,Y,P,?,?,?,?,?,?,?,Y,?,?,Renderer private / project materials CC BY-NC-ND 3.0 per README,https://github.com/ram-bhaskara/Lidar-velocimeter/tree/d19c85a3720cd452d6555a634f850fe0bc2fdf18
+F03,MitsubaOHD,optical renderer,Y,?,?,Y,P,?,?,Y,P,?,?,?,P,?,?,GPL-3.0,https://github.com/juhyeonkim95/MitsubaOHD/tree/ede20be69b549495f9c9844e6c5e5e7367cc61e8
+F04,FMCWLidDet,synthetic dataset,P,?,?,R,?,?,?,?,?,?,?,?,?,?,?,Apache-2.0 repository / dataset rights separate,https://github.com/xilight123/FMCW-LiDAR-object-detection-dataset/tree/6664d3e4dfdd5e89e9b61532b2766a453fd1be4a
+D01,Boreas-RT,real dataset,?,?,R,R,?,?,R,?,?,?,?,?,?,?,?,BSD-3-Clause devkit / provider terms for scans,https://github.com/utiasASRL/pyboreas/tree/8e100ff82ecd4992511da61b016398dbd230f205
+A01,FMCW-LIO,estimator,?,?,R,R,?,?,R,?,?,?,?,?,?,P,?,Public source / license ?,https://github.com/IMRL/FMCW-LIO/tree/5c21d1bef29a63946c2ef556dc0882fb7868c57e
+A02,Doppler STEAM-ICP,estimator,?,A,?,R,?,?,?,?,?,?,?,?,?,P,?,MIT picking_up_speed,https://github.com/utiasASRL/steam_icp/tree/cbbcb1724aae88f0bd985526f65ebb3bc052a8a1
+A03,Doppler ICP,estimator,?,?,?,R,?,?,?,?,?,?,P,?,?,P,?,MIT,https://github.com/aevainc/Doppler-ICP/tree/888854599bd06819950c31fdf12998853e0cdc44
+A04,KISS-ICP,estimator,?,?,R,?,?,?,?,?,?,?,?,?,?,P,?,MIT,https://github.com/PRBonn/kiss-icp/tree/1ffa7d7512f10bfc8b1185095011fa31184019e3
+X01,FMCW-Sim,simulator,Y,Y,Y,Y,Y,Y,Y,Y,Y,Y,Y,Y,Y,Y,Y,MIT project / assets and dependencies separate,https://github.com/Hsief/FMCW-simulator/tree/a4d77ded012bc49e3846a3e385d9e2322dbfecc1

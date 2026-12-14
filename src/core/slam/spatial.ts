@@ -31,15 +31,13 @@ export interface IndexedPoint {
 /** Fast 3D Voxel Hash Grid for O(1) nearest-neighbor search and voxel downsampling */
 export class VoxelHashGrid {
   private invVoxel: number;
-  private buckets = new Map<string, number[]>();
+  // Numeric keys on each axis avoid allocating 27 strings per query. There
+  // is no coordinate packing or truncation, including on long routes.
+  private buckets = new Map<number, Map<number, Map<number, number[]>>>();
   public points: IndexedPoint[] = [];
 
   constructor(voxelSize: number) {
     this.invVoxel = 1 / Math.max(0.15, voxelSize);
-  }
-
-  private key(ix: number, iy: number, iz: number): string {
-    return `${ix},${iy},${iz}`;
   }
 
   private coord(v: number): number {
@@ -49,12 +47,13 @@ export class VoxelHashGrid {
   addPoint(pt: IndexedPoint): void {
     const idx = this.points.length;
     this.points.push(pt);
-    const k = this.key(this.coord(pt.x), this.coord(pt.y), this.coord(pt.z));
-    let arr = this.buckets.get(k);
-    if (!arr) {
-      arr = [];
-      this.buckets.set(k, arr);
-    }
+    const ix = this.coord(pt.x), iy = this.coord(pt.y), iz = this.coord(pt.z);
+    let plane = this.buckets.get(ix);
+    if (!plane) this.buckets.set(ix, plane = new Map());
+    let column = plane.get(iy);
+    if (!column) plane.set(iy, column = new Map());
+    let arr = column.get(iz);
+    if (!arr) column.set(iz, arr = []);
     if (arr.length < 16) {
       arr.push(idx);
     }
@@ -89,9 +88,13 @@ export class VoxelHashGrid {
     let bestPt: IndexedPoint | null = null;
 
     for (let dx = -1; dx <= 1; dx++) {
+      const plane = this.buckets.get(ix + dx);
+      if (!plane) continue;
       for (let dy = -1; dy <= 1; dy++) {
+        const column = plane.get(iy + dy);
+        if (!column) continue;
         for (let dz = -1; dz <= 1; dz++) {
-          const arr = this.buckets.get(this.key(ix + dx, iy + dy, iz + dz));
+          const arr = column.get(iz + dz);
           if (!arr) continue;
           for (let i = 0; i < arr.length; i++) {
             const p = this.points[arr[i]];
@@ -114,6 +117,7 @@ export class VoxelHashGrid {
   computeNormalsPCA(sensorOrigin: Vec3, radius: number): void {
     const r2 = radius * radius;
     const cov = new Float64Array(9);
+    const neighbors: IndexedPoint[] = [];
 
     for (let idx = 0; idx < this.points.length; idx++) {
       const p = this.points[idx];
@@ -121,11 +125,15 @@ export class VoxelHashGrid {
       const iy = this.coord(p.y);
       const iz = this.coord(p.z);
 
-      const neighbors: IndexedPoint[] = [];
+      neighbors.length = 0;
       for (let dx = -1; dx <= 1; dx++) {
+        const plane = this.buckets.get(ix + dx);
+        if (!plane) continue;
         for (let dy = -1; dy <= 1; dy++) {
+          const column = plane.get(iy + dy);
+          if (!column) continue;
           for (let dz = -1; dz <= 1; dz++) {
-            const arr = this.buckets.get(this.key(ix + dx, iy + dy, iz + dz));
+            const arr = column.get(iz + dz);
             if (!arr) continue;
             for (let k = 0; k < arr.length; k++) {
               const q = this.points[arr[k]];

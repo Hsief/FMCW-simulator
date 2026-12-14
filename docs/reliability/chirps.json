@@ -1,0 +1,66 @@
+{
+  "schema": "fmcwsim-iq-v1",
+  "scene": "dynamic",
+  "trajectory": "slalom",
+  "frames": 30,
+  "rays_per_frame": 2880,
+  "frame_rate_hz": 10,
+  "seed": 42,
+  "count": 512,
+  "moving_object_hits": 17,
+  "ramp": {
+    "wavelength_m": 1.55e-06,
+    "bandwidth_hz": 2000000000.0,
+    "ramp_s": 5e-05,
+    "rate_hz": 250000000.0,
+    "blank": 0.1
+  },
+  "samples_per_ramp": 11250,
+  "fft_padding_factor": 4,
+  "nominal_spacing_m": 0.08327568277777778,
+  "nominal_spacing_mps": 0.017222222222222222,
+  "results": {
+    "fixed_delay": {
+      "snr_db": null,
+      "same_sign_peaks": 382,
+      "range_m": {
+        "rmse": 8.309269544918137e-06,
+        "p95_abs": 1.529957614940791e-05,
+        "max_abs": 1.606059721126485e-05
+      },
+      "speed_mps": {
+        "rmse": 1.7130821444655335e-06,
+        "p95_abs": 3.1365896356438936e-06,
+        "max_abs": 3.3398494406755574e-06
+      }
+    },
+    "moving_delay": {
+      "snr_db": null,
+      "same_sign_peaks": 382,
+      "range_m": {
+        "rmse": 0.00019587546159951388,
+        "p95_abs": 0.00027565062347676415,
+        "max_abs": 0.00048665661870295196
+      },
+      "speed_mps": {
+        "rmse": 1.8601718339289456e-05,
+        "p95_abs": 2.68571917305227e-05,
+        "max_abs": 4.750955864984974e-05
+      }
+    },
+    "moving_delay_awgn": {
+      "snr_db": -10.0,
+      "same_sign_peaks": 382,
+      "range_m": {
+        "rmse": 0.0010526773351122614,
+        "p95_abs": 0.0020636216021105987,
+        "max_abs": 0.0031471902145048247
+      },
+      "speed_mps": {
+        "rmse": 0.00021391463368343908,
+        "p95_abs": 0.00039867232137590357,
+        "max_abs": 0.0007459896509276476
+      }
+    }
+  }
+}

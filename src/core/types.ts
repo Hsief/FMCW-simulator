@@ -28,9 +28,20 @@ export interface Twist6D {
   angular: Vec3;
 }
 
-/** Authored mesh street and kilometer-scale procedural environments. */
+/** Authored mesh sites and kilometer-scale procedural environments. */
 export type ScenePresetId =
   | 'bistro_exterior'
+  | 'garage_p02'
+  | 'warehouse_w01'
+  | 'freight_c03'
+  | 'gallery_t04'
+  | 'alpine_pass'
+  | 'ridge_loop'
+  | 'urban_xl'
+  | 'garage_xl'
+  | 'warehouse_xl'
+  | 'port_xl'
+  | 'tunnel_xl'
   | 'large_city'
   | 'mountain_terrain'
   | 'highway'
@@ -192,7 +203,7 @@ export interface WorldDimensionsConfig {
   densityScale: number; // [0.4, 2.0]
 }
 
-export type CarrierType = 'vehicle' | 'mobile_robot' | 'handheld' | 'uav' | 'custom';
+export type CarrierType = 'vehicle' | 'mobile_robot' | 'handheld' | 'uav' | 'quadruped' | 'backpack' | 'custom';
 
 export type TrajectoryMode =
   | 'auto_path'
@@ -472,7 +483,7 @@ export interface AlgorithmPluginEntry {
   workingDir?: string;
   outputDir?: string;
   capabilities: AlgorithmCapabilities;
-  status: 'ready' | 'requires_bridge' | 'unimplemented';
+  status: 'ready' | 'requires_bridge' | 'requires_offline' | 'unimplemented';
   customParamsJson?: string;
 }
 

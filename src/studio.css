@@ -1,0 +1,96 @@
+
+.studio-toolbar {min-height:46px;background:rgb(8 15 26 / 95%)}
+.studio-toolbar select,.studio-research button {min-height:26px}
+.studio-research {overflow-x:auto;scrollbar-width:thin}
+.studio-research nav {min-width:140px}
+.studio-trigger,.studio-primary,.studio-actions button {display:inline-flex;gap:7px;align-items:center;justify-content:center;border-radius:5px;white-space:nowrap}
+.studio-trigger {font-size:12px;background:#123445;color:#a5f3fc;padding:5px 9px;border:1px solid #246478;font-weight:600}
+.studio-trigger kbd {font:10px var(--font-mono);color:#9ec0cf;border-left:1px solid #316172;padding-left:6px}
+.studio-trigger:hover,.studio-actions button:hover {background:#19495d}
+.studio {position:fixed;inset:0;color:#e7eef7;margin:auto;width:min(94vw,730px);max-height:90dvh;background:#0f1927;border:1px solid #34475a;border-radius:14px;font-size:13px;box-shadow:0 25px 80px #02060dbb}
+.studio:has(.studio-results) {width:min(95vw,1000px)}
+.studio::backdrop {background:rgb(4 9 17 / 64%)}
+.studio-content {padding:22px 25px}
+.studio-title,.studio-line,.studio-tabs,.studio-actions,.studio-row,.studio-drop {display:flex;align-items:center}
+.studio-title {gap:10px;font-weight:650;font-size:17px}
+.studio-title svg,.studio-row b {color:#67e8f9}
+.studio-title span {color:#b5c8da;font-size:14px;font-weight:500}
+.studio-title button {margin-left:auto;padding:4px}
+.studio button:not([disabled]),.studio-trigger,.studio-drop {cursor:pointer}
+.studio button:disabled {opacity:.65}
+.studio-tabs {margin:20px 0 16px;gap:22px;border-bottom:1px solid #29394d;overflow:auto}
+.studio-tabs button {white-space:nowrap;padding:0 2px 10px;font-weight:600;color:#99aec5;border-bottom:2px solid transparent}
+.studio-tabs [aria-pressed=true] {color:#67e8f9;border-color:#22d3ee}
+.studio-line {font:12px var(--font-mono);color:#96b8d2}
+.studio-grid {display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.studio h3 {margin:20px 0 9px;font-size:14px;font-weight:600}
+.studio-row {gap:10px;width:100%;min-height:39px;padding:8px;border-bottom:1px solid #253349;text-align:left}
+.studio-row svg:last-child {color:#83a3be}
+.studio-row svg.lucide-chevron-right,.studio-row svg.lucide-download {margin-left:auto}
+.studio-row b {font:600 12px var(--font-mono);min-width:54px}
+.studio-row:enabled:hover,.studio-results tbody tr:hover {background:#1a3044}
+.studio-primary {padding:9px 16px;font-weight:650;background:#67e8f9;color:#092434}
+.studio-actions {margin-top:20px;gap:8px;flex-wrap:wrap}
+.studio-actions button {background:#1a3044;padding:8px 12px}
+.studio p {color:#9bb2c7;line-height:1.7;margin:12px 0;font-size:12px}
+.studio p:last-child {margin-bottom:0}
+.studio pre {font:12px/1.8 var(--font-mono);border:1px solid #31435e;background:#08111e;color:#c7f9fc;border-radius:5px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-drop {justify-content:center;gap:8px;position:relative;padding:20px;border:1px dashed #47718e;color:#a4edfc;border-radius:7px;background:#101f30}
+.studio-drop input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.studio-notice {margin-top:12px;color:#f5d892}
+.studio-results {overflow:auto;max-height:41vh;margin-top:16px}
+.studio-results table {width:100%;text-align:right;font:12px/1.7 var(--font-mono);white-space:nowrap}
+.studio-results th {position:sticky;top:0;color:#7dd3fc;background:#172b3e}
+.studio-results td,.studio-results th {padding:6px;border-bottom:1px solid #22344c}
+.studio-results td:first-child {text-align:left}
+.studio-left {width:min(var(--studio-left,312px),33vw)}
+.studio-right {width:min(var(--studio-right,328px),33vw)}
+.studio-bottom {height:min(var(--studio-bottom,192px),43vh)}
+.studio-grip {background:#182638;touch-action:none;flex:0 0 5px;cursor:col-resize;z-index:3}
+.studio-grip.bottom {cursor:row-resize}
+.studio-grip:hover,.studio-grip:focus-visible,.studio-grip:active {background:#22d3ee}
+.studio button:focus-visible,.studio-trigger:focus-visible,.studio-drop:focus-within {outline:2px solid #22d3ee;outline-offset:-2px}
+@media (max-width:1680px){.studio-trigger kbd {display:none}.studio-toolbar .camera-strip button{padding-inline:4px}}
+@media (max-width:1480px){.studio-toolbar .camera-strip {display:none}.studio-research nav button {padding-inline:6px}}
+@media (max-width:1100px){.studio-research nav {overflow:visible;min-width:max-content}}
+.compact-camera {display:none}
+@media (max-width:1480px){
+  .compact-camera {display:block}
+  .studio-research nav button:not([aria-current]) span {display:none}
+  .studio-research nav button:not([aria-current]) {padding-inline:9px}
+}
+@media (max-width:1340px){
+  .studio-toolbar {align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .studio-toolbar>div {max-width:100%;overflow:auto}
+  .studio-toolbar+div.top-12 {top:88px}
+  .studio-research nav button:not([aria-current]) {padding-inline:5px}
+}
+.studio-toolbar>div>* {flex-shrink:0;white-space:nowrap}
+@media (max-width:1640px){
+  .studio-toolbar .camera-strip {display:none}
+  .studio-toolbar .compact-camera {display:block}
+  .studio-toolbar>div {gap:4px}
+  .studio-toolbar select {max-width:116px}
+  .studio-toolbar button:not(.studio-trigger) {padding-inline:5px}
+}
+@media (max-width:1340px){
+  .studio-toolbar>div {scrollbar-width:thin}
+  .studio-toolbar~.top-14 {top:88px;max-height:calc(100dvh - 96px);overflow:auto}
+}
+@media (max-width:800px){
+  .studio-toolbar+div.top-12 {width:96vw}
+}
+.hill-hud .hud-map {flex:none;width:226px}
+.hill-hud .hud-map>div:first-child {min-height:24px}
+@media (max-width:620px){
+  .hill-hud {gap:6px;padding:6px}
+  .hill-hud .hud-map {width:clamp(156px,44vw,212px);padding:5px}
+  .hill-hud .hud-spectrum {display:none}
+  .hill-hud>div:first-child {min-width:0}
+  .hill-hud>div:first-child>div {padding-inline:6px}
+  .hill-hud>div:first-child>div>div>div {flex-wrap:wrap;gap:3px}
+}
+@media (max-height:500px) and (orientation:landscape){
+  .hill-hud .hud-map {width:176px}
+}
+@media (max-width:640px){.studio-content {padding:15px}.studio-grid {grid-template-columns:1fr;gap:0}.studio-tabs{gap:14px}}

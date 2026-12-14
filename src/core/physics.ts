@@ -14,6 +14,13 @@
  *    unloaded colliders.
  */
 
+import { hillRoute, isHillSite } from './hillSites';
+import { isXLSite, XL_SITES } from './xlSites';
+import { CARRIER_PRESETS, physicsMount, spawnHeight } from './carriers';
+import {
+  compactDrive, dynamicsLimits, GaitState, multicopterControl,
+  steeringRate, tireContact, type DynamicsLimits,
+} from './carrierDynamics';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
   quatConjugate,
@@ -22,6 +29,7 @@ import {
   quatNormalize,
   quatRotateVec,
   vecCross,
+  vecAdd,
   vecDot,
   vecNorm,
   vecNormalize,
@@ -102,10 +110,11 @@ export interface PhysicsWorldOptions {
   fixedDt?: number; // default 1 / 120 s
   carrierType?: CarrierType;
   uavCollisionMode?: UavCollisionMode;
-  sensorMountOffset?: Vec3; // LiDAR optical center offset in carrier frame (default [0, 0, +0.92] above vehicle CoM -> z~1.78m)
+  sensorMountOffset?: Vec3; // LiDAR optical center relative to the Rapier body COM
   terrainPreset?: ScenePresetId;
   terrainAmpM?: number;
   enableGroundPlane?: boolean;
+  dynamics?: Partial<DynamicsLimits>;
 }
 
 /**
@@ -128,8 +137,12 @@ export class PhysicsWorldManager {
   private egoCollider!: RAPIER.Collider;
   private egoHalfExtents: Vec3 = { x: 2.2, y: 0.95, z: 0.62 };
   private egoMassKg = 1650;
+  readonly dynamics: Readonly<DynamicsLimits>;
+  private gait = new GaitState();
+  private collectiveN = 0;
 
   private staticBodies = new Map<string, StaticBodyRecord>();
+  private siteDecks = new Set<number>();
   private dynamicActors = new Map<string, DynamicActorRecord>();
   private colliderHandleToId = new Map<number, string>();
 
@@ -150,7 +163,6 @@ export class PhysicsWorldManager {
   private loadedChunkCount = 0;
 
   // Acceleration tracking across substeps (captures true collision / hard braking IMU spikes!)
-  private prevLinVelWorld: Vec3 = { x: 0, y: 0, z: 0 };
   private lastAccelWorld: Vec3 = { x: 0, y: 0, z: 0 };
   private peakFrameAccelWorld: Vec3 = { x: 0, y: 0, z: 0 };
   private peakFrameAccelMag = 0;
@@ -160,15 +172,13 @@ export class PhysicsWorldManager {
       throw new Error('Rapier3D WASM not initialized. Call await initRapierPhysics() before constructing PhysicsWorldManager.');
     }
     this.fixedDt = options.fixedDt ?? 1 / 120;
+    if (!Number.isFinite(this.fixedDt) || this.fixedDt <= 0) throw new RangeError('Invalid physics timestep');
+    this.dynamics = dynamicsLimits(options.dynamics);
     this.carrierType = options.carrierType ?? 'vehicle';
     this.uavCollisionMode = options.uavCollisionMode ?? 'stop';
     this.terrainPreset = options.terrainPreset ?? 'large_city';
     this.terrainAmpM = options.terrainAmpM ?? 0;
-    this.sensorMountOffset = options.sensorMountOffset ?? (
-      this.carrierType === 'uav'
-        ? { x: 0, y: 0, z: 0 }
-        : { x: 0, y: 0, z: 0.94 } // CoM at z=0.84 -> LiDAR optical center at z=1.78m
-    );
+    this.sensorMountOffset = options.sensorMountOffset ?? physicsMount(this.carrierType);
 
     this.world = new RAPIER.World({ x: 0.0, y: 0.0, z: -9.81 });
     this.world.timestep = this.fixedDt;
@@ -177,10 +187,11 @@ export class PhysicsWorldManager {
       this.createFlatGroundPlane();
     }
 
-    this.spawnEgo({ x: 0, y: 0, z: this.carrierType === 'uav' ? 12.0 : 0.85 }, 0);
+    this.spawnEgo({ x: 0, y: 0, z: spawnHeight(this.carrierType, this.terrainPreset, 12) }, 0);
   }
 
   dispose(): void {
+    this.siteDecks.clear();
     this.staticBodies.clear();
     this.dynamicActors.clear();
     this.colliderHandleToId.clear();
@@ -274,12 +285,9 @@ export class PhysicsWorldManager {
     const yaw = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
     this.carrierType = carrierType;
     if (uavCollisionMode) this.uavCollisionMode = uavCollisionMode;
-    this.sensorMountOffset =
-      carrierType === 'uav' ? { x: 0, y: 0, z: 0 } : { x: 0, y: 0, z: 0.94 };
-    const spawnZ =
-      carrierType === 'uav'
-        ? Math.max(pos.z, 8.0)
-        : evaluateTerrainHeight(this.terrainPreset, pos.x, pos.y, this.terrainAmpM) + 0.85;
+    this.sensorMountOffset = physicsMount(carrierType);
+    const floor = evaluateTerrainHeight(this.terrainPreset, pos.x, pos.y, this.terrainAmpM);
+    const spawnZ = floor + spawnHeight(carrierType, this.terrainPreset, Math.max(pos.z - floor, 8));
     this.spawnEgo({ x: pos.x, y: pos.y, z: spawnZ }, yaw);
   }
 
@@ -301,10 +309,28 @@ export class PhysicsWorldManager {
       this.syncTerrainPatch(position);
     }
 
-    const q = quatFromEulerZYX(0, 0, yawRad);
+    let q = quatFromEulerZYX(0, 0, yawRad);
+    if (this.carrierType === 'vehicle' && isHillSite(this.terrainPreset)) {
+      // Initialize on the local road plane so the nose does not intersect
+      // the upslope. All subsequent attitudes come from integrated torques.
+      let nearest = 6;
+      for (const p of hillRoute(this.terrainPreset)) {
+        const d = Math.hypot(p.x-position.x, p.y-position.y);
+        if (d >= nearest) continue;
+        nearest = d;
+        const angle = yawRad - Math.atan2(p.ty,p.tx);
+        const g = p.grade * Math.cos(angle) + p.bank * Math.sin(angle);
+        const b = p.bank * Math.cos(angle) - p.grade * Math.sin(angle);
+        q = quatFromEulerZYX(Math.atan(b / Math.hypot(1,g)), -Math.atan(g), yawRad);
+      }
+    }
+    const profile = CARRIER_PRESETS[this.carrierType];
+    this.egoHalfExtents = { ...profile.half };
+    this.egoMassKg = profile.mass;
+    const suspended = this.carrierType === 'vehicle' && isHillSite(this.terrainPreset);
+    this.gait = new GaitState();
+    this.collectiveN = this.egoMassKg * 9.81;
     if (this.carrierType === 'uav') {
-      this.egoHalfExtents = { x: 0.48, y: 0.48, z: 0.22 };
-      this.egoMassKg = 4.5;
       const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(position.x, position.y, position.z)
         .setRotation(q)
@@ -313,34 +339,57 @@ export class PhysicsWorldManager {
         .setAngularDamping(3.5)
         .setCcdEnabled(true);
       this.egoBody = this.world.createRigidBody(bodyDesc);
-      const colDesc = RAPIER.ColliderDesc.roundCuboid(0.43, 0.43, 0.17, 0.05)
+      const colDesc = RAPIER.ColliderDesc.roundCuboid(profile.half.x - .05, profile.half.y - .05, profile.half.z - .05, .05)
         .setMass(this.egoMassKg)
         .setFriction(0.35)
         .setRestitution(this.uavCollisionMode === 'bounce' ? 0.62 : 0.08);
       this.egoCollider = this.world.createCollider(colDesc, this.egoBody);
     } else {
-      // Autonomous test vehicle: 4.4m x 1.9m x 1.24m chassis, roundCuboid for smooth ramp climbing + crisp wall/guardrail impact!
-      this.egoHalfExtents = { x: 2.2, y: 0.95, z: 0.62 };
-      this.egoMassKg = 1650;
+      // Compact ground platforms use an upright proxy. For the backpack
+      // and handheld this includes the implicit operator's occupied space.
       const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(position.x, position.y, position.z)
         .setRotation(q)
         .setLinvel(initialLinVel.x, initialLinVel.y, initialLinVel.z)
         .setLinearDamping(0.12)
-        .setAngularDamping(2.6)
+        // The angular servo already damps yaw-rate error. The historical
+        // 2.6 s^-1 passive term prevents the XL car taking the 12 m corners.
+        // Leave compact carriers and pre-XL recording physics unchanged.
+        .setAngularDamping(suspended || (this.carrierType === 'vehicle' && isXLSite(this.terrainPreset)) ? .35 : 2.6)
         .setCcdEnabled(true);
+      if (this.carrierType !== 'vehicle') bodyDesc.enabledRotations(false, false, true);
       this.egoBody = this.world.createRigidBody(bodyDesc);
-      const rBorder = 0.14;
-      const colDesc = RAPIER.ColliderDesc.roundCuboid(
-        this.egoHalfExtents.x - rBorder,
-        this.egoHalfExtents.y - rBorder,
-        this.egoHalfExtents.z - rBorder,
-        rBorder
-      )
+      const rBorder = this.carrierType === 'vehicle' ? .14 : .055;
+      // An upright person's support should not depend on the yaw of four
+      // proxy corners. Align Rapier's Y-axis capsule with the vertical.
+      const radius = Math.max(profile.half.x, profile.half.y);
+      const human = this.carrierType === 'handheld' || this.carrierType === 'backpack';
+      if (human) this.egoHalfExtents = { x: radius, y: radius, z: profile.half.z };
+      // On graded roads spring-loaded wheel contacts carry the vehicle.
+      // The CCD hull retains the same roof and footprint with 16 cm of
+      // clearance underneath. The mass centre and optical mount stay fixed.
+      const lift = suspended ? .08 : 0;
+      const shape = human
+        ? RAPIER.ColliderDesc.capsule(profile.half.z - radius, radius)
+            .setRotation(quatFromEulerZYX(Math.PI / 2, 0, 0))
+        : RAPIER.ColliderDesc.roundCuboid(
+            this.egoHalfExtents.x - rBorder,
+            this.egoHalfExtents.y - rBorder,
+            this.egoHalfExtents.z - rBorder - lift,
+            rBorder
+          );
+      const colDesc = shape
         .setMass(this.egoMassKg)
         .setFriction(0.02) // Low belly sliding friction; real tire traction/braking/cornering come from wheel-ray forces!
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0.08);
+      if (suspended) {
+        // Principal moments of the original uniform cuboid, in kg m².
+        const {x,y,z} = profile.half, m = profile.mass;
+        colDesc.setTranslation(0, 0, lift).setMassProperties(m, {x:0,y:0,z:-lift}, {
+          x: m * (y*y + z*z)/3, y: m * (x*x + z*z)/3, z: m * (x*x + y*y)/3,
+        }, {x:0, y:0, z:0, w:1});
+      }
       this.egoCollider = this.world.createCollider(colDesc, this.egoBody);
     }
 
@@ -348,7 +397,6 @@ export class PhysicsWorldManager {
     this.steeringAngleRad = 0;
     this.uavCrashed = false;
     this.uavAborted = false;
-    this.prevLinVelWorld = { ...initialLinVel };
     this.lastAccelWorld = { x: 0, y: 0, z: 0 };
     this.peakFrameAccelWorld = { x: 0, y: 0, z: 0 };
     this.peakFrameAccelMag = 0;
@@ -357,7 +405,6 @@ export class PhysicsWorldManager {
   /** Set Ego velocity directly ONLY for initial test setup (never used for locomotion!) */
   public setEgoInitialVelocity(v: Vec3): void {
     this.egoBody.setLinvel(v, true);
-    this.prevLinVelWorld = { ...v };
   }
 
   /** Register a static SceneObject (uses exact Rapier Trimesh when `triMeshData` is present, else compound primitives) */
@@ -372,7 +419,38 @@ export class PhysicsWorldManager {
     const debugItems: PhysicsColliderDebugItem[] = [];
 
     if (obj.triMeshData && obj.triMeshData.vertices.length >= 9 && obj.triMeshData.indices.length >= 3) {
-      const colDesc = RAPIER.ColliderDesc.trimesh(obj.triMeshData.vertices, obj.triMeshData.indices)
+      const { vertices, indices } = obj.triMeshData;
+      let faces = indices;
+      const preset = this.terrainPreset;
+      if (isXLSite(preset) && obj.importedAssetId === preset + '_web_v1') {
+        // The district contract supplies one bounded, level 320 mm slab.
+        // Use its analytic solid for contact, and keep the exact triangle
+        // surfaces of all raised obstacles. Thin paint stays in the optical
+        // mesh. Its 0–2 mm relief does not act as a curb on the chassis.
+        const { width, length } = XL_SITES[preset];
+        const deck = this.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(width/2, length/2, .16)
+            .setTranslation(0,0,-.16).setFriction(.65).setRestitution(.05), body);
+        colliders.push(deck);
+        this.colliderHandleToId.set(deck.handle, obj.id);
+        this.siteDecks.add(deck.handle);
+        debugItems.push({
+          id: obj.id + '_deck', kind: 'static',
+          position: vecAdd(obj.position, quatRotateVec(q, { x:0, y:0, z:-.16 })),
+          quaternion: q, halfExtents: {x:width/2, y:length/2, z:.16},
+        });
+        const raised = new Uint32Array(indices.length);
+        let k = 0;
+        for (let i=0; i<indices.length; i+=3) {
+          const a = indices[i], b = indices[i+1], c = indices[i+2];
+          if (Math.max(vertices[3*a+2],vertices[3*b+2],vertices[3*c+2]) <= .00201) continue;
+          raised[k++] = a;
+          raised[k++] = b;
+          raised[k++] = c;
+        }
+        faces = raised.subarray(0,k);
+      }
+      const colDesc = RAPIER.ColliderDesc.trimesh(vertices, faces)
         .setFriction(0.65)
         .setRestitution(0.05);
       const col = this.world.createCollider(colDesc, body);
@@ -385,7 +463,7 @@ export class PhysicsWorldManager {
         quaternion: q,
         halfExtents: { x: obj.dimensions.x * 0.5, y: obj.dimensions.y * 0.5, z: obj.dimensions.z * 0.5 },
         isTrimesh: true,
-        triMeshData: obj.triMeshData,
+        triMeshData: faces === indices ? obj.triMeshData : { ...obj.triMeshData, indices: faces },
       });
     } else {
       for (let i = 0; i < obj.colliders.length; i++) {
@@ -446,6 +524,7 @@ export class PhysicsWorldManager {
     const rec = this.staticBodies.get(id);
     if (!rec) return;
     for (const c of rec.colliders) {
+      this.siteDecks.delete(c.handle);
       this.colliderHandleToId.delete(c.handle);
     }
     this.world.removeRigidBody(rec.body);
@@ -537,8 +616,10 @@ export class PhysicsWorldManager {
     const hx = Math.max(0.25, obj.dimensions.x * 0.5);
     const hy = Math.max(0.25, obj.dimensions.y * 0.5);
     const hz = Math.max(0.25, obj.dimensions.z * 0.5);
-    const zCenter = obj.kind === 'drone' ? obj.position.z : obj.position.z + hz + 0.05;
     const q = quatFromEulerZYX(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z);
+    const upVec = quatRotateVec(q, { x: 0, y: 0, z: obj.kind === 'drone' ? 0 : hz });
+    const center = vecAdd(obj.position, upVec);
+    const vCenter = vecAdd(obj.velocity, vecCross(obj.angularVelocity, upVec));
     const mass =
       obj.massKg ??
       (obj.kind === 'vehicle'
@@ -550,9 +631,10 @@ export class PhysicsWorldManager {
         : 5);
 
     const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(obj.position.x, obj.position.y, zCenter)
+      .setTranslation(center.x, center.y, center.z + (obj.kind === 'drone' ? 0 : .05))
       .setRotation(q)
-      .setLinvel(obj.velocity.x, obj.velocity.y, obj.velocity.z)
+      .setLinvel(vCenter.x, vCenter.y, vCenter.z)
+      .setAngvel(obj.angularVelocity)
       .setLinearDamping(0.25)
       .setAngularDamping(2.2)
       .setCcdEnabled(true);
@@ -621,12 +703,15 @@ export class PhysicsWorldManager {
 
     const vBefore = this.egoBody.linvel();
     const prevV: Vec3 = { x: vBefore.x, y: vBefore.y, z: vBefore.z };
+    const prevOpticalV = this.opticalVelocity();
 
     // 1. Apply Ego Vehicle or UAV physical forces & torques
     if (this.carrierType === 'uav') {
       this.applyUavControls(input, dt);
-    } else {
+    } else if (this.carrierType === 'vehicle') {
       this.applyVehicleControls(input, dt);
+    } else {
+      this.applyCompactControls(input, this.carrierType);
     }
 
     // 2. Apply mild closed-loop cruise forces to dynamic traffic vehicles (allows real collision knockback!)
@@ -641,19 +726,55 @@ export class PhysicsWorldManager {
 
     // 5. Compute true physics-solved acceleration (captures braking & collision impulse spikes!)
     const vAfter = this.egoBody.linvel();
-    const ax = (vAfter.x - prevV.x) / dt;
-    const ay = (vAfter.y - prevV.y) / dt;
-    const az = (vAfter.z - prevV.z) / dt;
+    if (this.carrierType !== 'uav' && this.carrierType !== 'vehicle') {
+      const f = quatRotateVec(this.egoBody.rotation(), { x: 1, y: 0, z: 0 });
+      this.gait.advance(this.carrierType, this.grounded ? vecDot(vAfter, f) : 0, dt, this.dynamics.gaitScale);
+    }
+    // The IMU adapter expects acceleration at the optical centre. Differencing
+    // its velocity also includes angular acceleration, centripetal and gait terms.
+    const vOptical = this.opticalVelocity();
+    const ax = (vOptical.x - prevOpticalV.x) / dt;
+    const ay = (vOptical.y - prevOpticalV.y) / dt;
+    const az = (vOptical.z - prevOpticalV.z) / dt;
     this.lastAccelWorld = { x: ax, y: ay, z: az };
     const aMag = Math.hypot(ax, ay, az);
     if (aMag > this.peakFrameAccelMag) {
       this.peakFrameAccelMag = aMag;
       this.peakFrameAccelWorld = { x: ax, y: ay, z: az };
     }
-    this.prevLinVelWorld = { x: vAfter.x, y: vAfter.y, z: vAfter.z };
 
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.lastStepTimeMs = t1 - t0;
+  }
+
+  private applyCompactControls(input: DrivingInputState, type: Exclude<CarrierType, 'vehicle' | 'uav'>): void {
+    const body = this.egoBody;
+    body.resetForces(true);
+    body.resetTorques(true);
+    const p = body.translation();
+    const support = this.world.castRayAndGetNormal(
+      new RAPIER.Ray(p, { x: 0, y: 0, z: -1 }),
+      this.egoHalfExtents.z + .12, true, undefined, undefined, this.egoCollider, body
+    );
+    this.grounded = !!support && support.normal.z > .5;
+    if (!support || !this.grounded) return;
+    const v = body.linvel(), omega = body.angvel();
+    const f = quatRotateVec(body.rotation(), { x: 1, y: 0, z: 0 });
+    const left = vecNormalize(vecCross(support.normal, f));
+    const tangent = vecCross(left, support.normal);
+    const { ax, ay, yawRate } = compactDrive(type, input, CARRIER_PRESETS[type].defaultSpeed,
+      this.egoHalfExtents.y, vecDot(v, tangent), vecDot(v, left));
+    const m = this.egoMassKg;
+    // Slope compensation along the support plane. No vertical force in free flight.
+    const grip = tireContact(ax + 9.81 * tangent.z, ay + 9.81 * left.z, 9.81 * support.normal.z, .7);
+    body.addForce({
+      x: m * (grip.longitudinal * tangent.x + grip.lateral * left.x),
+      y: m * (grip.longitudinal * tangent.y + grip.lateral * left.y),
+      z: m * (grip.longitudinal * tangent.z + grip.lateral * left.z),
+    }, true);
+    const { x, y } = this.egoHalfExtents;
+    const moment = m * (x*x + y*y) / 3;
+    body.addTorque({ x: 0, y: 0, z: moment * 10 * (yawRate - omega.z) }, true);
   }
 
   private applyVehicleControls(input: DrivingInputState, dt: number): void {
@@ -668,7 +789,6 @@ export class PhysicsWorldManager {
     const angVel = body.angvel();
 
     const fwd = quatRotateVec(q, { x: 1, y: 0, z: 0 });
-    const left = quatRotateVec(q, { x: 0, y: 1, z: 0 });
     const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
 
     // Cast 4 downward wheel support rays to detect ground / ramp / bridge deck normal
@@ -682,7 +802,10 @@ export class PhysicsWorldManager {
     let avgNx = 0,
       avgNy = 0,
       avgNz = 0;
-    const maxRayDist = this.egoHalfExtents.z + 0.55;
+    const suspended = isHillSite(this.terrainPreset);
+    let wheelLoad = 0;
+    let springMoment = { x:0, y:0, z:0 };
+    const maxRayDist = this.egoHalfExtents.z + (suspended ? .12 : .55);
 
     for (const [wx, wy] of wheelOffsets) {
       const wOff = quatRotateVec(q, { x: wx, y: wy, z: 0 });
@@ -700,10 +823,31 @@ export class PhysicsWorldManager {
         this.egoBody
       );
       if (hit) {
+        if (suspended) {
+          // Four unilateral spring-dampers on the actual collision mesh.
+          // At the nominal .62 m body height each supports one quarter of
+          // weight and downforce. Suspension reacts to pitch and roll rates
+          // via the normal velocity at the corresponding attachment.
+          if (hit.normal.z < .5 || vecDot(hit.normal, up) < .5) continue;
+          const result: {timeOfImpact?: number; toi?: number} = hit;
+          const distance = result.timeOfImpact ?? result.toi!;
+          const vz = vecDot(vecAdd(linVel, vecCross(angVel, wOff)), hit.normal);
+          const preload = this.egoMassKg * (9.81 + 1.4) / 4;
+          const force = Math.min(4 * preload, preload + 60000 * (this.egoHalfExtents.z - distance) - 8000 * vz);
+          if (force <= 0) continue;
+          const reaction = {x: hit.normal.x*force, y: hit.normal.y*force, z: hit.normal.z*force};
+          body.addForceAtPoint(reaction, ray.origin, true);
+          springMoment = vecAdd(springMoment, vecCross(wOff, reaction));
+          wheelLoad += force;
+          avgNx += reaction.x;
+          avgNy += reaction.y;
+          avgNz += reaction.z;
+        } else {
+          avgNx += hit.normal.x;
+          avgNy += hit.normal.y;
+          avgNz += hit.normal.z;
+        }
         hitCount++;
-        avgNx += hit.normal.x;
-        avgNy += hit.normal.y;
-        avgNz += hit.normal.z;
       }
     }
 
@@ -712,7 +856,7 @@ export class PhysicsWorldManager {
       hitCount > 0 ? vecNormalize({ x: avgNx, y: avgNy, z: avgNz }) : { x: 0, y: 0, z: 1 };
 
     // Smooth steering angle response
-    const maxSteerRad = 0.52;
+    const maxSteerRad = this.dynamics.maxSteerRad;
     const targetSteer = Math.max(-1, Math.min(1, input.steer)) * maxSteerRad;
     const steerRate = 3.8;
     const steerDelta = targetSteer - this.steeringAngleRad;
@@ -767,25 +911,40 @@ export class PhysicsWorldManager {
       fLong -= vFwd * 520;
     }
 
-    // Aerodynamic drag + rolling resistance
-    fLong -= vFwd * (140 + 14 * Math.abs(vFwd));
-
     // Lateral tire cornering grip force (resists lateral slip while allowing physical collision knockback)
     const maxLatForce = input.handbrake ? 7500 : 24000;
-    const fLat = Math.max(-maxLatForce, Math.min(maxLatForce, -vLat * 14500));
+    const parking = suspended && Math.abs(vFwd) < .1 && input.throttle <= .02 && input.reverse <= .02;
+    // Approximate static tyre grip when parked, including the downhill
+    // component of gravity. The same friction disk limits this hold.
+    if (parking) fLong = mass * (9.81 * fwdTangent.z - 16 * vFwd);
+    const lateralHold = parking ? mass * 9.81 * leftTangent.z : 0;
+    const lateralDemand = Math.max(-maxLatForce, Math.min(maxLatForce, lateralHold - vLat * 14500));
 
     // Subtle downforce on ramps/slopes to keep wheels planted cleanly
     const downForce = -mass * 1.4;
+    const loadPerKg = suspended ? wheelLoad / mass : 9.81 * Math.max(0, groundNormal.z) - downForce / mass;
+    const grip = tireContact(fLong, lateralDemand, mass * loadPerKg, this.dynamics.tireMu);
+    fLong = grip.longitudinal - vFwd * (140 + 14 * Math.abs(vFwd));
+    const fLat = grip.lateral;
     const fx = fwdTangent.x * fLong + leftTangent.x * fLat + groundNormal.x * downForce;
     const fy = fwdTangent.y * fLong + leftTangent.y * fLat + groundNormal.y * downForce;
     const fz = fwdTangent.z * fLong + leftTangent.z * fLat + groundNormal.z * downForce;
     body.addForce({ x: fx, y: fy, z: fz }, true);
 
     // Ackermann steering yaw torque (proportional to speed & steering angle; zero turn when stopped!)
-    const wheelbase = 2.75;
-    const effectiveSpeed = Math.max(-12, Math.min(26, vFwd));
-    const speedSteerScale = 1 / (1 + Math.abs(vFwd) * 0.035);
-    const targetYawRate = (effectiveSpeed / wheelbase) * Math.tan(this.steeringAngleRad * speedSteerScale);
+    const targetYawRate = steeringRate(vFwd, this.steeringAngleRad, loadPerKg, this.dynamics);
+    if (suspended) {
+      // Apply the steering moment about the contact normal. The four
+      // suspension rays, not the old alignment servo, set pitch and roll.
+      // A warped deck puts the four springs on slightly different normals.
+      // At rest static friction also resists their net twisting moment.
+      const twist = parking ? vecDot(springMoment, groundNormal) : 0;
+      const limit = parking ? Math.min(9500, .78 * Math.max(0, wheelLoad*this.dynamics.tireMu -
+        Math.hypot(grip.longitudinal, grip.lateral))) : 9500;
+      const moment = Math.max(-limit, Math.min(limit, (targetYawRate - vecDot(angVel, groundNormal)) * 14000 - twist));
+      body.addTorque({x: moment*groundNormal.x, y: moment*groundNormal.y, z: moment*groundNormal.z}, true);
+      return;
+    }
     const yawRateErr = targetYawRate - angVel.z;
     const tauZ = Math.max(-9500, Math.min(9500, yawRateErr * 4800));
 
@@ -798,7 +957,7 @@ export class PhysicsWorldManager {
     body.addTorque({ x: tauX, y: tauY, z: tauZ }, true);
   }
 
-  private applyUavControls(input: DrivingInputState, _dt: number): void {
+  private applyUavControls(input: DrivingInputState, dt: number): void {
     const body = this.egoBody;
     body.resetForces(true);
     body.resetTorques(true);
@@ -824,51 +983,10 @@ export class PhysicsWorldManager {
     const fwdHoriz = vecNormalize({ x: fwd.x, y: fwd.y, z: 0 });
     const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
 
-    // Gravity compensation + vertical climb/descend thrust (E = ascend, Q = descend)
-    const verticalCmd = input.ascend - input.descend;
-    const targetVz = verticalCmd * 5.5;
-    const fzHover = mass * 9.81;
-    const fzCtrl = (targetVz - linVel.z) * mass * 4.5;
-
-    // Horizontal forward/reverse flight thrust (W/S)
-    const horizCmd = input.throttle - input.reverse;
-    const targetVHoriz = horizCmd * 11.0;
-    const vCurFwd = linVel.x * fwdHoriz.x + linVel.y * fwdHoriz.y;
-    const fFwd = (targetVHoriz - vCurFwd) * mass * 2.8;
-
-    // Lateral velocity damping
-    const leftHoriz = { x: -fwdHoriz.y, y: fwdHoriz.x, z: 0 };
-    const vCurLat = linVel.x * leftHoriz.x + linVel.y * leftHoriz.y;
-    const fLat = -vCurLat * mass * 3.0;
-
-    // Emergency hover brake (Space)
-    if (input.handbrake) {
-      body.addForce(
-        { x: -linVel.x * mass * 6.0, y: -linVel.y * mass * 6.0, z: fzHover - linVel.z * mass * 6.0 },
-        true
-      );
-    } else {
-      body.addForce(
-        {
-          x: fwdHoriz.x * fFwd + leftHoriz.x * fLat,
-          y: fwdHoriz.y * fFwd + leftHoriz.y * fLat,
-          z: fzHover + fzCtrl,
-        },
-        true
-      );
-    }
-
-    // Yaw rate from A/D + self-leveling roll/pitch stabilization
-    const targetYawRate = input.steer * 1.45;
-    const alignAxis = vecCross(up, { x: 0, y: 0, z: 1 });
-    body.addTorque(
-      {
-        x: alignAxis.x * 16.0 - angVel.x * 4.5,
-        y: alignAxis.y * 16.0 - angVel.y * 4.5,
-        z: (targetYawRate - angVel.z) * 5.5,
-      },
-      true
-    );
+    const control = multicopterControl(input, this.dynamics, up, fwdHoriz, linVel, angVel, mass, this.collectiveN, dt);
+    this.collectiveN = control.thrust;
+    body.addForce(control.force, true);
+    body.addTorque(control.torque, true);
   }
 
   private applyDynamicTrafficForces(): void {
@@ -896,23 +1014,40 @@ export class PhysicsWorldManager {
         }
       }
 
-      // Bounded cruise-control force (gentle enough that collisions with Ego produce genuine velocity changes!)
+      // Land traffic needs enough actuator authority to overcome contact
+      // friction at walking speeds. The old 1.2/s gain could not even start a
+      // slow pedestrian on a flat road. Apply bounded forces (never set the
+      // solved velocity), so obstacles and collisions still stop or deflect it.
       const desVx = rec.dirVec.x * baseSpeed;
       const desVy = rec.dirVec.y * baseSpeed;
-      const maxCruiseF = Math.min(9000, mass * 4.2);
-      const fx = Math.max(-maxCruiseF, Math.min(maxCruiseF, (desVx - linVel.x) * mass * 1.2));
-      const fy = Math.max(-maxCruiseF, Math.min(maxCruiseF, (desVy - linVel.y) * mass * 1.2));
-      body.addForce({ x: fx, y: fy, z: 0 }, true);
+      const landTraffic = obj.kind === 'vehicle' || obj.kind === 'pedestrian';
+      const speedGain = obj.kind === 'pedestrian' ? 10 : obj.kind === 'vehicle' ? 6 : 1.2;
+      const maxCruiseF = Math.min(9000, mass * (landTraffic ? 6 : 4.2));
+      const fx = (desVx - linVel.x) * mass * speedGain;
+      const fy = (desVy - linVel.y) * mass * speedGain;
+      // Cap the vector norm rather than each axis: diagonal routes must not
+      // get sqrt(2) times the acceleration budget or a changed heading.
+      const forceScale = Math.min(1, maxCruiseF / Math.max(1e-9, Math.hypot(fx, fy)));
+      body.addForce({ x: fx * forceScale, y: fy * forceScale, z: 0 }, true);
 
       // Keep traffic upright on roll/pitch
       const qRaw = body.rotation();
       const q = quatNormalize({ x: qRaw.x, y: qRaw.y, z: qRaw.z, w: qRaw.w });
       const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
       const align = vecCross(up, { x: 0, y: 0, z: 1 });
+      // A tall pedestrian hull needs active balance while its ground contact
+      // resists the driving force. Keep the controller torque-bounded so an
+      // impact still changes the solved state; do not pin its orientation.
+      const walking = obj.kind === 'pedestrian';
+      const alignGain = walking ? 16 : 4;
+      const angularDamping = walking ? 3 : .9;
+      const tx = align.x * mass * alignGain - angVel.x * mass * angularDamping;
+      const ty = align.y * mass * alignGain - angVel.y * mass * angularDamping;
+      const balanceScale = walking ? Math.min(1, mass * 10 / Math.max(1e-9, Math.hypot(tx, ty))) : 1;
       body.addTorque(
         {
-          x: align.x * mass * 4.0 - angVel.x * mass * 0.9,
-          y: align.y * mass * 4.0 - angVel.y * mass * 0.9,
+          x: tx * balanceScale,
+          y: ty * balanceScale,
           z: -angVel.z * mass * 0.8,
         },
         true
@@ -926,8 +1061,8 @@ export class PhysicsWorldManager {
 
     this.world.contactPairsWith(this.egoCollider, (otherCollider) => {
       const otherId = this.colliderHandleToId.get(otherCollider.handle) ?? `col_${otherCollider.handle}`;
-      const vehicleOnMesh = this.carrierType === 'vehicle' && this.staticBodies.has(otherId)
-        && otherCollider.shapeType() === RAPIER.ShapeType.TriMesh;
+      const vehicleOnMesh = this.carrierType !== 'uav' && this.staticBodies.has(otherId)
+        && (otherCollider.shapeType() === RAPIER.ShapeType.TriMesh || this.siteDecks.has(otherCollider.handle));
       this.world.contactPair(this.egoCollider, otherCollider, (manifold, flipped) => {
         const n = manifold.normal();
         const nx = flipped ? -n.x : n.x;
@@ -972,9 +1107,17 @@ export class PhysicsWorldManager {
           this.maxPenetrationM = maxPen;
         }
 
-        // Record non-ground obstacle/wall/vehicle/building collisions (or UAV hitting ground hard)
+        // Some CCD solvers apply the impact in a split substep. Their final
+        // manifold can retain contact points but have zero residual impulse.
+        // Only accept a corroborating abrupt stop against a static surface
+        // with a real contact and a closing normal. Keep the solver's raw
+        // impulse and penetration in telemetry, never substitute this estimate.
+        const after = this.egoBody.linvel();
+        const deltaNormal = closingSpeed - (after.x * nx + after.y * ny + after.z * nz);
+        const splitImpact = numPts > 0 && this.staticBodies.has(otherId)
+          && closingSpeed > 1 && deltaNormal > 0.5 && deltaNormal > 30 * this.fixedDt;
         const isSignificant =
-          (!isGroundSupport && (maxImp > 0.05 || maxPen > 0.001)) ||
+          (!isGroundSupport && (maxImp > 0.05 || maxPen > 0.001 || splitImpact)) ||
           (this.carrierType === 'uav' && isGroundSupport && maxImp > 0.25);
 
         if (isSignificant) {
@@ -994,7 +1137,13 @@ export class PhysicsWorldManager {
 
           // Handle UAV collision response modes on obstacle impact
           if (this.carrierType === 'uav' && !isGroundSupport) {
-            if (this.uavCollisionMode === 'crash_fall' && maxImp > 1.2) {
+            // CCD can split an impact across solver iterations. The last
+            // manifold impulse alone can miss a large loss of normal momentum.
+            // Use that loss only for the failure policy, never as a measured
+            // per-contact impulse. Record the raw solver value in telemetry.
+            const loss = this.egoMassKg * Math.max(0, deltaNormal);
+            const hardImpact = maxImp > 1.2 || (closingSpeed > 0 && loss > 1.2);
+            if (this.uavCollisionMode === 'crash_fall' && hardImpact) {
               this.uavCrashed = true;
             } else if (this.uavCollisionMode === 'abort_experiment') {
               this.uavAborted = true;
@@ -1035,8 +1184,15 @@ export class PhysicsWorldManager {
     return { x: w.x, y: w.y, z: w.z };
   }
 
+  private opticalVelocity(): Vec3 {
+    const lever = quatRotateVec(this.egoBody.rotation(), this.sensorMountOffset);
+    const v = vecAdd(this.egoBody.linvel(), vecCross(this.egoBody.angvel(), lever));
+    v.z += this.gait.vz;
+    return v;
+  }
+
   /**
-   * Build exact physics-derived GroundTruthState for FMCW LiDAR & IMU simulation.
+   * Build physics-derived GroundTruthState for FMCW LiDAR & IMU simulation.
    * Sensor optical center includes true lever arm offset + tangential lever velocity (omega x r)!
    */
   public getEgoGroundTruthState(
@@ -1045,7 +1201,6 @@ export class PhysicsWorldManager {
     usePeakFrameAccel = false
   ): GroundTruthState {
     const bodyPose = this.getEgoBodyPose();
-    const vBodyWorld = this.getEgoLinearVelocityWorld();
     const omegaWorld = this.getEgoAngularVelocityWorld();
     const qInv = quatConjugate(bodyPose.quaternion);
 
@@ -1053,14 +1208,9 @@ export class PhysicsWorldManager {
     const sensorPosWorld: Vec3 = {
       x: bodyPose.position.x + leverWorld.x,
       y: bodyPose.position.y + leverWorld.y,
-      z: bodyPose.position.z + leverWorld.z,
+      z: bodyPose.position.z + leverWorld.z + this.gait.z,
     };
-    const leverVelWorld = vecCross(omegaWorld, leverWorld);
-    const sensorVelWorld: Vec3 = {
-      x: vBodyWorld.x + leverVelWorld.x,
-      y: vBodyWorld.y + leverVelWorld.y,
-      z: vBodyWorld.z + leverVelWorld.z,
-    };
+    const sensorVelWorld = this.opticalVelocity();
 
     const velocityBody = quatRotateVec(qInv, sensorVelWorld);
     const angularVelocityBody = quatRotateVec(qInv, omegaWorld);
@@ -1105,7 +1255,8 @@ export class PhysicsWorldManager {
           position: { x: p.x - upVec.x, y: p.y - upVec.y, z: p.z - upVec.z },
           quaternion: q,
         },
-        linearVelocityWorld: { x: v.x, y: v.y, z: v.z },
+        // Doppler uses the pose pivot, which is below the COM on land.
+        linearVelocityWorld: vecSub(v, vecCross(w, upVec)),
         angularVelocityWorld: { x: w.x, y: w.y, z: w.z },
         colliders: rec.obj.colliders,
         assetPreset: rec.obj.assetPreset,
@@ -1164,6 +1315,10 @@ export class PhysicsWorldManager {
       quaternion: egoPose.quaternion,
       halfExtents: { ...this.egoHalfExtents },
     });
+    if (this.carrierType === 'vehicle' && isHillSite(this.terrainPreset)) {
+      items[0].position = vecAdd(egoPose.position, quatRotateVec(egoPose.quaternion, {x:0,y:0,z:.08}));
+      items[0].halfExtents.z -= .08;
+    }
 
     for (const rec of this.dynamicActors.values()) {
       const p = rec.body.translation();

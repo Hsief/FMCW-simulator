@@ -1,0 +1,114 @@
+[
+  {
+    "number": "00",
+    "id": "ch-overview",
+    "file": "00-overview.md",
+    "title": "FMCW-Sim 使用手册",
+    "lead": "版本 v1.0.0：安装、交互操作、参数配置、数据管理、算法接入与实验评价。"
+  },
+  {
+    "number": "01",
+    "id": "ch-install",
+    "file": "01-install.md",
+    "title": "安装与启动",
+    "lead": "选择在线体验、已编译 Release 或源码安装；命令按 Windows、Ubuntu 和 WSL 分开说明。"
+  },
+  {
+    "number": "02",
+    "id": "ch-start",
+    "file": "02-start.md",
+    "title": "入门驾驶与体验模式",
+    "lead": "平台运动控制、键盘与手柄、相机、点云显示、路线巡航和挑战功能。"
+  },
+  {
+    "number": "03",
+    "id": "ch-research",
+    "file": "03-research.md",
+    "title": "科研工作台",
+    "lead": "工作区导航、模式 A–E、运行控制、时间轴、点云与地图显示。"
+  },
+  {
+    "number": "04",
+    "id": "ch-world",
+    "file": "04-world.md",
+    "title": "场景与载体",
+    "lead": "21 个场景、六类载体和自定义底盘的用途、起点、尺寸、速度及动力学配置。"
+  },
+  {
+    "number": "05",
+    "id": "ch-sensors",
+    "file": "05-sensors.md",
+    "title": "传感器与扫描设计",
+    "lead": "14 个预设、11 种扫描机制、几何采样参数、CSV 发射表，以及单回波 FMCW 频谱实验。"
+  },
+  {
+    "number": "06",
+    "id": "ch-parameters",
+    "file": "06-parameters.md",
+    "title": "误差、IMU 与求解器参数",
+    "lead": "逐项说明单位、默认值、界面范围和生效条件；把传感器误差、扫描畸变与算法去畸变分开。"
+  },
+  {
+    "number": "07",
+    "id": "ch-recording",
+    "file": "07-recording.md",
+    "title": "录制、保存与恢复",
+    "lead": "从开始采集到下载完整序列，说明每种文件保存什么、数据在哪里、怎样恢复。"
+  },
+  {
+    "number": "08",
+    "id": "ch-datasets",
+    "file": "08-datasets.md",
+    "title": "数据导入与模式 A–D",
+    "lead": "核验字段和时间，关联 IMU 与参考轨迹，制作扰动副本，或重建环境后重新扫描。"
+  },
+  {
+    "number": "09",
+    "id": "ch-algorithms",
+    "file": "09-algorithms.md",
+    "title": "开源算法与自定义接入",
+    "lead": "Doppler-ICP、Dynamic-ICP、FMCW-LIO 的安装、输入要求、执行步骤与输出文件。"
+  },
+  {
+    "number": "10",
+    "id": "ch-evaluation",
+    "file": "10-evaluation.md",
+    "title": "评价指标与批量实验",
+    "lead": "解释 ATE、RPE、漂移、速度、残差和可观测性，并给出固定输入、对齐与消融的正确用法。"
+  },
+  {
+    "number": "11",
+    "id": "ch-export",
+    "file": "11-export.md",
+    "title": "标准导出与原生工具",
+    "lead": "文件格式、坐标、时间、名义标定、C++ 生成器参数和网页发射表互通。"
+  },
+  {
+    "number": "12",
+    "id": "ch-advanced",
+    "file": "12-advanced.md",
+    "title": "工程、编辑与进阶操作",
+    "lead": "调整工作区，编辑对象、导入模型，使用测距、三视图、双雷达和性能面板。"
+  },
+  {
+    "number": "13",
+    "id": "ch-motion",
+    "file": "13-motion.md",
+    "title": "运动平台与同帧截图",
+    "lead": "让载体真实运动，在同一物理帧对比五种扫描，保存带符号速度、原始点和运动证据。"
+  },
+  {
+    "number": "14",
+    "id": "ch-faq",
+    "file": "14-faq.md",
+    "title": "常见问题与排查",
+    "lead": "运行、录制、字段校验、算法执行与结果评价的常见故障及处理方法。"
+  },
+  {
+    "number": "15",
+    "id": "ch-reference",
+    "file": "15-reference.md",
+    "title": "功能索引与来源",
+    "lead": "按功能快速定位，核对真实截图、参数清单和每个章节的实现依据。"
+  }
+]

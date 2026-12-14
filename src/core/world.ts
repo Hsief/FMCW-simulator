@@ -10,6 +10,11 @@
  *   completely independent of rendering LOD or camera frustum culling.
  */
 
+import { hillGround } from './hillMesh';
+import { HILL_SITES, hillRoute, isHillSite, type HillId } from './hillSites';
+import { XL_SITES, isXLSite, type XLSite } from './xlSites';
+import { AISLE_SITES, isModeledSite } from './modeledSites';
+import type { CachedMeshBvhEntry } from './meshBvh';
 import { SeededRandom, quatRotateVec } from './math';
 import { buildEnterableGarageTriMesh, buildHollowTunnelTriMesh, buildOverpassBridgeTriMesh } from './pbrAssets';
 import type {
@@ -41,6 +46,41 @@ export interface WorldPresetMeta {
   fogDensity: number;
 }
 
+// Authored aisle sites share a centre route. Leave room for the chase camera. Nominal
+// waypoint heights are optical heights as for the existing street preset.
+function siteMeta(id: keyof typeof AISLE_SITES, nameEn: string, subtitleZh: string, subtitleEn: string, challengeTagZh: string): WorldPresetMeta {
+  const site = AISLE_SITES[id];
+  return {
+    id, nameZh: site.name, nameEn, subtitleZh, subtitleEn, challengeTagZh,
+    defaultDims: { widthM: site.width, lengthM: site.length, chunkSizeM: 60, terrainAmplitudeM: 0, densityScale: 1 },
+    defaultSpeed: 2, recommendedLoop: false, hasTerrain: false, isEnclosed: site.indoor,
+    defaultWaypoints: [-1, -0.5, 0, 0.5, 1].map(k => ({ x: k * site.halfRoute, y: 0, z: 1.8 })),
+    skyColorHex: site.indoor ? '#0D131F' : '#A8CEEA', fogDensity: site.indoor ? 0.0042 : 0.0012,
+  };
+}
+
+function largeSite(id: XLSite): WorldPresetMeta {
+  const site = XL_SITES[id];
+  const meta = siteMeta(id, site.nameEn, site.zh, site.en, '长距离 · 闭环与漂移');
+  return { ...meta, defaultSpeed: site.speed };
+}
+
+// Heights are already embedded in the mesh and waypoints. The amplitude
+// slider belongs to the legacy analytical heightfields only.
+function passMeta(id: HillId): WorldPresetMeta {
+  const site = HILL_SITES[id];
+  const route = hillRoute(id);
+  const extent = (k: 'x'|'y') => 2 * Math.ceil(Math.max(...route.map(p=>Math.abs(p[k]))) + 710);
+  return {
+    id, nameZh:site.name, nameEn:site.nameEn, subtitleZh:site.zh, subtitleEn:site.en,
+    challengeTagZh:'发卡弯 · 纵坡与横坡 · 遮挡',
+    defaultDims:{ widthM:extent('x'), lengthM:extent('y'), chunkSizeM:120, terrainAmplitudeM:0, densityScale:1 },
+    defaultSpeed:site.speed, recommendedLoop:true, hasTerrain:false, isEnclosed:false,
+    defaultWaypoints:route.filter((_, i)=> i%2 === 0).map(({x,y,z})=>({x,y,z:z+1.8})),
+    skyColorHex:'#a8cde2', fogDensity:.0016,
+  };
+}
+
 export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
   bistro_exterior: {
     id: 'bistro_exterior', nameZh: 'Bistro · 写实街区', nameEn: 'Bistro · Detailed Street',
@@ -67,6 +107,29 @@ export const WORLD_PRESET_META: Record<ScenePresetId, WorldPresetMeta> = {
     ],
     hasTerrain: false, isEnclosed: false, skyColorHex: '#A8CEEA', fogDensity: 0.0012,
   },
+  alpine_pass: passMeta('alpine_pass'),
+  ridge_loop: passMeta('ridge_loop'),
+  garage_p02: siteMeta('garage_p02', 'P02 · Parking garage',
+    '沿地下车道穿过两排列柱，扫描停放的车辆、吊牌和顶棚管道。',
+    'Drive past parked vehicles, repeating columns, suspended signs and ceiling ducts.',
+    '写实室内 · 重复立柱 · 低净空'),
+  warehouse_w01: siteMeta('warehouse_w01', 'W01 · Logistics warehouse',
+    '沿主通道扫描多层货架、托盘、纸箱和叉车，观察横向通道的遮挡变化。',
+    'Survey loaded racks, pallets and forklifts along the main aisle and across intersecting aisles.',
+    '写实室内 · 货架遮挡 · 交叉通道'),
+  freight_c03: siteMeta('freight_c03', 'C03 · Freight yard',
+    '穿过露天集装箱堆场，扫描波纹箱壁、门锁和龙门吊。',
+    'Cross an open-air yard with corrugated containers, door hardware and an overhead gantry.',
+    '写实室外 · 波纹箱壁 · 开放天空'),
+  gallery_t04: siteMeta('gallery_t04', 'T04 · Tunnel and cable course',
+    '从装卸区穿过架空线和隧道，比较重复支架、平直廊道与不对称地标的回波。',
+    'Cross suspended cables and a tunnel with repeating ribs, a uniform central zone and asymmetric landmarks.',
+    '几何退化 · 细线回波 · 室内外过渡'),
+  urban_xl: largeSite('urban_xl'),
+  garage_xl: largeSite('garage_xl'),
+  warehouse_xl: largeSite('warehouse_xl'),
+  port_xl: largeSite('port_xl'),
+  tunnel_xl: largeSite('tunnel_xl'),
   large_city: {
     id: 'large_city',
     nameZh: '大型城市 (5×5 km)',
@@ -278,6 +341,7 @@ export function evaluateTerrainHeight(
   y: number,
   amplitudeM: number
 ): number {
+  if (isHillSite(preset)) return hillGround(preset, x, y);
   if (amplitudeM <= 0.01) return 0;
   if (preset === 'mountain_terrain') {
     // Carve a smooth mountain highway road valley along y_road(x) = 32 * sin(x / 170)
@@ -323,7 +387,7 @@ export function evaluateTerrainNormal(
   y: number,
   amplitudeM: number
 ): Vec3 {
-  if (amplitudeM <= 0.01) return { x: 0, y: 0, z: 1 };
+  if (!isHillSite(preset) && amplitudeM <= 0.01) return { x: 0, y: 0, z: 1 };
   const eps = 0.5;
   const hx =
     (evaluateTerrainHeight(preset, x + eps, y, amplitudeM) -
@@ -559,8 +623,8 @@ export class WorldChunkManager {
    * Used BOTH by physics raycasting (radius = maxRange + chunkSize) and 3D renderer!
    */
   getObjectsInRadius(center: Vec3, radiusM: number): { objects: SceneObject[]; activeChunkKeys: string[] } {
-    // The authored street is supplied as one registered scene mesh. No extra blocks or ground.
-    if (this.preset === 'bistro_exterior') return { objects: [], activeChunkKeys: [] };
+    // Each modeled site supplies its own mesh, including its floor.
+    if (isModeledSite(this.preset)) return { objects: [], activeChunkKeys: [] };
     const cs = Math.max(60, this.dims.chunkSizeM);
     const halfW = this.dims.widthM * 0.5;
     const halfL = this.dims.lengthM * 0.5;
@@ -1178,7 +1242,8 @@ export function computeObjectWorldAabb(
   pos: Vec3,
   quat: { x: number; y: number; z: number; w: number },
   colliders: ColliderPrimitive[],
-  triMeshData?: TriMeshData
+  triMeshData?: TriMeshData,
+  meshBvh?: CachedMeshBvhEntry | null
 ): { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number } {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -1187,13 +1252,20 @@ export function computeObjectWorldAabb(
     let lMinX = Infinity, lMinY = Infinity, lMinZ = Infinity;
     let lMaxX = -Infinity, lMaxY = -Infinity, lMaxZ = -Infinity;
     const v = triMeshData.vertices;
-    for (let i = 0; i < v.length; i += 3) {
-      if (v[i] < lMinX) lMinX = v[i];
-      if (v[i + 1] < lMinY) lMinY = v[i + 1];
-      if (v[i + 2] < lMinZ) lMinZ = v[i + 2];
-      if (v[i] > lMaxX) lMaxX = v[i];
-      if (v[i + 1] > lMaxY) lMaxY = v[i + 1];
-      if (v[i + 2] > lMaxZ) lMaxZ = v[i + 2];
+    // Reuse the exact local bounds only for the immutable vertex buffer
+    // actually registered with the BLAS. Never infer identity from a name.
+    if (meshBvh && meshBvh.geometry.attributes.position.array === v) {
+      ({ x: lMinX, y: lMinY, z: lMinZ } = meshBvh.boundsMin);
+      ({ x: lMaxX, y: lMaxY, z: lMaxZ } = meshBvh.boundsMax);
+    } else {
+      for (let i = 0; i < v.length; i += 3) {
+        if (v[i] < lMinX) lMinX = v[i];
+        if (v[i + 1] < lMinY) lMinY = v[i + 1];
+        if (v[i + 2] < lMinZ) lMinZ = v[i + 2];
+        if (v[i] > lMaxX) lMaxX = v[i];
+        if (v[i + 1] > lMaxY) lMaxY = v[i + 1];
+        if (v[i + 2] > lMaxZ) lMaxZ = v[i + 2];
+      }
     }
     const corners: Vec3[] = [
       { x: lMinX, y: lMinY, z: lMinZ },
@@ -1240,12 +1312,48 @@ export function computeObjectWorldAabb(
   return { minX, minY, minZ, maxX, maxY, maxZ };
 }
 
+function siteSpawns(id: keyof typeof AISLE_SITES): SpawnPointPreset[] {
+  const x = AISLE_SITES[id].halfRoute;
+  const extra: SpawnPointPreset[] = isXLSite(id) ? [
+    { id: id + '_middle', labelEn: 'Midpoint · eastbound', labelZh: '中段 · 向东', position: {x:0,y:0,z:.86}, yawRad: 0 },
+    { id: id + '_north', labelEn: 'North road · westbound', labelZh: '北侧返程 · 向西', position: {x:x-25,y:XL_SITES[id].returnY,z:.86}, yawRad: Math.PI },
+  ] : [];
+  return [
+    { id: id + '_west', labelEn: 'West end · eastbound', labelZh: '西端 · 向东', position: { x: -x, y: 0, z: 0.86 }, yawRad: 0 },
+    { id: id + '_east', labelEn: 'East end · westbound', labelZh: '东端 · 向西', position: { x, y: 0, z: 0.86 }, yawRad: Math.PI },
+    ...extra,
+  ];
+}
+
+function hillSpawns(id: HillId): SpawnPointPreset[] {
+  const path = hillRoute(id);
+  const crest = path.reduce((a,b) => a.z>b.z ? a : b);
+  const descent = path.reduce((a,b) => a.grade<b.grade ? a : b);
+  const valley = path.reduce((a,b) => a.z<b.z ? a : b);
+  return [path[0], crest, descent, valley].map(({x,y,z,tx,ty},i)=>({
+    id:id+'_'+i, position:{x,y,z:z+.86}, yawRad:Math.atan2(ty,tx),
+    labelZh:['发卡弯入口','山脊最高点','连续下坡','谷底爬坡'][i],
+    labelEn:['Hairpin approach','Summit','Steep descent','Valley floor'][i],
+  }));
+}
+
 /** Curated spawn points across presets for instant open-world driving & UAV flight */
 export const SPAWN_POINTS_BY_PRESET: Partial<Record<ScenePresetId, SpawnPointPreset[]>> = {
   bistro_exterior: [
     { id: 'bistro_entry', labelEn: 'Bistro entry', labelZh: 'Bistro 街口', position: { x: 20.7, y: -32.9, z: 0.86 }, yawRad: 2.725, recommendedCarrier: 'vehicle' },
     { id: 'bistro_return', labelEn: 'Return street', labelZh: '街区返程', position: { x: 3.7, y: 26.3, z: 0.86 }, yawRad: -1.808, recommendedCarrier: 'vehicle' },
   ],
+  alpine_pass: hillSpawns('alpine_pass'),
+  ridge_loop: hillSpawns('ridge_loop'),
+  garage_p02: siteSpawns('garage_p02'),
+  warehouse_w01: siteSpawns('warehouse_w01'),
+  freight_c03: siteSpawns('freight_c03'),
+  gallery_t04: siteSpawns('gallery_t04'),
+  urban_xl: siteSpawns('urban_xl'),
+  garage_xl: siteSpawns('garage_xl'),
+  warehouse_xl: siteSpawns('warehouse_xl'),
+  port_xl: siteSpawns('port_xl'),
+  tunnel_xl: siteSpawns('tunnel_xl'),
   large_city: [
     { id: 'city_center', labelEn: 'Downtown Avenue', labelZh: '城市中心大道', position: { x: 0, y: -4.0, z: 0.86 }, yawRad: 0, recommendedCarrier: 'vehicle' },
     { id: 'overpass_approach', labelEn: 'Overpass Bridge Ramp', labelZh: '立交桥上桥匝道', position: { x: 180, y: -48, z: 0.86 }, yawRad: Math.PI / 2, recommendedCarrier: 'vehicle' },

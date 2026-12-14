@@ -1,0 +1,126 @@
+name: Published odometry and matched input checks
+on:
+  push:
+    branches: ['feat/next-gen-fmcw-simulator']
+    paths: ['.github/workflows/odometry-validation.yml', 'scripts/*lio.sh', 'research/*lio.py', 'cpp_core/cli/imu_start.csv']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  imu-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [street, tunnel]
+    env:
+      SCENE: ${{ matrix.scene }}
+      TRIALS: 'ideal 17 43 113 271 997'
+    # Keep the original noiseless pair alongside the five fixed seeds.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: IMRL/FMCW-LIO
+          ref: 5c21d1bef29a63946c2ef556dc0882fb7868c57e
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Livox-SDK/livox_ros_driver
+          ref: 3d240d5666129e1a3052e78ee8487a04b08fdda3
+          path: livox
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate a static start followed by 6-DoF motion
+        run: |
+          bash -n scripts/replay_lio.sh
+          bash -n scripts/build_lio.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev ninja-build
+          python -m pip install numpy==1.26.4 scipy==1.13.1
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --target fmcw_dataset --parallel 2
+          for seed in $TRIALS; do
+            noise=(--level 0)
+            if [[ "$seed" != ideal ]]; then
+              noise=(--level 1 --seed "$seed" --range-sigma 0.02 --doppler-sigma 0.1 --dropout 0 --correlation 0)
+            fi
+            build/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv --scene "$SCENE" \
+              --frames 200 --rate 10 --columns 180 --threads 2 "${noise[@]}" --out "native-data-$seed"
+            python research/fmcw_lio.py "native-data-$seed" "runs/$seed/true" --reserve-tail
+            cp -r "runs/$seed/true" "runs/$seed/false"
+            cmp "runs/$seed/true/messages.bin" "runs/$seed/false/messages.bin"
+          done
+      - name: Build unmodified upstream, verify ROS 1 bag, replay identical scans twice
+        run: |
+          image=osrf/ros@sha256:7dbfb9576d8e6d226c31e06129a82aaab8702695f38eca2116918cb9b9308797
+          docker pull "$image"
+          docker image inspect "$image" --format '{{index .RepoDigests 0}}' | tee runs/image.txt
+          docker run --rm --network none -v "$PWD/research:/code/research:ro" -v "$PWD/scripts:/code/scripts:ro" \
+            -v "$PWD/livox:/livox:ro" -v "$PWD/upstream:/upstream:ro" -v "$PWD/runs:/runs" \
+            "$image" bash /code/scripts/build_lio.sh $TRIALS
+      - name: Score only after the estimator has terminated
+        run: |
+          for seed in $TRIALS; do
+            python research/paired_lio.py "$SCENE" "$seed"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-fmcw-lio-${{ matrix.scene }}
+          retention-days: 14
+          path: |
+            runs/image.txt
+            runs/*/pair.json
+            runs/*/*/*.json
+            runs/*/*/results/*.tum
+            runs/*/*/results/*.yaml
+            runs/*/*/results/*.json
+            runs/*/*/results/*.log
+            native-data-*/config.json
+            native-data-*/trajectory.csv
+  mountain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: oven-sh/setup-bun@v2
+      - name: Run KISS-ICP on one kilometre of the shared hill
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev ninja-build
+          python -m pip install numpy==1.26.4 scipy==1.13.1 kiss-icp==1.3.0
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --target fmcw_dataset --parallel 2
+          bun install --frozen-lockfile
+          node --import tsx scripts/export_site.ts alpine_pass geometry
+          build/fmcw_dataset --site-mesh geometry/site.ply --trajectory-csv geometry/trajectory.csv --frames 1700 --rate 10 --columns 180 --level 0 --threads 1 --out alpine
+          python research/external_odometry.py alpine km-raw --methods kiss --no-deskew --lag 10
+          python research/external_odometry.py alpine km-causal --methods kiss --lag 10
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mountain-odometry
+          retention-days: 14
+          path: |
+            geometry/manifest.json
+            alpine/config.json
+            km-raw/
+            km-causal/

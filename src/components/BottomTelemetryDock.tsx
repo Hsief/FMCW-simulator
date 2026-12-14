@@ -100,8 +100,8 @@ export const BottomTelemetryDock: React.FC<BottomTelemetryDockProps> = ({
 
   return (
     <div
-      className={`flex shrink-0 flex-col border-t border-slate-800 bg-[#0D121C] text-slate-200 transition-all ${
-        collapsed ? 'h-[40px]' : 'h-[192px]'
+      className={`flex shrink-0 flex-col border-t border-slate-800 bg-[#0D121C] text-slate-200 ${
+        collapsed ? 'h-[40px]' : 'studio-bottom'
       }`}
     >
       {/* Timeline & Playback Control Bar */}

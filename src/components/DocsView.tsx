@@ -108,7 +108,14 @@ export const DocsView: React.FC<DocsViewProps> = ({
                 : 'Runs 100% locally with zero API keys or paid cloud dependencies.'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`${import.meta.env.BASE_URL}tutorial/${locale === 'en' ? 'en/' : ''}index.html`}
+              className="flex items-center gap-1.5 rounded border border-cyan-400 bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>{locale === 'zh' ? '完整交互式教程' : 'Full interactive tutorial'}</span>
+            </a>
             <button
               type="button"
               onClick={onStartDrivingQuick}
@@ -156,8 +163,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
               {locale === 'zh'
-                ? '在“实验评估”中对比内置算法。接入自有算法时，从“数据集”下载完整序列并运行 bridge/run_dataset.py，或通过本地桥接回放。仓库附 Python 多普勒平移示例，FMCW-LIO 等仍需自行适配。'
-                : 'Compare built-in methods or replay an archive via bridge/run_dataset.py or the local HTTP bridge. A Python Doppler translation example is included. Official FMCW-LIO adapters are not provided.'}
+                ? '在“实验评估”中对比内置算法。上游 DICP（Open3D 0.19）与 Dynamic-ICP 已通过 NDJSON 工作器接入；FMCW-LIO 提供固定版本的 ROS 离线回放流程。从“数据集”下载完整序列，再按 integrations/README.md 安装相应依赖，生成估计 TUM 轨迹与累积 PLY 地图。'
+                : 'Compare built-in methods in Benchmarks. Upstream DICP (Open3D 0.19) and Dynamic-ICP use NDJSON workers; pinned FMCW-LIO uses offline ROS replay. Download a complete sequence from Datasets and follow integrations/README.md to install the relevant dependencies and produce estimated TUM trajectories and accumulated PLY maps.'}
             </p>
           </div>
         </div>

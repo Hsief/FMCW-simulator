@@ -1,0 +1,114 @@
+[
+  {
+    "number": "00",
+    "id": "ch-overview",
+    "file": "00-overview.md",
+    "title": "FMCW-Sim User Manual",
+    "lead": "Version v1.0.0: installation, operation, configuration, data management, algorithm integration and evaluation."
+  },
+  {
+    "number": "01",
+    "id": "ch-install",
+    "file": "01-install.md",
+    "title": "Installation and Startup",
+    "lead": "Online deployment, compiled Windows and Ubuntu releases, source installation and native C++ builds."
+  },
+  {
+    "number": "02",
+    "id": "ch-start",
+    "file": "02-start.md",
+    "title": "Driving and Play Mode",
+    "lead": "Platform controls, keyboard and gamepad input, cameras, point clouds, route cruise and challenges."
+  },
+  {
+    "number": "03",
+    "id": "ch-research",
+    "file": "03-research.md",
+    "title": "Research Workbench",
+    "lead": "Workspace navigation, modes A–E, execution controls, the timeline, point-cloud layers and map display."
+  },
+  {
+    "number": "04",
+    "id": "ch-world",
+    "file": "04-world.md",
+    "title": "Scenes and Carriers",
+    "lead": "Scene presets, six carrier models and the custom chassis: geometry, spawn points, motion and dynamics."
+  },
+  {
+    "number": "05",
+    "id": "ch-sensors",
+    "file": "05-sensors.md",
+    "title": "Sensors and Scan Design",
+    "lead": "Fourteen presets, eleven scan mechanisms, geometric sampling, custom firing schedules and the single-echo FMCW experiment."
+  },
+  {
+    "number": "06",
+    "id": "ch-parameters",
+    "file": "06-parameters.md",
+    "title": "Measurement, IMU and Solver Parameters",
+    "lead": "Parameter units, defaults, interface ranges and activation conditions for observation models, inertial data and reference solvers."
+  },
+  {
+    "number": "07",
+    "id": "ch-recording",
+    "file": "07-recording.md",
+    "title": "Recording, Storage and Recovery",
+    "lead": "Recording procedures, complete sequence export, browser recovery, project files and configuration sharing."
+  },
+  {
+    "number": "08",
+    "id": "ch-datasets",
+    "file": "08-datasets.md",
+    "title": "Dataset Import and Modes A–D",
+    "lead": "Field validation, timestamps, IMU and reference association, perturbation copies, reconstruction and rescanning."
+  },
+  {
+    "number": "09",
+    "id": "ch-algorithms",
+    "file": "09-algorithms.md",
+    "title": "Upstream and Custom Algorithms",
+    "lead": "Installation, required inputs, execution and output files for Doppler-ICP, Dynamic-ICP and official FMCW-LIO."
+  },
+  {
+    "number": "10",
+    "id": "ch-evaluation",
+    "file": "10-evaluation.md",
+    "title": "Evaluation and Batch Experiments",
+    "lead": "Trajectory, velocity, residual and observability metrics; shared-input comparisons, alignment and ablation protocols."
+  },
+  {
+    "number": "11",
+    "id": "ch-export",
+    "file": "11-export.md",
+    "title": "Data Export and Native Tools",
+    "lead": "Output formats, coordinates, timing, calibration, native generator options and firing-schedule exchange."
+  },
+  {
+    "number": "12",
+    "id": "ch-advanced",
+    "file": "12-advanced.md",
+    "title": "Projects, Editing and Advanced Tools",
+    "lead": "Workspace layout, object editing, model import, measurement tools, multiple views, dual-LiDAR display and performance fields."
+  },
+  {
+    "number": "13",
+    "id": "ch-motion",
+    "file": "13-motion.md",
+    "title": "Moving-Platform Capture",
+    "lead": "Physical platform motion, five scan profiles at one captured state, signed Doppler display and raw evidence export."
+  },
+  {
+    "number": "14",
+    "id": "ch-faq",
+    "file": "14-faq.md",
+    "title": "Troubleshooting",
+    "lead": "Symptoms, causes and corrective actions for simulation, recording, field validation, algorithm execution and evaluation."
+  },
+  {
+    "number": "15",
+    "id": "ch-reference",
+    "file": "15-reference.md",
+    "title": "Function Index and References",
+    "lead": "Function navigation, screenshot provenance, implementation references and manual maintenance."
+  }
+]

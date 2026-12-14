@@ -1,7 +1,14 @@
+import { DriveView, ChaseAngles } from '../core/driveView';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SoftwareViewport } from './SoftwareViewport';
-import { BISTRO_ASSET_ID } from '../core/bistroAsset';
+import { DopplerLegend } from './DopplerLegend';
+import { dopplerRangeRate, hasDopplerMeasurement, pointDopplerDisplayColor } from '../core/dopplerDisplay';
+import { isHillSite } from '../core/hillSites';
+import { MeshBvhRegistry } from '../core/meshBvh';
+import { meshRelief } from '../core/meshRelief';
+import { builtInAssetId, isPackagedSite, isIndoorSite } from '../core/modeledSites';
+import { chaseView, contactShadow, loadCarrier, type CarrierRig } from '../core/carrierMesh';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -17,7 +24,6 @@ import {
 import { globalAssetManager, QUALITY_TIER_SPECS } from '../core/assetManager';
 import {
   buildAnimatedWaterMesh,
-  buildHighFidelityEgoMesh,
   buildHighFidelityObjectMesh,
   buildUrbanRoadNetworkMesh,
   createSkyDomeMesh,
@@ -30,7 +36,9 @@ import { evaluateTerrainHeight, WORLD_PRESET_META } from '../core/world';
 import type {
   CameraMode,
   CarrierType,
+  DopplerSignConvention,
   GroundTruthState,
+  LidarModality,
   LidarPoint,
   ObjectStateAtTime,
   PhysicsColliderDebugItem,
@@ -54,6 +62,7 @@ export interface Viewport3DProps {
   worldDims: WorldDimensionsConfig;
   environment: WorldEnvironmentConfig;
   carrierType: CarrierType;
+  carrierRig?: CarrierRig;
   drivingMode: boolean;
   staticObjects: SceneObject[];
   dynamicObjects: SceneObject[];
@@ -62,6 +71,9 @@ export interface Viewport3DProps {
   onSelectObject: (id: string | null) => void;
   egoTruth: GroundTruthState;
   latestScan: LidarPoint[];
+  dopplerSignConvention?: DopplerSignConvention;
+  lidarModality?: LidarModality;
+  showDopplerLegend?: boolean;
   latestSlamOutput: SlamOutput | null;
   sampledRaysWorld: Float32Array;
   accumulatedMapPoints: Float32Array;
@@ -78,6 +90,8 @@ export interface Viewport3DProps {
   zenMode: boolean;
   onToggleZenMode: () => void;
   simRunning: boolean;
+  driveSamples?: readonly GroundTruthState[];
+  scanPeriodMs?: number;
   hideTerrain?: boolean;
   playMode?: boolean;
   onRenderFps?: (fps: number) => void;
@@ -99,26 +113,16 @@ function colorTurbo(val01: number): [number, number, number] {
   return [r, g, b];
 }
 
-function colorDivergingDoppler(vMps: number, maxAbs = 14): [number, number, number] {
-  const s = Math.max(-1, Math.min(1, vMps / maxAbs));
-  if (s < 0) {
-    const k = -s;
-    return [0.95 * (1 - k) + 0.08 * k, 0.96 * (1 - k) + 0.62 * k, 0.98 * (1 - k) + 0.98 * k];
-  }
-  const k = s;
-  return [0.95 * (1 - k) + 0.96 * k, 0.96 * (1 - k) + 0.28 * k, 0.98 * (1 - k) + 0.16 * k];
-}
-
 function colorPoint(
   pt: LidarPoint,
   residual: number,
   isDynamic: boolean,
   mode: PointColorMode,
-  scanPeriod: number
+  scanPeriod: number,
+  modality?: LidarModality,
 ): [number, number, number] {
   if (mode === 'doppler') {
-    if (isDynamic && Math.abs(pt.doppler) > 0.6) return [1.0, 0.36, 0.22];
-    return colorDivergingDoppler(pt.doppler, 12);
+    return pointDopplerDisplayColor(pt, modality);
   }
   if (mode === 'height') {
     return colorTurbo((pt.z + 2.5) / 18.0);
@@ -163,27 +167,70 @@ function buildRainStreaks(): THREE.LineSegments {
 
 // Keep recording, physics, and dataset workflows usable on machines with no WebGL 2.
 export function Viewport3D(props: Viewport3DProps) {
-  const [webgl] = useState(() => {
+  const [backend] = useState(() => {
     try {
-      const context = document.createElement('canvas').getContext('webgl2');
-      if (!context) return false;
-      context.getExtension('WEBGL_lose_context')?.loseContext();
-      return true;
-    } catch { return false; }
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return 'canvas';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      const gpu = String(gl.getParameter(param) ?? '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu) ? 'software' : 'gpu';
+    } catch { return 'canvas'; }
   });
-  if (webgl) return <WebglViewport {...props} />;
-  const street = props.scenePreset === 'bistro_exterior' && props.layers.sceneMode !== 'hidden'
-    && props.staticObjects.some((obj) => obj.importedAssetId === BISTRO_ASSET_ID)
-    && props.importedMeshes[BISTRO_ASSET_ID];
-  return <SoftwareViewport {...props} street={street || undefined} colorPoint={colorPoint} />;
+  // Dense hill meshes are exceptionally slow in emulated WebGL. The
+  // dedicated CPU rasterizer uses the same textured mesh in play mode.
+  const useCpuHill = backend === 'software' && props.playMode && isHillSite(props.scenePreset)
+    && props.layers.cameraMode === 'third_person' && props.layers.sceneMode === 'solid'
+    && new URLSearchParams(window.location.search).get('renderer') !== 'webgl';
+  const webgl = backend !== 'canvas' && !useCpuHill;
+  const [rig, setRig] = useState<CarrierRig>();
+  const [failed, setFailed] = useState<CarrierType>();
+  const type = props.carrierType;
+  useEffect(() => {
+    let active = true;
+    setFailed(undefined);
+    loadCarrier(type).then(next => { if (active) setRig(next); })
+      .catch(error => {
+        if (!active) return;
+        setFailed(type);
+        console.error('Carrier GLB load failed', type, error);
+      });
+    return () => { active = false; };
+  }, [type]);
+  const carrierRig = rig?.type === type ? rig : undefined;
+  const id = builtInAssetId(props.scenePreset);
+  const street = id && props.staticObjects.some(obj => obj.importedAssetId === id)
+    && props.importedMeshes[id];
+  return <div className="relative h-full w-full">
+    {webgl
+      ? <WebglViewport {...props} carrierRig={carrierRig} softwareGl={backend === 'software'} />
+      : <SoftwareViewport {...props} street={street || undefined} carrierRig={carrierRig} colorPoint={colorPoint} />}
+    {props.showDopplerLegend !== false && (props.layers.colorMode === 'doppler' || props.layers.showDopplerField)
+      && (props.layers.showLiveScan || props.layers.showDopplerField) && <DopplerLegend
+        locale={props.locale} points={props.latestScan} modality={props.lidarModality}
+        signConvention={props.dopplerSignConvention}
+        className={'pointer-events-none absolute right-3 z-20 w-64 max-w-[calc(100%-1.5rem)] '
+          + (props.playMode || props.drivingMode ? 'top-16 max-[1341px]:top-[100px] max-[841px]:top-[156px]' : 'top-14')}
+      />}
+    {!carrierRig && failed !== type && <span role="status" className="pointer-events-none absolute inset-x-0 bottom-28 text-center text-xs text-cyan-50">
+      <span className="rounded bg-slate-950/80 px-3 py-1.5">{props.locale === 'zh' ? '正在载入载体模型…' : 'Loading carrier…'}</span>
+    </span>}
+    {failed === type && <span role="alert" className="absolute left-3 top-16 bg-amber-950 px-2 py-1 text-xs text-amber-200">
+      {props.locale === 'zh' ? '载体模型加载失败，请检查模型文件' : 'Carrier model unavailable. Check the GLB file.'}
+    </span>}
+  </div>;
+
 }
 
-const WebglViewport: React.FC<Viewport3DProps> = ({
+const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
+  softwareGl: isSoftwareGl,
   locale,
   scenePreset,
   worldDims,
   environment,
   carrierType,
+  carrierRig,
   drivingMode,
   staticObjects,
   dynamicObjects,
@@ -192,6 +239,8 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   onSelectObject,
   egoTruth,
   latestScan,
+  dopplerSignConvention = 'approaching_negative',
+  lidarModality,
   latestSlamOutput,
   sampledRaysWorld,
   accumulatedMapPoints,
@@ -208,6 +257,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   zenMode,
   onToggleZenMode,
   hideTerrain = false,
+  simRunning,
+  driveSamples,
+  scanPeriodMs = 100,
   playMode = false,
   onRenderFps,
   onAssetsHydrated,
@@ -225,6 +277,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   const controlsRef = useRef<OrbitControls | null>(null);
   const anisotropyRef = useRef<number>(4);
   const requestRenderRef = useRef<() => void>(() => {});
+  const [view] = useState(() => new DriveView());
+  const [angles] = useState(() => new ChaseAngles());
+  const chaseRunningRef = useRef(false);
+  const chaseDrawRef = useRef<((now: number) => boolean) | null>(null);
   const afterDrawRef = useRef<() => void>(() => {});
 
   // Lighting & Sky refs
@@ -250,8 +306,6 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   const onAssetsHydratedRef = useRef(onAssetsHydrated);
   onAssetsHydratedRef.current = onAssetsHydrated;
   const egoGroupRef = useRef<THREE.Group | null>(null);
-  const egoWheelsRef = useRef<THREE.Object3D[]>([]);
-  const egoLidarTurretRef = useRef<THREE.Object3D | null>(null);
   const scanPointsRef = useRef<THREE.Points | null>(null);
   const mapPointsRef = useRef<THREE.Points | null>(null);
   const surfelMeshRef = useRef<THREE.InstancedMesh | null>(null);
@@ -282,7 +336,6 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
   const prevTerrainKeyRef = useRef<string>('');
   const prevCameraModeRef = useRef<CameraMode>('god');
   const prevFrameContextRef = useRef<string>('');
-  const wheelSpinAngleRef = useRef<number>(0);
 
   // Interactive 3D measurement tool state
   const [measureMode, setMeasureMode] = useState(false);
@@ -294,16 +347,6 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     if (!el) return;
 
     THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
-
-    const isSoftwareGl = (() => {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) return true;
-      const ext = probe.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-      const gpuStr = String(probe.getParameter(param) ?? '');
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpuStr);
-    })();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -359,7 +402,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       dirLight.shadow.camera.bottom = -140;
       dirLight.shadow.bias = -0.0005;
     }
-    scene.add(dirLight);
+    scene.add(dirLight, dirLight.target);
     sunLightRef.current = dirLight;
 
     const rimLight = new THREE.DirectionalLight('#93C5FD', 0.35);
@@ -376,7 +419,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.maxDistance = 850;
-    controls.minDistance = 2.0;
+    controls.minDistance = .4;
     controls.target.set(10, 0, 2);
     controls.update();
     controlsRef.current = controls;
@@ -433,7 +476,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     physicsDebugGroupRef.current = physDebugGroup;
     customRouteGroupRef.current = customRouteGroup;
 
-    // Ego carrier root container (populated dynamically by buildHighFidelityEgoMesh)
+    // Render-only carrier root, outside the environment mesh hierarchy.
     const egoGroup = new THREE.Group();
     worldRoot.add(egoGroup);
     egoGroupRef.current = egoGroup;
@@ -445,7 +488,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
     // Live scan point cloud
     const scanGeo = new THREE.BufferGeometry();
-    const scanMat = new THREE.PointsMaterial({ size: 0.28, vertexColors: true, sizeAttenuation: true });
+    const scanMat = new THREE.PointsMaterial({ size: 0.28, vertexColors: true, sizeAttenuation: true, toneMapped: false, fog: false });
     const scanPoints = new THREE.Points(scanGeo, scanMat);
     scanPoints.frustumCulled = false;
     worldRoot.add(scanPoints);
@@ -469,7 +512,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
     // Doppler velocity vector field overlay
     const dopGeo = new THREE.BufferGeometry();
-    const dopMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.88 });
+    const dopMat = new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
     const dopLine = new THREE.LineSegments(dopGeo, dopMat);
     dopLine.frustumCulled = false;
     worldRoot.add(dopLine);
@@ -529,12 +572,13 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
             timeoutId = window.setTimeout(poll, 8);
           } else {
             if (sync) gl2.deleteSync(sync);
-            timeoutId = window.setTimeout(cb, 85);
+            if (chaseDrawRef.current) cb();
+            else timeoutId = window.setTimeout(cb, 85);
           }
         };
         timeoutId = window.setTimeout(poll, 8);
       } else {
-        timeoutId = window.setTimeout(cb, 90);
+        timeoutId = window.setTimeout(cb, chaseDrawRef.current ? 16 : 90);
       }
     };
 
@@ -542,7 +586,15 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       rafId = 0;
       if (disposed) return;
       renderDirty = false;
-      controls.update();
+      const chase = chaseDrawRef.current;
+      if (chase) renderDirty = chase(performance.now());
+      else controls.update();
+      if (isSoftwareGl) {
+        // Limit fill cost on software WebGL only. Pause restores full resolution.
+        const ratio = chase && chaseRunningRef.current
+          ? Math.min(1, Math.sqrt(260000 / Math.max(1, el.clientWidth * el.clientHeight))) : 1;
+        if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+      }
       if (waterMeshRef.current && waterMeshRef.current.visible) {
         const wMat = waterMeshRef.current.material as THREE.ShaderMaterial;
         if (wMat.uniforms?.uTime) {
@@ -638,20 +690,21 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     };
   }, [environment.timeOfDay]);
 
-  // Build / rebuild high-fidelity Ego carrier mesh when carrierType, playMode, or lighting preset changes
   useEffect(() => {
-    const egoGroup = egoGroupRef.current;
-    if (!egoGroup) return;
-    disposeObject3DResources(egoGroup);
-    while (egoGroup.children.length > 0) {
-      egoGroup.remove(egoGroup.children.pop()!);
-    }
-    const built = buildHighFidelityEgoMesh(carrierType, environment, anisotropyRef.current, !playMode);
-    egoGroup.add(built.group);
-    egoWheelsRef.current = built.wheels;
-    egoLidarTurretRef.current = built.lidarTurret;
+    const ego = egoGroupRef.current;
+    if (!ego || !carrierRig) return;
+    const shadow = contactShadow(carrierRig.type);
+    if (shadow) carrierRig.group.add(shadow);
+    ego.add(carrierRig.group);
     requestRenderRef.current();
-  }, [carrierType, playMode, environment.timeOfDay, environment.weather]);
+    return () => {
+      ego.remove(carrierRig.group);
+      if (shadow) {
+        carrierRig.group.remove(shadow);
+        disposeObject3DResources(shadow);
+      }
+    };
+  }, [carrierRig]);
 
   // Quantized floating origin (keeps float32 crisp at 10–30 km)
   const ox = Math.round(egoTruth.pose.position.x / 256) * 256;
@@ -675,8 +728,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     // An outdoor HDRI on the close, light stone facades can wash out the street.
     // Keep the night lighting and all sensor reflectivity parameters independent.
     const streetDay = scenePreset === 'bistro_exterior' && environment.timeOfDay !== 'night';
-    scene.environmentIntensity = streetDay ? 0.32 : 1;
-    if (renderer) renderer.toneMappingExposure = lightSpec.exposure * (streetDay ? 0.8 : 1);
+    const hillDay = isHillSite(scenePreset) && environment.timeOfDay !== 'night';
+    scene.environmentIntensity = hillDay ? .44 : streetDay ? 0.32 : isIndoorSite(scenePreset) ? 0.44 : scenePreset === 'freight_c03' ? 0.62 : 1;
+    if (renderer) renderer.toneMappingExposure = lightSpec.exposure * (hillDay ? .88 : streetDay ? 0.8 : 1);
 
     if (skyDomeRef.current) {
       const mat = skyDomeRef.current.material as THREE.ShaderMaterial;
@@ -695,7 +749,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     if (sunLightRef.current) {
       sunLightRef.current.color.set(lightSpec.sunColorHex);
       sunLightRef.current.intensity = lightSpec.sunIntensity;
+      sunLightRef.current.target.position.set(0,0,0);
       sunLightRef.current.position.set(...lightSpec.sunPosition);
+      sunLightRef.current.userData.direction = lightSpec.sunPosition;
     }
     if (rimLightRef.current) {
       rimLightRef.current.color.set(lightSpec.rimColorHex);
@@ -798,6 +854,13 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     requestRenderRef.current();
   }, [scenePreset, worldDims.terrainAmplitudeM, worldDims.chunkSizeM, ox, oy, layers.sceneMode, hideTerrain, environment, cc0AssetVersion]);
 
+  // Move the complete scene as one on floating-origin shifts. Rebuilding
+  // all imported materials and meshes here stalls the first draw in a cell.
+  useEffect(() => {
+    staticGroupRef.current?.position.set(-ox, -oy, 0);
+    requestRenderRef.current();
+  }, [ox, oy]);
+
   // Rebuild static scene objects using high-fidelity PBR composite builders + real CC0 glTFs
   useEffect(() => {
     const group = staticGroupRef.current;
@@ -821,12 +884,34 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
     for (const obj of staticObjects) {
       const m = buildHighFidelityObjectMesh(obj, importedMeshes, opts);
-      m.position.set(obj.position.x - ox, obj.position.y - oy, obj.position.z);
+      m.position.set(obj.position.x, obj.position.y, obj.position.z);
       m.rotation.set(obj.rotationEuler.x, obj.rotationEuler.y, obj.rotationEuler.z, 'ZYX');
+      // Soft contact shading from the same ground plan as the route map.
+      // Generated after mesh registration and isolated from all raycasts.
+      if (layers.sceneMode === 'solid' && isPackagedSite(scenePreset) && obj.triMeshData
+          && obj.importedAssetId === builtInAssetId(scenePreset)) {
+        const plan = meshRelief(obj.triMeshData, { x: 0, y: 0, z: 0 }, true);
+        if (plan?.footprint) {
+          const shadow = document.createElement('canvas');
+          shadow.width = plan.footprint.width;
+          shadow.height = plan.footprint.height;
+          const ctx = shadow.getContext('2d')!;
+          for (const [radius, strength] of [[.56, .46], [.14, .55]]) {
+            ctx.globalAlpha = strength;
+            ctx.filter = `blur(${radius * shadow.width / plan.width}px)`;
+            ctx.drawImage(plan.footprint, 0, 0);
+          }
+          const overlay = new THREE.Mesh(new THREE.PlaneGeometry(plan.width, plan.height),
+            new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadow), transparent: true, depthWrite: false }));
+          overlay.position.set(plan.minX + plan.width / 2, plan.maxY - plan.height / 2, .009);
+          overlay.raycast = () => {};
+          m.add(overlay);
+        }
+      }
       group.add(m);
     }
     requestRenderRef.current();
-  }, [staticObjects, layers.sceneMode, ox, oy, importedMeshes, environment, cc0AssetVersion]);
+  }, [scenePreset, staticObjects, layers.sceneMode, importedMeshes, environment, cc0AssetVersion]);
 
   // Build / cache dynamic object meshes ONLY when actor list, sceneMode, or assets change (zero per-frame rebuilds!)
   useEffect(() => {
@@ -1048,42 +1133,46 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     const ez = egoTruth.pose.position.z;
     const q = egoTruth.pose.quaternion;
 
+    const chaseEnabled = drivingMode && layers.cameraMode === 'third_person';
+    chaseDrawRef.current = null;
+    chaseRunningRef.current = simRunning;
+    view.update(egoTruth, performance.now(), chaseEnabled && simRunning,
+      chaseEnabled ? [scenePreset, carrierType, scanPeriodMs].join('/') : '',
+      scanPeriodMs, driveSamples, chaseEnabled ? dynamicStates : undefined);
     if (egoGroup) {
-      egoGroup.position.set(ex, ey, ez);
-      egoGroup.quaternion.set(q.x, q.y, q.z, q.w);
-
-      // Animate wheel roll & spinning FMCW LiDAR turret
-      const speed = Math.hypot(egoTruth.velocityBody.x, egoTruth.velocityBody.y);
-      wheelSpinAngleRef.current += speed * 0.25;
-      for (const w of egoWheelsRef.current) {
-        if (carrierType === 'uav') {
-          w.rotation.z += 0.9;
-        } else {
-          w.rotation.y = wheelSpinAngleRef.current;
-        }
-      }
-      if (egoLidarTurretRef.current) {
-        egoLidarTurretRef.current.rotation.z += 0.55;
-      }
+      egoGroup.visible = layers.cameraMode !== 'first_person';
+      if (!chaseEnabled) carrierRig?.pose(egoTruth, ox, oy);
     }
 
-    // Keep rain streaks, sky dome & blind-driving radar rings centered on Ego
-    if (skyDomeRef.current) {
-      skyDomeRef.current.position.set(ex, ey, 0);
-    }
-    if (blindRadarGroupRef.current && blindRadarGroupRef.current.visible) {
-      blindRadarGroupRef.current.position.set(ex, ey, Math.max(0, ez - 1.5));
-    }
-    if (rainLinesRef.current && rainLinesRef.current.visible) {
-      rainLinesRef.current.position.set(ex, ey, Math.max(0, ez - 2) - ((egoTruth.frameIndex * 1.1) % 6));
-    }
+    const moveEnvironment = (ex: number, ey: number, ez: number) => {
+      // Keep rain streaks, sky dome & blind-driving radar rings centered on Ego
+      if (skyDomeRef.current) {
+        skyDomeRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez : 0);
+      }
+      // Keep the shadow frustum on the vehicle as both the floating origin
+      // and the height of the road change. Preserve the world sun direction.
+      const sun = sunLightRef.current;
+      if (isHillSite(scenePreset) && sun?.userData.direction) {
+        const [a,b,c] = sun.userData.direction;
+        sun.target.position.set(ex,ey,ez);
+        sun.position.set(ex+a,ey+b,ez+c);
+      }
+      if (blindRadarGroupRef.current && blindRadarGroupRef.current.visible) {
+        blindRadarGroupRef.current.position.set(ex, ey, isHillSite(scenePreset) ? ez - 1.5 : Math.max(0, ez - 1.5));
+      }
+      if (rainLinesRef.current && rainLinesRef.current.visible) {
+        rainLinesRef.current.position.set(ex, ey, (isHillSite(scenePreset) ? ez - 2 : Math.max(0, ez - 2)) - ((egoTruth.frameIndex * 1.1) % 6));
+      }
+    };
+    if (!chaseEnabled) moveEnvironment(ex, ey, ez);
 
     // Live FMCW point cloud + Doppler velocity vector field
     if (scanPoints) {
       scanPoints.visible = layers.showLiveScan && latestScan.length > 0;
       (scanPoints.material as THREE.PointsMaterial).size = layers.pointSize;
 
-      if (latestScan.length > 0) {
+      if (dopLine) dopLine.visible = false;
+      if (latestScan.length > 0 && (layers.showLiveScan || layers.showDopplerField)) {
         const n = latestScan.length;
         const pos = new Float32Array(n * 3);
         const col = new Float32Array(n * 3);
@@ -1092,6 +1181,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
         const qThree = new THREE.Quaternion(q.x, q.y, q.z, q.w);
         const vTmp = new THREE.Vector3();
+        const displayColor = new THREE.Color();
         const residuals = latestSlamOutput?.pointResiduals;
         const dynMask = latestSlamOutput?.dynamicMask;
 
@@ -1107,17 +1197,24 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
 
           const res = residuals && i < residuals.length ? residuals[i] : 0;
           const isDyn = dynMask && i < dynMask.length ? dynMask[i] === 1 : false;
-          const [r, g, b] = colorPoint(pt, res, isDyn, layers.colorMode, 0.1);
-          col[i * 3] = r;
-          col[i * 3 + 1] = g;
-          col[i * 3 + 2] = b;
+          const [r, g, b] = colorPoint(pt, res, isDyn, layers.colorMode, 0.1, lidarModality);
+          if (layers.colorMode === 'doppler') {
+            displayColor.setRGB(r, g, b, THREE.SRGBColorSpace);
+            col[i * 3] = displayColor.r;
+            col[i * 3 + 1] = displayColor.g;
+            col[i * 3 + 2] = displayColor.b;
+          } else {
+            col[i * 3] = r;
+            col[i * 3 + 1] = g;
+            col[i * 3 + 2] = b;
+          }
 
-          if (layers.showDopplerField && i % 4 === 0 && Math.abs(pt.doppler) > 0.35) {
+          if (layers.showDopplerField && i % 4 === 0 && hasDopplerMeasurement(pt, lidarModality) && Math.abs(pt.doppler) > 0.35) {
             const len = Math.max(0.01, Math.hypot(vTmp.x, vTmp.y, vTmp.z));
-            const scale = Math.max(-4.5, Math.min(4.5, pt.doppler * 0.25));
+            const scale = Math.max(-4.5, Math.min(4.5, dopplerRangeRate(pt.doppler, dopplerSignConvention) * 0.25));
             dopPos.push(wx, wy, wz, wx + (vTmp.x / len) * scale, wy + (vTmp.y / len) * scale, wz + (vTmp.z / len) * scale);
-            const [dr, dg, db] = colorDivergingDoppler(pt.doppler, 10);
-            dopCol.push(dr, dg, db, dr, dg, db);
+            displayColor.setRGB(...pointDopplerDisplayColor(pt, lidarModality), THREE.SRGBColorSpace);
+            dopCol.push(displayColor.r, displayColor.g, displayColor.b, displayColor.r, displayColor.g, displayColor.b);
           }
         }
         scanPoints.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1170,8 +1267,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     }
 
     // Trajectories
+    const clearWindscreen = playMode && isHillSite(scenePreset) &&
+      (layers.cameraMode === 'third_person' || layers.cameraMode === 'first_person');
     if (gtLine) {
-      gtLine.visible = layers.showGtTrajectory && gtTrajectory.length >= 2;
+      gtLine.visible = !clearWindscreen && layers.showGtTrajectory && gtTrajectory.length >= 2;
       if (gtLine.visible) {
         const arr = new Float32Array(gtTrajectory.length * 3);
         for (let i = 0; i < gtTrajectory.length; i++) {
@@ -1183,7 +1282,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       }
     }
     if (estLine) {
-      estLine.visible = layers.showEstTrajectory && estTrajectory.length >= 2;
+      estLine.visible = !clearWindscreen && layers.showEstTrajectory && estTrajectory.length >= 2;
       if (estLine.visible) {
         const arr = new Float32Array(estTrajectory.length * 3);
         for (let i = 0; i < estTrajectory.length; i++) {
@@ -1225,7 +1324,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(qEgo);
       const camMode = layers.cameraMode;
       const modeChanged = prevCameraModeRef.current !== camMode;
-      const frameCtx = `${scenePreset}_${ox}_${oy}_${hideTerrain}`;
+      const frameCtx = `${carrierType}_${scenePreset}_${ox}_${oy}_${hideTerrain}`;
       const ctxChanged = prevFrameContextRef.current !== frameCtx;
       prevCameraModeRef.current = camMode;
       prevFrameContextRef.current = frameCtx;
@@ -1251,27 +1350,52 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
           eyeZ + lookFwd.z * 26 + lookPitch * 14
         );
       } else if (camMode === 'third_person') {
-        const dist = carrierType === 'uav' ? 8.5 : scenePreset === 'bistro_exterior' ? 6.2 : 13.5;
-        const height = carrierType === 'uav' ? 3.8 : (scenePreset === 'bistro_exterior' ? 2.1 : 5.4) + lookPitch * 4.5;
-        const desiredPos = new THREE.Vector3(
-          ex - lookFwd.x * dist,
-          ey - lookFwd.y * dist,
-          ez + Math.max(1.4, height)
-        );
-        const desiredTarget = new THREE.Vector3(
-          ex + lookFwd.x * 11,
-          ey + lookFwd.y * 11,
-          ez + 0.4
-        );
-        if (modeChanged || ctxChanged) {
-          camera.position.copy(desiredPos);
-          controls.target.copy(desiredTarget);
+        const hill = isHillSite(scenePreset);
+        const orient = new THREE.Quaternion();
+        const forward = new THREE.Vector3();
+        const updateBoom = (x: number, y: number, z: number, yaw: number, slope: number) => {
+          const look = yaw + (drivingMode ? freeLookRef.current.yaw : 0);
+          const chase = chaseView(carrierType, scenePreset, z, drivingMode ? freeLookRef.current.pitch : 0);
+          const dx = Math.cos(look) * Math.cos(slope);
+          const dy = Math.sin(look) * Math.cos(slope);
+          const dz = Math.sin(slope);
+          camera.position.set(x - dx * chase.distance, y - dy * chase.distance, chase.eyeZ - dz * chase.distance);
+          controls.target.set(x + dx * chase.ahead, y + dy * chase.ahead, chase.targetZ + dz * chase.ahead);
+          if (hill) {
+            const floor = evaluateTerrainHeight(scenePreset, camera.position.x + ox, camera.position.y + oy, 0);
+            if (Number.isFinite(floor)) camera.position.z = Math.max(camera.position.z, floor + .45);
+          }
+        };
+        if (chaseEnabled) {
+          // A single visual clock owns car, traffic, camera and shadows.
+          // Lidar/SLAM overlays above retain their acquisition coordinates.
+          chaseDrawRef.current = (now) => {
+            const visual = view.sample(now);
+            carrierRig?.pose(visual, ox, oy);
+            const p = visual.pose.position;
+            const r = (visual.carrierPose ?? visual.pose).quaternion;
+            forward.set(1, 0, 0).applyQuaternion(orient.set(r.x, r.y, r.z, r.w));
+            angles.update(now, view.generation, Math.atan2(forward.y, forward.x),
+              hill ? Math.atan2(forward.z, Math.hypot(forward.x, forward.y)) : 0);
+            updateBoom(p.x - ox, p.y - oy, p.z, angles.yaw, angles.slope);
+            camera.lookAt(controls.target);
+            moveEnvironment(p.x - ox, p.y - oy, p.z);
+            view.actorsAtCursor((id, from, to, t) => {
+              const m = dynamicMeshMapRef.current.get(id);
+              if (!m) return;
+              const a = from.pose.position, b = to.pose.position;
+              m.position.set(a.x + t*(b.x-a.x) - ox, a.y + t*(b.y-a.y) - oy, a.z + t*(b.z-a.z));
+              const u = from.pose.quaternion, v = to.pose.quaternion;
+              m.quaternion.set(u.x,u.y,u.z,u.w).slerp(orient.set(v.x,v.y,v.z,v.w),t);
+            });
+            return view.active;
+          };
         } else {
-          camera.position.lerp(desiredPos, 0.35);
-          controls.target.lerp(desiredTarget, 0.45);
+          updateBoom(ex, ey, ez, Math.atan2(fwd.y, fwd.x), hill ? Math.atan2(fwd.z, Math.hypot(fwd.x, fwd.y)) : 0);
         }
       } else if (camMode === 'lidar_view') {
-        camera.position.set(ex - lookFwd.x * 3.0, ey - lookFwd.y * 3.0, ez + 1.45 + lookPitch * 2);
+        const chase = chaseView(carrierType, scenePreset, ez, lookPitch, true);
+        camera.position.set(ex - lookFwd.x * chase.distance, ey - lookFwd.y * chase.distance, chase.eyeZ);
         controls.target.set(ex + lookFwd.x * 20, ey + lookFwd.y * 20, ez + 0.1);
       } else if (camMode === 'top_down') {
         camera.position.set(ex, ey - 0.1, ez + 135);
@@ -1285,7 +1409,15 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     afterDrawRef.current();
   }, [
     egoTruth,
+    simRunning,
+    driveSamples,
+    scanPeriodMs,
+    dynamicStates,
+    view,
+    angles,
     latestScan,
+    dopplerSignConvention,
+    lidarModality,
     latestSlamOutput,
     sampledRaysWorld,
     accumulatedMapPoints,
@@ -1299,7 +1431,9 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     scenePreset,
     hideTerrain,
     drivingMode,
+    playMode,
     carrierType,
+    carrierRig,
   ]);
 
   // Update custom route 3D path ribbon & glowing waypoint beacons
@@ -1312,21 +1446,28 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       disposeObject3DResources(child);
     }
 
-    if (customRouteWaypoints.length === 0) {
+    // The hill HUD traces the full route. Keep close 3-D navigation markers
+    // out of the windscreen when the controller advances every few metres.
+    if (customRouteWaypoints.length === 0 ||
+        (isHillSite(scenePreset) && customRouteWaypoints.length > 40 && drivingMode && !routePickMode)) {
       requestRenderRef.current();
       return;
     }
 
+    // Hundreds of navigational samples on a closed circuit describe a
+    // continuous path. Only highlight the current target on these paths.
+    const dense = customRouteWaypoints.length > 40;
+    const lift = dense ? .025 : .45;
     // Glowing route polyline connecting all user waypoints
     if (customRouteWaypoints.length >= 2) {
       const pts: number[] = [];
       for (let i = 0; i < customRouteWaypoints.length; i++) {
         const wp = customRouteWaypoints[i];
-        pts.push(wp.x - ox, wp.y - oy, wp.z + 0.45);
+        pts.push(wp.x - ox, wp.y - oy, wp.z + lift);
       }
       if (customRouteClosed && customRouteWaypoints.length >= 3) {
         const first = customRouteWaypoints[0];
-        pts.push(first.x - ox, first.y - oy, first.z + 0.45);
+        pts.push(first.x - ox, first.y - oy, first.z + lift);
       }
       const lineGeo = new THREE.BufferGeometry();
       lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -1343,6 +1484,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     const tipGeo = new THREE.SphereGeometry(0.42, 12, 12);
 
     for (let i = 0; i < customRouteWaypoints.length; i++) {
+      if (dense && i !== activeRouteWaypointIndex) continue;
       const wp = customRouteWaypoints[i];
       const wx = wp.x - ox;
       const wy = wp.y - oy;
@@ -1365,6 +1507,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       ring.position.set(wx, wy, wz + 0.22);
       grp.add(ring);
 
+      if (dense) continue;
       const pole = new THREE.Mesh(poleGeo.clone(), beaconMat.clone());
       pole.position.set(wx, wy, wz + 2.35);
       grp.add(pole);
@@ -1374,9 +1517,10 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
       grp.add(tip);
 
       // Vertical altitude drop line for elevated UAV waypoints
-      if (carrierType === 'uav' && wz > 2) {
+      const floorZ = isHillSite(scenePreset) ? evaluateTerrainHeight(scenePreset,wp.x,wp.y,0) : 0;
+      if (carrierType === 'uav' && wz > floorZ + 2) {
         const dropGeo = new THREE.BufferGeometry();
-        dropGeo.setAttribute('position', new THREE.Float32BufferAttribute([wx, wy, 0.1, wx, wy, wz], 3));
+        dropGeo.setAttribute('position', new THREE.Float32BufferAttribute([wx, wy, floorZ + 0.1, wx, wy, wz], 3));
         const dropLine = new THREE.Line(
           dropGeo,
           new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45 })
@@ -1389,7 +1533,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
     poleGeo.dispose();
     tipGeo.dispose();
     requestRenderRef.current();
-  }, [customRouteWaypoints, customRouteClosed, activeRouteWaypointIndex, ox, oy, carrierType]);
+  }, [customRouteWaypoints, customRouteClosed, activeRouteWaypointIndex, ox, oy, carrierType, scenePreset, drivingMode, routePickMode]);
 
   // Update measurement line overlay
   useEffect(() => {
@@ -1462,6 +1606,23 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
         ev.clientY - pointerDownPosRef.current.y
       );
       if (dragDist > 7) return;
+      if (isHillSite(scenePreset)) {
+        const entry = MeshBvhRegistry.getByKey('imported_' + builtInAssetId(scenePreset));
+        if (!entry) return;
+        const ray = raycaster.ray;
+        ray.origin.x += ox;
+        ray.origin.y += oy;
+        const hit = entry.bvh.raycastFirst(ray, THREE.DoubleSide, 0, camera.far);
+        if (!hit) return;
+        const {x,y,z} = hit.point;
+        const floor = evaluateTerrainHeight(scenePreset,x,y,0);
+        // Clicking foliage, roofs and overhead beams must not place a
+        // driving waypoint on invisible pavement underneath.
+        if (Number.isFinite(floor) && Math.abs(z-floor) < .02) {
+          onPickRoutePoint({x,y,z:floor+(carrierType === 'uav' ? routeDefaultAltM : .2)});
+        }
+        return;
+      }
       const planeZ =
         carrierType === 'uav'
           ? Math.max(0, egoTruth.pose.position.z - 12)
@@ -1818,14 +1979,8 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] text-slate-300">
-            {layers.colorMode === 'doppler' ? (
-              <>
-                <span className="text-cyan-300">-12</span>
-                <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#149EF8] via-[#F1F5F9] to-[#F44729]" />
-                <span className="text-rose-400">+12 m/s</span>
-              </>
-            ) : (
+          {(layers.colorMode !== 'doppler' || (layers.showReconstructedSurfels && reconstructedSurfels.length > 0)) && <div className="flex items-center gap-2 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] text-slate-300">
+            {layers.colorMode !== 'doppler' && (
               <>
                 <span>LOW</span>
                 <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#30123B] via-[#1AE4B6] to-[#7A0403]" />
@@ -1838,7 +1993,7 @@ const WebglViewport: React.FC<Viewport3DProps> = ({
                 <span className="text-violet-400">■补全</span>
               </span>
             )}
-          </div>
+          </div>}
         </div>
       )}
     </div>

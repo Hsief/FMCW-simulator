@@ -1,0 +1,43 @@
+name: Capture Dynamic Targets with Doppler LiDAR
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Build FMCW-Sim with its real 3D scene
+        run: |
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run build
+      - name: Install Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/paper-playwright" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/paper-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run simulator and capture moving dynamic targets
+        env:
+          FMCW_PREVIEW_URL: http://127.0.0.1:4173/
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/paper-playwright/node_modules"
+          bun run preview --port 4173 --host 127.0.0.1 --strictPort > /tmp/preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused "$FMCW_PREVIEW_URL" -o /dev/null
+          node scripts/capture_dynamic_target_paper.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dynamic-target-velocity-paper
+          path: paper_dynamic/
+          retention-days: 14

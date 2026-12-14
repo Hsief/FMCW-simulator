@@ -1,0 +1,373 @@
+{
+  "schemaVersion": "2.1",
+  "savedAt": "2026-12-14T03:26:35.304Z",
+  "experimentMode": "synthetic_sim",
+  "appMode": "play",
+  "scenePreset": "bistro_exterior",
+  "seed": 2026,
+  "worldDims": {
+    "widthM": 112,
+    "lengthM": 118,
+    "chunkSizeM": 120,
+    "terrainAmplitudeM": 0,
+    "densityScale": 1
+  },
+  "environment": {
+    "timeOfDay": "day",
+    "weather": "clear"
+  },
+  "customSceneObjects": [
+    {
+      "id": "paper_oncoming_car",
+      "name": "Oncoming target car",
+      "kind": "vehicle",
+      "layer": "dynamic_traffic",
+      "isDynamic": true,
+      "assetPreset": "sedan",
+      "massKg": 1550,
+      "position": {
+        "x": 7.8,
+        "y": -27.2,
+        "z": 0
+      },
+      "rotationEuler": {
+        "x": 0,
+        "y": 0,
+        "z": -0.4
+      },
+      "dimensions": {
+        "x": 4.55,
+        "y": 1.9,
+        "z": 1.5
+      },
+      "color": "#D45E42",
+      "reflectivity": 0.88,
+      "motionPattern": "constant_velocity",
+      "velocity": {
+        "x": 1.7,
+        "y": -0.7,
+        "z": 0
+      },
+      "acceleration": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "angularVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "patrolRange": 180,
+      "colliders": [
+        {
+          "kind": "obb",
+          "offset": {
+            "x": 0,
+            "y": 0,
+            "z": 0.525
+          },
+          "size": {
+            "x": 2.275,
+            "y": 0.95,
+            "z": 0.42
+          },
+          "reflectivity": 0.88
+        },
+        {
+          "kind": "obb",
+          "offset": {
+            "x": -0.2,
+            "y": 0,
+            "z": 1.17
+          },
+          "size": {
+            "x": 1.27,
+            "y": 0.836,
+            "z": 0.33
+          },
+          "reflectivity": 0.65
+        }
+      ]
+    },
+    {
+      "id": "paper_crossing_pedestrian",
+      "name": "Moving pedestrian",
+      "kind": "pedestrian",
+      "layer": "dynamic_traffic",
+      "isDynamic": true,
+      "assetPreset": "human",
+      "massKg": 75,
+      "position": {
+        "x": 10,
+        "y": -31,
+        "z": 0
+      },
+      "rotationEuler": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "dimensions": {
+        "x": 0.65,
+        "y": 0.48,
+        "z": 1.75
+      },
+      "color": "#EF476F",
+      "reflectivity": 0.8,
+      "motionPattern": "ping_pong",
+      "velocity": {
+        "x": 0,
+        "y": 0.8,
+        "z": 0
+      },
+      "acceleration": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "angularVelocity": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "patrolRange": 5,
+      "colliders": [
+        {
+          "kind": "obb",
+          "offset": {
+            "x": 0,
+            "y": 0,
+            "z": 0.9
+          },
+          "size": {
+            "x": 0.31,
+            "y": 0.24,
+            "z": 0.86
+          },
+          "reflectivity": 0.8
+        }
+      ]
+    }
+  ],
+  "egoConfig": {
+    "carrierType": "vehicle",
+    "mode": "auto_path",
+    "targetSpeed": 6,
+    "enable6DofPitchRoll": false,
+    "customWaypoints": [
+      {
+        "x": 20.7,
+        "y": -32.9,
+        "z": 0
+      },
+      {
+        "x": 10.3,
+        "y": -28.3,
+        "z": 0
+      },
+      {
+        "x": 6.7,
+        "y": -26.9,
+        "z": 0
+      },
+      {
+        "x": -0.1,
+        "y": -24.7,
+        "z": 0
+      },
+      {
+        "x": -9.5,
+        "y": -20.9,
+        "z": 0
+      },
+      {
+        "x": -12.3,
+        "y": -19.5,
+        "z": 0
+      },
+      {
+        "x": -17.7,
+        "y": -14.7,
+        "z": 0
+      },
+      {
+        "x": -18.3,
+        "y": -9.7,
+        "z": 0
+      },
+      {
+        "x": -13.9,
+        "y": -2.9,
+        "z": 0
+      },
+      {
+        "x": -9.1,
+        "y": 3.5,
+        "z": 0
+      },
+      {
+        "x": -5.1,
+        "y": 8.3,
+        "z": 0
+      },
+      {
+        "x": -0.9,
+        "y": 15.5,
+        "z": 0
+      },
+      {
+        "x": 2.3,
+        "y": 20.5,
+        "z": 0
+      },
+      {
+        "x": 3.7,
+        "y": 26.3,
+        "z": 0
+      }
+    ],
+    "loopClosed": false,
+    "mount": {
+      "leverArm": {
+        "x": 0.45,
+        "y": 0,
+        "z": 1.8
+      },
+      "mountEulerDeg": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "mountErrorDeg": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "vibrationAmpM": 0,
+      "vibrationFreqHz": 18
+    }
+  },
+  "lidarConfig": {
+    "enabled": true,
+    "enableSecondaryTofLidar": false,
+    "scanRateHz": 10,
+    "rings": 24,
+    "azimuthSamples": 140,
+    "horizontalFovDeg": 120,
+    "verticalFovMinDeg": -15,
+    "verticalFovMaxDeg": 15,
+    "minRange": 0.6,
+    "maxRange": 200,
+    "scanPattern": "solid_state_fov",
+    "rangeNoiseStd": 0,
+    "rangeNoisePerMeter": 0,
+    "angleNoiseDeg": 0,
+    "dopplerNoiseStd": 0,
+    "dopplerBiasMps": 0,
+    "maxUnambiguousVelMps": 0,
+    "dopplerSignConvention": "approaching_negative",
+    "incidenceAngleDropoutDeg": 84,
+    "outlierRate": 0,
+    "dropoutRate": 0,
+    "enablePerPointTimestamp": true,
+    "enableMotionDistortion": true,
+    "signalModelSpec": {
+      "enabled": false,
+      "wavelengthNm": 1550,
+      "chirpBandwidthGHz": 1.5,
+      "chirpDurationUs": 20,
+      "adcSampleRateMHz": 160,
+      "fftSize": 512,
+      "snrDb": 22
+    },
+    "presetId": "aeva_fmcw_style",
+    "modality": "fmcw",
+    "scanMechanism": "bidirectional_raster",
+    "velocityQuantizationMps": 0
+  },
+  "secondaryLidarConfig": {
+    "enabled": true,
+    "enableSecondaryTofLidar": false,
+    "scanRateHz": 10,
+    "rings": 32,
+    "azimuthSamples": 180,
+    "horizontalFovDeg": 360,
+    "verticalFovMinDeg": -25,
+    "verticalFovMaxDeg": 15,
+    "minRange": 0.5,
+    "maxRange": 120,
+    "scanPattern": "mechanical_360",
+    "rangeNoiseStd": 0.025,
+    "rangeNoisePerMeter": 0.0002,
+    "angleNoiseDeg": 0.02,
+    "dopplerNoiseStd": 0,
+    "dopplerBiasMps": 0,
+    "maxUnambiguousVelMps": 0,
+    "dopplerSignConvention": "approaching_negative",
+    "incidenceAngleDropoutDeg": 84,
+    "outlierRate": 0.01,
+    "dropoutRate": 0.02,
+    "enablePerPointTimestamp": true,
+    "enableMotionDistortion": true,
+    "signalModelSpec": {
+      "enabled": false,
+      "wavelengthNm": 905,
+      "chirpBandwidthGHz": 1.5,
+      "chirpDurationUs": 20,
+      "adcSampleRateMHz": 160,
+      "fftSize": 512,
+      "snrDb": 22
+    },
+    "presetId": "mech_360_32",
+    "modality": "tof",
+    "scanMechanism": "mechanical_spinning"
+  },
+  "imuConfig": {
+    "enabled": true,
+    "enableSecondaryImu": false,
+    "rateHz": 100,
+    "accelNoiseStd": 0.06,
+    "gyroNoiseStd": 0.004,
+    "accelBiasInit": {
+      "x": 0.02,
+      "y": -0.015,
+      "z": 0.03
+    },
+    "gyroBiasInit": {
+      "x": 0.001,
+      "y": -0.001,
+      "z": 0.0015
+    },
+    "accelBiasWalkStd": 0.002,
+    "gyroBiasWalkStd": 0.0002,
+    "accelScaleErrorPpm": 250,
+    "gyroScaleErrorPpm": 150,
+    "extrinsicTranslation": {
+      "x": 0.15,
+      "y": 0,
+      "z": -0.35
+    },
+    "extrinsicRotationDeg": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "timeOffsetSec": 0
+  },
+  "algorithmId": "lidar_imu_fusion",
+  "slamParams": {
+    "maxIterations": 15,
+    "maxCorrespondenceDist": 1.8,
+    "voxelSize": 0.75,
+    "dopplerWeight": 2.4,
+    "huberDeltaGeom": 0.25,
+    "huberDeltaDoppler": 0.25,
+    "dynamicThreshold": 0.65,
+    "enableDeskew": true,
+    "imuPriorWeight": 1.5,
+    "submapKeyframes": 14,
+    "loopClosureRadius": 6,
+    "loopMinFrameGap": 35
+  }
+}

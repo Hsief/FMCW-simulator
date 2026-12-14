@@ -1,0 +1,2599 @@
+{
+  "schema": "fmcw-manual-operation-inventory/1",
+  "auditedRevision": "69333ab8d8728bf5a9c878b2425f0311a465ed23",
+  "date": "2026-12-14",
+  "scenePresets": [
+    {
+      "id": "bistro_exterior",
+      "nameZh": "Bistro · 写实街区",
+      "nameEn": "Bistro · Detailed Street",
+      "subtitleZh": "带纹理的三维街区，激光扫描与碰撞使用场景的三角网格。",
+      "defaultDims": {
+        "widthM": 112,
+        "lengthM": 118,
+        "chunkSizeM": 120,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 3,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 14,
+      "spawns": [
+        {
+          "id": "bistro_entry",
+          "labelEn": "Bistro entry",
+          "labelZh": "Bistro 街口",
+          "position": {
+            "x": 20.7,
+            "y": -32.9,
+            "z": 0.86
+          },
+          "yawRad": 2.725,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "bistro_return",
+          "labelEn": "Return street",
+          "labelZh": "街区返程",
+          "position": {
+            "x": 3.7,
+            "y": 26.3,
+            "z": 0.86
+          },
+          "yawRad": -1.808,
+          "recommendedCarrier": "vehicle"
+        }
+      ]
+    },
+    {
+      "id": "alpine_pass",
+      "nameZh": "云岭 · 高山发卡弯",
+      "nameEn": "Cloud Pass · Alpine hairpins",
+      "subtitleZh": "沿峡谷发卡弯爬升，穿过落石防护廊，沿山脊返回谷底。斯帕路线改编，合成高程。",
+      "defaultDims": {
+        "widthM": 5412,
+        "lengthM": 4098,
+        "chunkSizeM": 120,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 11,
+      "hasTerrain": false,
+      "recommendedLoop": true,
+      "waypointCount": 1161,
+      "spawns": [
+        {
+          "id": "alpine_pass_0",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": -1.850736682652407e-16,
+          "labelZh": "发卡弯入口",
+          "labelEn": "Hairpin approach"
+        },
+        {
+          "id": "alpine_pass_1",
+          "position": {
+            "x": -1045.727931732869,
+            "y": 1001.2274996713859,
+            "z": 78.4762283946932
+          },
+          "yawRad": -1.5284731055792955,
+          "labelZh": "山脊最高点",
+          "labelEn": "Summit"
+        },
+        {
+          "id": "alpine_pass_2",
+          "position": {
+            "x": -141.76413020579946,
+            "y": 30.18895849627419,
+            "z": 15.125563644806816
+          },
+          "yawRad": -0.017202348429090276,
+          "labelZh": "连续下坡",
+          "labelEn": "Steep descent"
+        },
+        {
+          "id": "alpine_pass_3",
+          "position": {
+            "x": -1559.4371641750827,
+            "y": 108.73931475573181,
+            "z": -73.64882315451099
+          },
+          "yawRad": 2.4513504948797364,
+          "labelZh": "谷底爬坡",
+          "labelEn": "Valley floor"
+        }
+      ]
+    },
+    {
+      "id": "ridge_loop",
+      "nameZh": "松溪 · 丘陵连弯",
+      "nameEn": "Pine Creek · Rolling hills",
+      "subtitleZh": "穿越林地与起伏丘陵，连续反向弯连接坡顶与坡底。匈牙利路线改编，合成高程。",
+      "defaultDims": {
+        "widthM": 3114,
+        "lengthM": 3344,
+        "chunkSizeM": 120,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 10,
+      "hasTerrain": false,
+      "recommendedLoop": true,
+      "waypointCount": 726,
+      "spawns": [
+        {
+          "id": "ridge_loop_0",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": -1.1102878584902597e-16,
+          "labelZh": "发卡弯入口",
+          "labelEn": "Hairpin approach"
+        },
+        {
+          "id": "ridge_loop_1",
+          "position": {
+            "x": -171.10119223601654,
+            "y": -582.8671954721513,
+            "z": 40.79652778109545
+          },
+          "yawRad": -1.212822538566269,
+          "labelZh": "山脊最高点",
+          "labelEn": "Summit"
+        },
+        {
+          "id": "ridge_loop_2",
+          "position": {
+            "x": -621.492385514312,
+            "y": -752.6848285726543,
+            "z": -4.25589109974887
+          },
+          "yawRad": 2.0924398847745787,
+          "labelZh": "连续下坡",
+          "labelEn": "Steep descent"
+        },
+        {
+          "id": "ridge_loop_3",
+          "position": {
+            "x": -826.9819598911683,
+            "y": -244.89419679504036,
+            "z": -39.14801212660311
+          },
+          "yawRad": 1.5091013895016407,
+          "labelZh": "谷底爬坡",
+          "labelEn": "Valley floor"
+        }
+      ]
+    },
+    {
+      "id": "garage_p02",
+      "nameZh": "P02 · 地下停车场",
+      "nameEn": "P02 · Parking garage",
+      "subtitleZh": "沿地下车道穿过两排列柱，扫描停放的车辆、吊牌和顶棚管道。",
+      "defaultDims": {
+        "widthM": 48.4,
+        "lengthM": 18,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 2,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "garage_p02_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -17,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "garage_p02_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 17,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "warehouse_w01",
+      "nameZh": "W01 · 物流仓库",
+      "nameEn": "W01 · Logistics warehouse",
+      "subtitleZh": "沿主通道扫描多层货架、托盘、纸箱和叉车，观察横向通道的遮挡变化。",
+      "defaultDims": {
+        "widthM": 48,
+        "lengthM": 26,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 2,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "warehouse_w01_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -17,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "warehouse_w01_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 17,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "freight_c03",
+      "nameZh": "C03 · 集装箱货场",
+      "nameEn": "C03 · Freight yard",
+      "subtitleZh": "穿过露天集装箱堆场，扫描波纹箱壁、门锁和龙门吊。",
+      "defaultDims": {
+        "widthM": 58,
+        "lengthM": 36,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 2,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "freight_c03_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -20,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "freight_c03_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 20,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "gallery_t04",
+      "nameZh": "T04 · 廊道与架空线试验场",
+      "nameEn": "T04 · Tunnel and cable course",
+      "subtitleZh": "从装卸区穿过架空线和隧道，比较重复支架、平直廊道与不对称地标的回波。",
+      "defaultDims": {
+        "widthM": 160,
+        "lengthM": 44,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 2,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "gallery_t04_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -69,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "gallery_t04_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 69,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "urban_xl",
+      "nameZh": "XL · 城市路网 2 km",
+      "nameEn": "XL · City grid 2 km",
+      "subtitleZh": "东西主干道与十一个南北路口，可沿北环路返回，或横穿南侧街区。",
+      "defaultDims": {
+        "widthM": 2000,
+        "lengthM": 1000,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 10,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "urban_xl_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -900,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "urban_xl_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 900,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        },
+        {
+          "id": "urban_xl_middle",
+          "labelEn": "Midpoint · eastbound",
+          "labelZh": "中段 · 向东",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "urban_xl_north",
+          "labelEn": "North road · westbound",
+          "labelZh": "北侧返程 · 向西",
+          "position": {
+            "x": 875,
+            "y": 400,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "garage_xl",
+      "nameZh": "XL · 地下车库 600 m",
+      "nameEn": "XL · Parking 600 m",
+      "subtitleZh": "地下长车道、五条横通道与重复柱网，适合长时间室内定位。",
+      "defaultDims": {
+        "widthM": 600,
+        "lengthM": 260,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 4,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "garage_xl_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -280,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "garage_xl_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 280,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        },
+        {
+          "id": "garage_xl_middle",
+          "labelEn": "Midpoint · eastbound",
+          "labelZh": "中段 · 向东",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "garage_xl_north",
+          "labelEn": "North road · westbound",
+          "labelZh": "北侧返程 · 向西",
+          "position": {
+            "x": 255,
+            "y": 100,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "warehouse_xl",
+      "nameZh": "XL · 物流中心 600 m",
+      "nameEn": "XL · Logistics 600 m",
+      "subtitleZh": "跨库区穿行，可由多条联络通道进入北侧或南侧走廊。",
+      "defaultDims": {
+        "widthM": 600,
+        "lengthM": 260,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 4,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "warehouse_xl_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -280,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "warehouse_xl_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 280,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        },
+        {
+          "id": "warehouse_xl_middle",
+          "labelEn": "Midpoint · eastbound",
+          "labelZh": "中段 · 向东",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "warehouse_xl_north",
+          "labelEn": "North road · westbound",
+          "labelZh": "北侧返程 · 向西",
+          "position": {
+            "x": 255,
+            "y": 100,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "port_xl",
+      "nameZh": "XL · 集装箱港 2 km",
+      "nameEn": "XL · Cargo port 2 km",
+      "subtitleZh": "九条横向通路连接五条货运干道，经堆场和起重机驶向码头。",
+      "defaultDims": {
+        "widthM": 2000,
+        "lengthM": 800,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 9,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "port_xl_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -960,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "port_xl_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 960,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        },
+        {
+          "id": "port_xl_middle",
+          "labelEn": "Midpoint · eastbound",
+          "labelZh": "中段 · 向东",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "port_xl_north",
+          "labelEn": "North road · westbound",
+          "labelZh": "北侧返程 · 向西",
+          "position": {
+            "x": 935,
+            "y": 320,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "tunnel_xl",
+      "nameZh": "XL · 长隧道 4 km",
+      "nameEn": "XL · Tunnel 4 km",
+      "subtitleZh": "连续穿过三段隧道与露天检修场，中心均匀段可测几何退化。",
+      "defaultDims": {
+        "widthM": 4000,
+        "lengthM": 120,
+        "chunkSizeM": 60,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 14,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "tunnel_xl_west",
+          "labelEn": "West end · eastbound",
+          "labelZh": "西端 · 向东",
+          "position": {
+            "x": -1980,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "tunnel_xl_east",
+          "labelEn": "East end · westbound",
+          "labelZh": "东端 · 向西",
+          "position": {
+            "x": 1980,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        },
+        {
+          "id": "tunnel_xl_middle",
+          "labelEn": "Midpoint · eastbound",
+          "labelZh": "中段 · 向东",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0
+        },
+        {
+          "id": "tunnel_xl_north",
+          "labelEn": "North road · westbound",
+          "labelZh": "北侧返程 · 向西",
+          "position": {
+            "x": 1955,
+            "y": 50,
+            "z": 0.86
+          },
+          "yawRad": 3.141592653589793
+        }
+      ]
+    },
+    {
+      "id": "large_city",
+      "nameZh": "大型城市 (5×5 km)",
+      "nameEn": "Large City (5×5 km)",
+      "subtitleZh": "完整城市路网、商业/住宅建筑群、立交桥、路灯、绿化带与动态交通",
+      "defaultDims": {
+        "widthM": 5000,
+        "lengthM": 5000,
+        "chunkSizeM": 120,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 10.5,
+      "hasTerrain": false,
+      "recommendedLoop": true,
+      "waypointCount": 6,
+      "spawns": [
+        {
+          "id": "city_center",
+          "labelEn": "Downtown Avenue",
+          "labelZh": "城市中心大道",
+          "position": {
+            "x": 0,
+            "y": -4,
+            "z": 0.86
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "overpass_approach",
+          "labelEn": "Overpass Bridge Ramp",
+          "labelZh": "立交桥上桥匝道",
+          "position": {
+            "x": 180,
+            "y": -48,
+            "z": 0.86
+          },
+          "yawRad": 1.5707963267948966,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "bridge_underpass",
+          "labelEn": "Overpass Underpass Lane",
+          "labelZh": "立交桥下穿通道",
+          "position": {
+            "x": 146,
+            "y": 0,
+            "z": 0.86
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "enterable_garage",
+          "labelEn": "Parking Pavilion Entrance",
+          "labelZh": "可进入停车楼入口",
+          "position": {
+            "x": 34,
+            "y": 120,
+            "z": 0.86
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "hollow_tunnel",
+          "labelEn": "Urban Tunnel Portal",
+          "labelZh": "中空隧道入口",
+          "position": {
+            "x": 24,
+            "y": 240,
+            "z": 0.86
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "city_uav_pad",
+          "labelEn": "Aerial UAV Launch (22m)",
+          "labelZh": "城市高空无人机起飞点",
+          "position": {
+            "x": 12,
+            "y": -12,
+            "z": 22
+          },
+          "yawRad": 0.4,
+          "recommendedCarrier": "uav"
+        }
+      ]
+    },
+    {
+      "id": "mountain_terrain",
+      "nameZh": "山区盘山路 (10×10 km)",
+      "nameEn": "Mountain Pass (10×10 km)",
+      "subtitleZh": "连续起伏地形、山谷坡道、盘山公路、护栏、岩块与高海拔林木",
+      "defaultDims": {
+        "widthM": 10000,
+        "lengthM": 10000,
+        "chunkSizeM": 150,
+        "terrainAmplitudeM": 42,
+        "densityScale": 1
+      },
+      "defaultSpeed": 11,
+      "hasTerrain": true,
+      "recommendedLoop": false,
+      "waypointCount": 6,
+      "spawns": [
+        {
+          "id": "mtn_base",
+          "labelEn": "Mountain Pass Start",
+          "labelZh": "盘山公路起点",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "yawRad": 0.18,
+          "recommendedCarrier": "vehicle"
+        },
+        {
+          "id": "mtn_ridge_uav",
+          "labelEn": "Ridge UAV Overlook",
+          "labelZh": "山脊无人机视角",
+          "position": {
+            "x": 140,
+            "y": 35,
+            "z": 26
+          },
+          "yawRad": -0.2,
+          "recommendedCarrier": "uav"
+        }
+      ]
+    },
+    {
+      "id": "highway",
+      "nameZh": "高速公路 (15 km)",
+      "nameEn": "Expressway (10–30 km)",
+      "subtitleZh": "10–30 km 连续多车道、护栏、龙门标志架、桥梁段、匝道与高速车流",
+      "defaultDims": {
+        "widthM": 15000,
+        "lengthM": 1200,
+        "chunkSizeM": 150,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 22,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "hw_start",
+          "labelEn": "Expressway Main Lane",
+          "labelZh": "高速公路主车道",
+          "position": {
+            "x": 0,
+            "y": -4,
+            "z": 0.86
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "vehicle"
+        }
+      ]
+    },
+    {
+      "id": "tunnel",
+      "nameZh": "长距离隧道 (3 km)",
+      "nameEn": "Long Tunnel (1–10 km)",
+      "subtitleZh": "1–10 km 连续隧道、直道/缓弯/纵坡、重复衬砌结构、紧急停车带与对向车",
+      "defaultDims": {
+        "widthM": 3000,
+        "lengthM": 400,
+        "chunkSizeM": 100,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 12,
+      "hasTerrain": false,
+      "recommendedLoop": false,
+      "waypointCount": 6,
+      "spawns": [
+        {
+          "id": "tun_portal",
+          "labelEn": "Tunnel Entry Portal",
+          "labelZh": "长隧道入口",
+          "position": {
+            "x": 0,
+            "y": -2,
+            "z": 0.86
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "vehicle"
+        }
+      ]
+    },
+    {
+      "id": "industrial_port",
+      "nameZh": "工业园区与港口 (3×3 km)",
+      "nameEn": "Industrial Port (3×3 km)",
+      "subtitleZh": "大型厂房、仓库、架空管廊、堆叠集装箱、龙门吊与港口运输车",
+      "defaultDims": {
+        "widthM": 3000,
+        "lengthM": 3000,
+        "chunkSizeM": 120,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 8.5,
+      "hasTerrain": false,
+      "recommendedLoop": true,
+      "waypointCount": 5,
+      "spawns": []
+    },
+    {
+      "id": "forest",
+      "nameZh": "起伏森林环境 (2×2 km)",
+      "nameEn": "Forest Terrain (2×2 km)",
+      "subtitleZh": "多密度针阔叶林木、灌木、起伏自然地形、林间土路与低空无人机",
+      "defaultDims": {
+        "widthM": 2000,
+        "lengthM": 2000,
+        "chunkSizeM": 100,
+        "terrainAmplitudeM": 12,
+        "densityScale": 1
+      },
+      "defaultSpeed": 6.2,
+      "hasTerrain": true,
+      "recommendedLoop": true,
+      "waypointCount": 5,
+      "spawns": []
+    },
+    {
+      "id": "airport_open",
+      "nameZh": "机场与开阔区 (4×4 km)",
+      "nameEn": "Airport & Open Field (4×4 km)",
+      "subtitleZh": "3 km 长跑道、滑行道、停机坪、机库航站楼与极度稀疏几何特征区",
+      "defaultDims": {
+        "widthM": 4000,
+        "lengthM": 4000,
+        "chunkSizeM": 160,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 14,
+      "hasTerrain": false,
+      "recommendedLoop": true,
+      "waypointCount": 5,
+      "spawns": []
+    },
+    {
+      "id": "underground_indoor",
+      "nameZh": "地下车库与室内走廊",
+      "nameEn": "Underground Garage & Corridor",
+      "subtitleZh": "多层承重柱网、连接坡道、狭长走廊翼楼、房间隔断与闭环路线",
+      "defaultDims": {
+        "widthM": 400,
+        "lengthM": 400,
+        "chunkSizeM": 100,
+        "terrainAmplitudeM": 0,
+        "densityScale": 1
+      },
+      "defaultSpeed": 4.8,
+      "hasTerrain": false,
+      "recommendedLoop": true,
+      "waypointCount": 6,
+      "spawns": []
+    },
+    {
+      "id": "uav_airspace",
+      "nameZh": "无人机三维空域 (3×3 km)",
+      "nameEn": "UAV 3D Airspace (3×3 km)",
+      "subtitleZh": "高层建筑群、起伏地形、高压铁塔与架空输电线、自由三维飞行空域",
+      "defaultDims": {
+        "widthM": 3000,
+        "lengthM": 3000,
+        "chunkSizeM": 140,
+        "terrainAmplitudeM": 18,
+        "densityScale": 1
+      },
+      "defaultSpeed": 10,
+      "hasTerrain": true,
+      "recommendedLoop": true,
+      "waypointCount": 5,
+      "spawns": [
+        {
+          "id": "uav_low",
+          "labelEn": "Urban Canyon Hover (14m)",
+          "labelZh": "楼间低空悬停 (14m)",
+          "position": {
+            "x": 0,
+            "y": -20,
+            "z": 14
+          },
+          "yawRad": 0,
+          "recommendedCarrier": "uav"
+        },
+        {
+          "id": "uav_high",
+          "labelEn": "High Altitude Survey (32m)",
+          "labelZh": "高空测绘巡航 (32m)",
+          "position": {
+            "x": 40,
+            "y": 30,
+            "z": 32
+          },
+          "yawRad": 0.5,
+          "recommendedCarrier": "uav"
+        }
+      ]
+    }
+  ],
+  "carriers": {
+    "vehicle": {
+      "nameZh": "测绘车",
+      "nameEn": "Mapping car",
+      "model": "wagon",
+      "defaultHeightM": 1.8,
+      "defaultSpeed": 10.5,
+      "leverArm": {
+        "x": 0.45,
+        "y": 0,
+        "z": 1.8
+      },
+      "half": {
+        "x": 2.2,
+        "y": 0.95,
+        "z": 0.62
+      },
+      "mass": 1650,
+      "chase": [
+        6.25,
+        1.55,
+        1
+      ]
+    },
+    "uav": {
+      "nameZh": "六旋翼无人机",
+      "nameEn": "Hexacopter",
+      "model": "hex",
+      "defaultHeightM": 14,
+      "defaultSpeed": 9.5,
+      "leverArm": {
+        "x": 0.08,
+        "y": 0,
+        "z": -0.22
+      },
+      "half": {
+        "x": 0.74,
+        "y": 0.77,
+        "z": 0.372
+      },
+      "mass": 4.5,
+      "chase": [
+        3.7,
+        1.4,
+        3
+      ]
+    },
+    "mobile_robot": {
+      "nameZh": "移动机器人",
+      "nameEn": "Mobile rover",
+      "model": "rover",
+      "defaultHeightM": 0.95,
+      "defaultSpeed": 2.8,
+      "leverArm": {
+        "x": 0.18,
+        "y": 0,
+        "z": 0.95
+      },
+      "half": {
+        "x": 0.6,
+        "y": 0.47,
+        "z": 0.51
+      },
+      "mass": 65,
+      "chase": [
+        3.35,
+        0.9,
+        1.3
+      ]
+    },
+    "handheld": {
+      "nameZh": "手持扫描仪",
+      "nameEn": "Handheld",
+      "model": "scanner",
+      "defaultHeightM": 1.45,
+      "defaultSpeed": 1.4,
+      "leverArm": {
+        "x": 0.12,
+        "y": 0.05,
+        "z": 0.25
+      },
+      "half": {
+        "x": 0.22,
+        "y": 0.24,
+        "z": 0.84
+      },
+      "mass": 70,
+      "chase": [
+        1.13,
+        0.25,
+        0.85
+      ]
+    },
+    "quadruped": {
+      "nameZh": "四足机器人",
+      "nameEn": "Quadruped",
+      "model": "quadruped",
+      "defaultHeightM": 0.8,
+      "defaultSpeed": 1.8,
+      "leverArm": {
+        "x": 0.3,
+        "y": 0,
+        "z": 0.8
+      },
+      "half": {
+        "x": 0.53,
+        "y": 0.315,
+        "z": 0.43
+      },
+      "mass": 36,
+      "chase": [
+        3.2,
+        0.8,
+        1.3
+      ]
+    },
+    "backpack": {
+      "nameZh": "测绘背包",
+      "nameEn": "Backpack",
+      "model": "pack",
+      "defaultHeightM": 1.72,
+      "defaultSpeed": 1.4,
+      "leverArm": {
+        "x": -0.07,
+        "y": 0,
+        "z": 0.52
+      },
+      "half": {
+        "x": 0.32,
+        "y": 0.25,
+        "z": 0.88
+      },
+      "mass": 78,
+      "chase": [
+        1.95,
+        0.35,
+        1.2
+      ]
+    },
+    "custom": {
+      "nameZh": "自定义 · 四足底盘",
+      "nameEn": "Custom · quadruped",
+      "model": "quadruped",
+      "defaultHeightM": 0.8,
+      "defaultSpeed": 1.8,
+      "leverArm": {
+        "x": 0.3,
+        "y": 0,
+        "z": 0.8
+      },
+      "half": {
+        "x": 0.53,
+        "y": 0.315,
+        "z": 0.43
+      },
+      "mass": 36,
+      "chase": [
+        3.2,
+        0.8,
+        1.3
+      ]
+    }
+  },
+  "challenges": {
+    "blind_driving": {
+      "id": "blind_driving",
+      "titleEn": "Blind Driving",
+      "titleZh": "纯点云盲驾",
+      "subtitleEn": "Real 3D geometry hidden — navigate solely by live 4D Doppler LiDAR returns.",
+      "subtitleZh": "隐藏真实环境网格，完全依靠实时 4D 多普勒激光雷达点云驾驶。",
+      "objectiveEn": "Drive 150 m through the city using only live LiDAR point clouds (keep collisions ≤ 3).",
+      "objectiveZh": "在纯点云视图下安全行驶 150 米（碰撞次数 ≤ 3 次）。",
+      "scenePreset": "large_city",
+      "carrierType": "vehicle",
+      "recommendedSceneMode": "hidden",
+      "spawnPos": {
+        "x": 0,
+        "y": -4,
+        "z": 0.9
+      },
+      "spawnYawRad": 0,
+      "timeLimitSec": 120,
+      "targetDistanceM": 150,
+      "targetCoverageCells": null,
+      "cellSizeM": 12,
+      "checkpoints": [],
+      "requireLoopReturn": false
+    },
+    "slam_challenge": {
+      "id": "slam_challenge",
+      "titleEn": "SLAM Loop Challenge",
+      "titleZh": "SLAM 闭环定位挑战",
+      "subtitleEn": "Drive a closed urban block loop and minimize real ATE localization drift.",
+      "subtitleZh": "完成城市街区闭环行驶，真实评估 SLAM 定位漂移与轨迹误差。",
+      "objectiveEn": "Pass all 3 urban waypoints and return within 20 m of the starting point.",
+      "objectiveZh": "依次通过 3 个街区检查点并返回起点 20 米范围内完成闭环。",
+      "scenePreset": "large_city",
+      "carrierType": "vehicle",
+      "recommendedSceneMode": "solid",
+      "spawnPos": {
+        "x": 0,
+        "y": -4,
+        "z": 0.9
+      },
+      "spawnYawRad": 0,
+      "timeLimitSec": 180,
+      "targetDistanceM": null,
+      "targetCoverageCells": null,
+      "cellSizeM": 12,
+      "checkpoints": [
+        {
+          "x": 115,
+          "y": -4,
+          "z": 0
+        },
+        {
+          "x": 115,
+          "y": 115,
+          "z": 0
+        },
+        {
+          "x": 0,
+          "y": 115,
+          "z": 0
+        }
+      ],
+      "requireLoopReturn": true
+    },
+    "tunnel_escape": {
+      "id": "tunnel_escape",
+      "titleEn": "Tunnel Escape",
+      "titleZh": "退化隧道穿越",
+      "subtitleEn": "Traverse a geometrically degenerate tunnel using coherent FMCW Doppler velocity.",
+      "subtitleZh": "穿越几何特征重复退化的长距离隧道，体验 FMCW 多普勒抗退化优势。",
+      "objectiveEn": "Travel 240 m down the tunnel corridor without getting trapped (collisions ≤ 5).",
+      "objectiveZh": "在长隧道内推进 240 米（碰撞次数 ≤ 5 次）。",
+      "scenePreset": "tunnel",
+      "carrierType": "vehicle",
+      "recommendedSceneMode": "solid",
+      "spawnPos": {
+        "x": 0,
+        "y": -2,
+        "z": 0.9
+      },
+      "spawnYawRad": 0,
+      "timeLimitSec": 120,
+      "targetDistanceM": 240,
+      "targetCoverageCells": null,
+      "cellSizeM": 15,
+      "checkpoints": [],
+      "requireLoopReturn": false
+    },
+    "drone_exploration": {
+      "id": "drone_exploration",
+      "titleEn": "Drone Exploration",
+      "titleZh": "无人机空域探索",
+      "subtitleEn": "Pilot a 6-DOF UAV across skyscrapers and roofs to explore uncharted airspace.",
+      "subtitleZh": "操控六自由度无人机在城市高楼空域自由飞行并探索未知网格。",
+      "objectiveEn": "Explore 30 unique 20 m × 20 m urban sectors via 6-DOF flight & aerial LiDAR.",
+      "objectiveZh": "通过 6-DOF 飞行与激光扫描覆盖 30 个独立 20×20 m 城市空域网格。",
+      "scenePreset": "large_city",
+      "carrierType": "uav",
+      "recommendedSceneMode": "solid",
+      "spawnPos": {
+        "x": 12,
+        "y": -12,
+        "z": 22
+      },
+      "spawnYawRad": 0.3,
+      "timeLimitSec": 150,
+      "targetDistanceM": null,
+      "targetCoverageCells": 30,
+      "cellSizeM": 20,
+      "checkpoints": [],
+      "requireLoopReturn": false
+    },
+    "mapping_challenge": {
+      "id": "mapping_challenge",
+      "titleEn": "Mapping Challenge",
+      "titleZh": "限时环境建图挑战",
+      "subtitleEn": "Scan as much urban infrastructure as possible before the 90-second timer ends.",
+      "subtitleZh": "在 90 秒倒计时内驾驶扫描，尽可能提高真实环境激光建图覆盖率。",
+      "objectiveEn": "Map 45 unique 12 m × 12 m world cells within 90 seconds.",
+      "objectiveZh": "90 秒内通过实时激光回波覆盖 45 个 12×12 m 环境建图网格。",
+      "scenePreset": "large_city",
+      "carrierType": "vehicle",
+      "recommendedSceneMode": "solid",
+      "spawnPos": {
+        "x": 0,
+        "y": -4,
+        "z": 0.9
+      },
+      "spawnYawRad": 0,
+      "timeLimitSec": 90,
+      "targetDistanceM": null,
+      "targetCoverageCells": 45,
+      "cellSizeM": 12,
+      "checkpoints": [],
+      "requireLoopReturn": false
+    },
+    "sensor_challenge": {
+      "id": "sensor_challenge",
+      "titleEn": "Sensor Challenge",
+      "titleZh": "多传感器配置对比挑战",
+      "subtitleEn": "Drive the same 100 m urban course under different scan rates, FOVs, and scan patterns.",
+      "subtitleZh": "使用不同点频、视场角与扫描方式完成相同路段，对比真实建图与定位表现。",
+      "objectiveEn": "Complete 100 m while switching presets to record real side-by-side sensor metrics.",
+      "objectiveZh": "行驶 100 米并切换雷达预设，对比不同扫描方式的真实覆盖率与定位误差。",
+      "scenePreset": "large_city",
+      "carrierType": "vehicle",
+      "recommendedSceneMode": "solid",
+      "spawnPos": {
+        "x": 0,
+        "y": -4,
+        "z": 0.9
+      },
+      "spawnYawRad": 0,
+      "timeLimitSec": 150,
+      "targetDistanceM": 100,
+      "targetCoverageCells": null,
+      "cellSizeM": 12,
+      "checkpoints": [],
+      "requireLoopReturn": false,
+      "sensorPresetsToCompare": [
+        "mech_360_32",
+        "solid_state_fmcw",
+        "livox_avia_style"
+      ]
+    }
+  },
+  "csvDefaults": {
+    "xCol": 0,
+    "yCol": 1,
+    "zCol": 2,
+    "intensityCol": 3,
+    "dopplerCol": 4,
+    "timestampCol": 5,
+    "ringCol": -1,
+    "timeUnitScale": 1,
+    "dopplerSignFlip": 1,
+    "coordinateTransform": "ros_rep103"
+  },
+  "perturbationDefaults": {
+    "versionTag": "v1",
+    "seed": 4242,
+    "addRangeNoiseStd": 0.04,
+    "addDopplerNoiseStd": 0.08,
+    "addDopplerBiasMps": 0,
+    "addTimeOffsetSec": 0,
+    "extraDropoutRate": 0.05,
+    "extraOutlierRate": 0.02,
+    "addImuAccelBias": 0.05,
+    "addImuGyroBias": 0.005,
+    "blackoutStartFrame": -1,
+    "blackoutEndFrame": -1
+  },
+  "purpose": "为中文交互操作手册提供章节、按钮、默认值与源码可追踪清单；不是新的项目配置或测试结果。",
+  "scope": [
+    "Release/源码/原生安装",
+    "体验驾驶与路线",
+    "场景/载体/环境/世界编辑",
+    "完整序列/工程保存与恢复",
+    "数据导入/扰动/Surfel",
+    "标准导出",
+    "三种真实上游算法",
+    "自定义NDJSON适配",
+    "原生CLI互通",
+    "运动Doppler截图",
+    "故障排查"
+  ],
+  "researchDelegation": "传感器设计全部参数、科研运行/图层/对象属性、IMU、SLAM与指标、Batch由research.md和research-inventory.json覆盖。",
+  "audit": {
+    "method": "读取当前仓库源码、配置和已实现CLI；本轮未启动浏览器，也未新增运行实验。",
+    "repository": "/workspace/scratch/e3c8e1ebf186/FMCW-unified",
+    "workingTreeChanged": false,
+    "markdown": "operation.md",
+    "pendingPlaceholders": 0
+  },
+  "installation": {
+    "defaultScene": "bistro_exterior",
+    "defaultAppMode": "play",
+    "defaultLanguage": "zh",
+    "seed": 2026,
+    "web": {
+      "url": "https://hsief.github.io/FMCW-simulator/",
+      "requirement": "现代WebGL2浏览器",
+      "accountRequired": false
+    },
+    "release": {
+      "tag": "v1.0.0",
+      "url": "https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0",
+      "assets": [
+        "FMCW-Sim-Windows-x64.zip",
+        "FMCW-Sim-Ubuntu22-x86_64.tar.gz",
+        "FMCW-Sim-Web.zip",
+        "FMCW-Sim-Integrations.zip"
+      ],
+      "launcher": [
+        "start.cmd",
+        "start.py"
+      ],
+      "host": "127.0.0.1",
+      "port": 3000,
+      "servedDirectory": "site",
+      "pythonRecommendation": "3.11+",
+      "nativeWindowsRequirement": "Microsoft Visual C++ x64 runtime",
+      "nativeLinuxRequirement": "Ubuntu22.04+ x86_64, libgomp1, libstdc++6",
+      "sourceRefs": [
+        "S02",
+        "S03",
+        "S04"
+      ]
+    },
+    "source": {
+      "nodeRecommendation": ">=22.12.0",
+      "viteLockedVersion": "8.4.2",
+      "viteNodeEngine": "^20.19.0 || >=22.12.0",
+      "lockfile": "bun.lock",
+      "commands": [
+        "git clone https://github.com/Hsief/FMCW-simulator.git",
+        "cd FMCW-simulator",
+        "git checkout v1.0.0",
+        "bun install --frozen-lockfile",
+        "bun run assets:verify",
+        "bun run dev"
+      ],
+      "devHost": "0.0.0.0",
+      "devPort": 3000,
+      "sourceRefs": [
+        "S06",
+        "S07"
+      ]
+    },
+    "native": {
+      "cmake": ">=3.20",
+      "cxxStandard": 17,
+      "eigen": ">=3.4",
+      "optionalOpenMP": true,
+      "commands": [
+        "cmake -S cpp_core -B build/p1 -DCMAKE_BUILD_TYPE=Release",
+        "cmake --build build/p1 --parallel",
+        "ctest --test-dir build/p1 --output-on-failure",
+        "build/p1/main_smoke --threads 1"
+      ],
+      "sourceRefs": [
+        "S05"
+      ]
+    }
+  },
+  "navigation": {
+    "mode": [
+      "体验",
+      "科研"
+    ],
+    "research": [
+      "仿真工作台",
+      "传感器设计",
+      "数据集",
+      "算法中心",
+      "实验评估",
+      "桥接导出",
+      "文档"
+    ],
+    "leftTabs": [
+      "世界与场景",
+      "场景编辑器",
+      "载体与轨迹",
+      "多传感器"
+    ],
+    "rightTabs": [
+      "算法与参数",
+      "实时评价",
+      "对象属性"
+    ],
+    "source": "src/i18n.ts"
+  },
+  "keyboard": [
+    {
+      "key": "W / ↑",
+      "action": "前进油门1",
+      "when": "物理驾驶"
+    },
+    {
+      "key": "S / ↓",
+      "action": "前向体坐标速度>0.6m/s时制动，低于门限进入倒车",
+      "when": "物理驾驶"
+    },
+    {
+      "key": "A / ←",
+      "action": "左转，steer=+1",
+      "when": "物理驾驶"
+    },
+    {
+      "key": "D / →",
+      "action": "右转，steer=-1",
+      "when": "物理驾驶"
+    },
+    {
+      "key": "Space",
+      "action": "手刹",
+      "when": "物理驾驶"
+    },
+    {
+      "key": "E / Q",
+      "action": "上升 / 下降",
+      "when": "飞行载体驾驶"
+    },
+    {
+      "key": "C",
+      "action": "依次third_person→first_person→lidar_view→top_down→god",
+      "when": "驾驶；循环不含free_fly"
+    },
+    {
+      "key": "R",
+      "action": "复位到场景第一个默认起点，清碰撞，停路线",
+      "when": "允许复位且未录制"
+    },
+    {
+      "key": "Esc",
+      "action": "退出驾驶、暂停、恢复扫描/地图显示",
+      "when": "只在科研驾驶模式"
+    },
+    {
+      "key": "Alt+K",
+      "action": "打开/关闭快速操作",
+      "when": "全局快捷操作"
+    },
+    {
+      "key": "Shift",
+      "action": "未实现加速功能",
+      "when": "不要沿用旧说明"
+    }
+  ],
+  "keySuppression": [
+    "INPUT/TEXTAREA/SELECT/contentEditable",
+    "Alt/Ctrl/Meta组合（独立全局快捷键除外）",
+    "弹窗",
+    "失焦/页面隐藏清空按键"
+  ],
+  "gamepad": {
+    "device": "首个连接设备",
+    "steer": "axis0，0.12死区，取负号",
+    "throttle": "RT/button7，>0.08",
+    "brakeReverse": "LT/button6，>0.08",
+    "handbrake": "button0或button1",
+    "vertical": "axis3，±0.15门限",
+    "sourceRefs": [
+      "S09"
+    ]
+  },
+  "playControls": [
+    {
+      "label": "载体模型",
+      "action": "切换载体并重置对应仿真",
+      "sourceRefs": [
+        "S08",
+        "S12"
+      ]
+    },
+    {
+      "label": "盲驾",
+      "action": "隐藏/显示实体，启用当前扫描与Doppler色；点大小0.42/0.28",
+      "sourceRefs": [
+        "S08"
+      ]
+    },
+    {
+      "label": "双雷达",
+      "action": "切换双传感器显示",
+      "sourceRefs": [
+        "S08"
+      ]
+    },
+    {
+      "label": "设路线 / 路线(N) / 巡航(i/N)",
+      "action": "进入选点或查看/控制自动巡航",
+      "sourceRefs": [
+        "S08",
+        "S12"
+      ]
+    },
+    {
+      "label": "挑战",
+      "action": "选择六项驾驶/覆盖任务",
+      "sourceRefs": [
+        "S13"
+      ]
+    },
+    {
+      "label": "采集 / 停止(N)",
+      "action": "开始完整录制 / 停止并归档",
+      "sourceRefs": [
+        "S23"
+      ]
+    },
+    {
+      "label": "保存",
+      "action": "打开完整序列/当前点云/地图/轨迹/IMU/工程菜单",
+      "sourceRefs": [
+        "S08",
+        "S23"
+      ]
+    },
+    {
+      "label": "运行 / 暂停",
+      "action": "推进或暂停仿真",
+      "sourceRefs": [
+        "S08"
+      ]
+    },
+    {
+      "label": "重置",
+      "action": "重置仿真轨迹；录制时受锁定保护",
+      "sourceRefs": [
+        "S08"
+      ]
+    },
+    {
+      "label": "点云 / 建图 / 射线 / 多普勒 / 碰撞体",
+      "action": "切换各可视图层",
+      "sourceRefs": [
+        "S08"
+      ]
+    },
+    {
+      "label": "FPS / PERF",
+      "action": "渲染/物理/LiDAR/SLAM耗时与资源检测，Reserved不等于实际加速",
+      "sourceRefs": [
+        "S08"
+      ]
+    },
+    {
+      "label": "分享",
+      "action": "复制精简项目状态链接，不包含完整录制与全部资源",
+      "sourceRefs": [
+        "S01"
+      ]
+    },
+    {
+      "label": "EN / 中文",
+      "action": "切换语言",
+      "sourceRefs": [
+        "S08"
+      ]
+    }
+  ],
+  "routeControls": {
+    "labels": [
+      "自定义路线规划与自动驾驶",
+      "全场",
+      "跟随",
+      "在3D画面点选",
+      "退出3D点选",
+      "撤销",
+      "清空",
+      "一键预设路线",
+      "闭环循环巡航",
+      "目标速度",
+      "开始沿路线物理自动驾驶 (Rapier3D)",
+      "停止沿路线自动驾驶",
+      "停止巡航",
+      "完成点选"
+    ],
+    "minWaypointsToStart": 1,
+    "speed": {
+      "min": 0.5,
+      "step": 0.1,
+      "maxVehicleUav": 24,
+      "maxOther": "carrier.defaultSpeed",
+      "default": "scene.defaultSpeed（Bistro=3）"
+    },
+    "closedDefault": false,
+    "manualOverride": "按键暂时覆盖巡航输入，松开后恢复；不会自动取消巡航",
+    "sourceRefs": [
+      "S11",
+      "S12"
+    ]
+  },
+  "carrierControls": {
+    "modes": [
+      "auto_path",
+      "closed_loop",
+      "pure_rotation",
+      "stop_and_go",
+      "round_trip",
+      "manual_drive",
+      "custom_waypoints",
+      "imported_trajectory"
+    ],
+    "speedMps": {
+      "min": 0,
+      "max": 35,
+      "step": 0.5,
+      "default": "scene.defaultSpeed"
+    },
+    "enable6DofDefaultScenes": [
+      "mountain_terrain",
+      "forest",
+      "uav_airspace"
+    ],
+    "collisionPolicy": {
+      "default": "stop",
+      "options": [
+        "stop",
+        "bounce",
+        "crash_fall",
+        "abort_experiment"
+      ]
+    },
+    "leverArmM": {
+      "step": 0.05,
+      "default": "carrier specific"
+    },
+    "vibrationAmplitudeM": {
+      "default": 0,
+      "min": 0,
+      "max": 0.1,
+      "step": 0.002
+    },
+    "mountYawDeg": {
+      "default": 0,
+      "step": 0.2
+    },
+    "vibrationFrequencyHz": {
+      "default": 18,
+      "visibleControl": false
+    },
+    "importTrajectory": "TUM，至少2个位姿；这是仿真运动输入，不是评估GT入口",
+    "sourceRefs": [
+      "S15",
+      "S16"
+    ]
+  },
+  "worldControls": {
+    "widthLengthM": {
+      "min": 200,
+      "max": 30000,
+      "step": 200,
+      "lockedFor": "modelled/compact/XL/hill scenes"
+    },
+    "terrainAmplitudeM": {
+      "min": 0,
+      "max": 180,
+      "step": 2
+    },
+    "seed": {
+      "default": 2026,
+      "min": 1,
+      "rounded": true
+    },
+    "quickAdds": [
+      "+建筑",
+      "墙体",
+      "立柱",
+      "动态车",
+      "行人",
+      "无人机",
+      "树木"
+    ],
+    "meshImports": [
+      ".glb",
+      ".gltf",
+      ".obj"
+    ],
+    "environment": {
+      "defaultTime": "day",
+      "time": [
+        "day",
+        "dusk",
+        "night"
+      ],
+      "defaultWeather": "clear",
+      "weather": [
+        "clear",
+        "overcast",
+        "rain",
+        "fog"
+      ],
+      "effect": "渲染参数，不改变本实现传感器传播/噪声"
+    },
+    "quality": {
+      "default": "high",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "ultra"
+      ],
+      "effect": "渲染质量，不是物理精度"
+    },
+    "backendMenuLimitation": "CARLA/Isaac为目录/预留状态，没有完整网页世界流接入；选中不等于运行外部世界",
+    "meshImportLimitation": "单文件输入；外部glTF buffer/texture以及OBJ MTL不自动配套解析",
+    "sourceRefs": [
+      "S14",
+      "S16",
+      "S17",
+      "S22"
+    ]
+  },
+  "recording": {
+    "appendBatchFrames": 16,
+    "autosaveDatabase": "fmcw-studio-sequences",
+    "stores": [
+      "datasets",
+      "frames",
+      "maps"
+    ],
+    "restore": "启动只读目录；打开/恢复才载入完整帧并校验",
+    "originScoped": true,
+    "exportPriority": [
+      "正在录制的完整快照",
+      "最近完成的完整序列",
+      "当前保留recordFrames"
+    ],
+    "failureRecovery": "若持久化失败，保留内存；不刷新，停止后立即下载完整归档",
+    "projectVsArchive": {
+      "project": ".fmcwproj.json是工程配置，不保存完整观测帧",
+      "archive": ".fmcw4d.json保存完整序列/标定/来源/完整性信息"
+    },
+    "buttons": [
+      "生成合成地库演示 (45帧)",
+      "生成合成都市演示 (45帧)",
+      "导入完整序列 / 点云 / IMU / TUM",
+      "申请长期保留",
+      "打开 / 恢复",
+      "删除本地记录",
+      "保存到此浏览器",
+      "下载完整序列",
+      "删除数据集",
+      "启动模式 A：观测序列回放"
+    ],
+    "sourceRefs": [
+      "S18",
+      "S23",
+      "S24",
+      "S25",
+      "S26"
+    ]
+  },
+  "imports": {
+    "extensions": [
+      ".json",
+      ".fmcw",
+      ".bin",
+      ".pcd",
+      ".ply",
+      ".csv",
+      ".txt",
+      ".tum"
+    ],
+    "pcdPly": "ASCII only，binary上游地图应外部查看或显式转换",
+    "csvCoordinateTransforms": {
+      "ros_rep103": "保持x,y,z",
+      "kitti_camera": "(z,-x,-y)",
+      "flip_y": "(x,-y,z)"
+    },
+    "visibleCsvSettings": [
+      "坐标约定",
+      "时间单位",
+      "Doppler符号",
+      "BIN每点浮点数"
+    ],
+    "hiddenColumnDefaults": "csvDefaults中列号为内部默认，不是可见逐列编辑器；支持已知表头自动识别",
+    "binStride": [
+      4,
+      5,
+      6
+    ],
+    "mappingScope": "坐标/时间单位UI仅用于CSV；BIN使用stride和Doppler符号",
+    "imuAssociation": "(前帧时间,当前帧时间]；首帧按名义周期；不按行号强行匹配",
+    "referenceTumTolerance": "max(0.01s, scanPeriod/2)，无按索引补齐",
+    "estimatedTumToleranceSec": 0.02,
+    "sourceRefs": [
+      "S18",
+      "S20",
+      "S26"
+    ]
+  },
+  "datasetTransformControls": {
+    "perturbationVisible": [
+      "版本标签",
+      "附加range噪声",
+      "附加Doppler噪声",
+      "Doppler偏置",
+      "额外dropout",
+      "附加时间偏差",
+      "blackout开始帧",
+      "blackout结束帧"
+    ],
+    "perturbationSequence": [
+      "生成扰动副本",
+      "启动模式B"
+    ],
+    "surfelVoxelM": {
+      "default": 1.1,
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1
+    },
+    "surfelSequence": [
+      "执行Surfel重建",
+      "检查observed/inferred/completed计数",
+      "进入模式C或模式D"
+    ],
+    "modeBoundary": "B/C/D是派生观测，保留来源；不变成新的真实采集",
+    "sourceRefs": [
+      "S18",
+      "S26"
+    ]
+  },
+  "bridge": {
+    "url": "http://127.0.0.1:8765",
+    "token": "启动输出或环境设置；网页内存中保存",
+    "requestMaxBytes": 16777216,
+    "maxFramePoints": 400000,
+    "maxSessions": 8,
+    "maxInFlightPerSession": 1,
+    "workerTimeoutSec": 5,
+    "timeoutCliOption": false,
+    "runnerOptions": [
+      "--input",
+      "--output",
+      "--calibration",
+      "--command",
+      "--params",
+      "--artifact",
+      "--exec-dir",
+      "--working-dir"
+    ],
+    "serverOptions": [
+      "--host",
+      "--port",
+      "--data-dir",
+      "--exec-dir",
+      "--allowed-origin",
+      "--allow-non-local",
+      "--token"
+    ],
+    "buttons": [
+      "检测连接",
+      "运行选中的完整数据集",
+      "停止",
+      "下载估计 TUM",
+      "下载运行记录",
+      "在工作台叠加轨迹",
+      "导入离线算法的估计轨迹 (.tum / .txt)"
+    ],
+    "parameters": {
+      "output_map": "outputs/{algorithm}/map.ply",
+      "output_manifest": "outputs/{algorithm}/map.ply.run.json",
+      "map_voxel_size": 0.15,
+      "sensor_id": "fmcw_main",
+      "config": {}
+    },
+    "protocol": {
+      "version": 2,
+      "messages": [
+        "init",
+        "frame",
+        "shutdown"
+      ],
+      "pointFields": [
+        "x",
+        "y",
+        "z",
+        "intensity",
+        "doppler",
+        "ring",
+        "timestampNs",
+        "rangeStd",
+        "dopplerStd",
+        "timestamp",
+        "timeOffset",
+        "range",
+        "sensorId"
+      ],
+      "outputPose": "world-from-optical，position/quaternion",
+      "optionalOutput": [
+        "velocityBody",
+        "inlierRatio"
+      ],
+      "logs": "stderr",
+      "shutdown": "文件完全写出后ack"
+    },
+    "customRegistration": {
+      "required": [
+        "name",
+        "command",
+        "valid JSON object"
+      ],
+      "shortName": "可选；留空为name前14字符",
+      "runtimeDefault": "python_local",
+      "workingDirDefault": ".",
+      "usesDopplerDefault": true,
+      "usesImuDefault": false,
+      "parametersDefault": {},
+      "shell": false
+    },
+    "sourceRefs": [
+      "S19",
+      "S20",
+      "S27",
+      "S29",
+      "S30",
+      "S33"
+    ]
+  },
+  "upstreams": [
+    {
+      "id": "external_doppler_icp",
+      "workerAlgorithm": "doppler_icp",
+      "name": "DICP / Doppler-ICP",
+      "url": "https://github.com/isl-org/Open3D",
+      "revision": "v0.19.0",
+      "license": "MIT",
+      "route": "NDJSON",
+      "usesDoppler": true,
+      "usesImu": false,
+      "output": [
+        "optical estimated TUM",
+        "adapter-accumulated PLY",
+        "manifest"
+      ],
+      "loopClosure": false
+    },
+    {
+      "id": "external_dynamic_icp",
+      "workerAlgorithm": "dynamic_icp",
+      "name": "Dynamic-ICP",
+      "url": "https://github.com/JMUWRobotics/Dynamic-ICP",
+      "revision": "4e01713e6c74df20dd1ce9c7bebad268f1f96168",
+      "license": "MIT",
+      "route": "NDJSON NumPy backend",
+      "usesDoppler": true,
+      "usesImu": false,
+      "output": [
+        "optical estimated TUM",
+        "adapter-accumulated PLY",
+        "manifest"
+      ],
+      "loopClosure": false
+    },
+    {
+      "id": "external_fmcw_lio",
+      "name": "FMCW-LIO",
+      "url": "https://github.com/IMRL/FMCW-LIO",
+      "revision": "5c21d1bef29a63946c2ef556dc0882fb7868c57e",
+      "license": "MIT as package.xml and author headers; no top-level LICENSE at pin",
+      "route": "offline ROS1 Noetic",
+      "usesDoppler": true,
+      "usesImu": true,
+      "output": [
+        "upstream body TUM",
+        "postprocessed optical TUM",
+        "observation-accumulated PLY",
+        "run.json"
+      ],
+      "loopClosure": false,
+      "postprocessCommand": "python3 integrations/run_fmcw_lio.py --postprocess-only --estimated-tum runs/true/results/estimated.tum --input native-data --output-dir outputs/fmcw-lio"
+    }
+  ],
+  "nativeCli": {
+    "defaults": {
+      "scene": "street",
+      "trajectory": "straight",
+      "frames": 30,
+      "rate": 10,
+      "columns": 180,
+      "rings": 16,
+      "pattern": "rotating",
+      "level": 0,
+      "seed": 42,
+      "threads": 1,
+      "sync": 0
+    },
+    "bounds": {
+      "frames": [
+        1,
+        100000
+      ],
+      "rate": [
+        1,
+        120
+      ],
+      "columns": [
+        1,
+        65536
+      ],
+      "absSyncMax": 1,
+      "maxRayRows": 1048576
+    },
+    "exclusivePairs": [
+      [
+        "--scene",
+        "--site-mesh"
+      ],
+      [
+        "--trajectory",
+        "--trajectory-csv"
+      ],
+      [
+        "--rays",
+        "--columns/--pattern"
+      ]
+    ],
+    "level1Defaults": {
+      "range-sigma": 0.02,
+      "doppler-sigma": 0.05,
+      "correlation": 0.25,
+      "dropout": 0.01,
+      "outlier-scale": 10,
+      "other-statistical-terms": 0
+    },
+    "output": [
+      "config.json",
+      "obs.csv",
+      "tof.csv",
+      "imu.csv",
+      "poses.csv",
+      "truth.csv",
+      "actors.csv",
+      "rays.csv if supplied",
+      "trajectory.csv if supplied"
+    ],
+    "raysColumns": [
+      "dt_scan",
+      "ux",
+      "uy",
+      "uz",
+      "ring"
+    ],
+    "raysTimeDomain": "[0,T)",
+    "webInterop": "仅名义方向/时间/通道，非网页场景/实际轨迹/噪声/碰撞历史",
+    "sourceRefs": [
+      "S34",
+      "S35",
+      "S36"
+    ]
+  },
+  "motionCapture": {
+    "query": "?capture=motion",
+    "project": "public/motion-demo.fmcwproj.json",
+    "driveDurationSec": 2,
+    "throttle": 0.35,
+    "comparisonMinOpticalSpeedMps": 0.5,
+    "replaySpeed": 0.5,
+    "suggestedVerifiedFrame": "F12，仅此演示实际记录",
+    "dopplerDisplayLimitMps": 6,
+    "labels": [
+      "Drive for 2 s",
+      "Doppler view",
+      "Stop motion",
+      "Replay captured motion",
+      "Recorded motion frame",
+      "Compare this moving frame",
+      "(a) Moving scene",
+      "(b) Mechanical ToF",
+      "(c) Raster FMCW",
+      "(d) MEMS FMCW",
+      "(e) Adaptive ROI FMCW",
+      "(f) Risley ToF",
+      "Export motion + points"
+    ],
+    "sampling": "冻结同一真实物理帧并逐射线恒定twist，切换面板不再推进物理",
+    "noise": "Doppler noise/bias/outlier/quantization/velocity folding关闭",
+    "tof": "无Doppler测量，中性色",
+    "specialExport": "FMCW-Sim-motion-fN.json，不是普通dataset归档",
+    "sourceRefs": [
+      "S37",
+      "S38"
+    ]
+  },
+  "knownDocumentationCorrections": [
+    "默认场景Bistro，不是旧城市入口",
+    "Vite锁定要求Node20.19+或22.12+，不能写Node18",
+    "Shift加速未实现",
+    "C循环不含free_fly，Esc只退出科研驾驶",
+    "R回默认首起点，不是最后选中传送点",
+    "天气只影响渲染，不改变当前LiDAR传播",
+    "CARLA/Isaac菜单不代表完整世界桥接可用",
+    "自定义算法shortName可选，name+command必填",
+    "run_dataset.py没有--timeout参数",
+    "IMU/TUM按时间匹配，不按行号补真值",
+    "工程配置不等于完整录制",
+    "ToF不伪造Doppler",
+    "原生扫描表仅方向/时间/通道互通",
+    "挑战覆盖为XY网格，不是三维体积百分比"
+  ],
+  "screenshotRequests": [
+    {
+      "chapter": "安装/初次进入",
+      "surface": "默认Bistro体验界面",
+      "show": [
+        "场景名",
+        "真实运动速度",
+        "顶部载体/录制/保存",
+        "底部图层"
+      ],
+      "rootCaptures": true
+    },
+    {
+      "chapter": "自动巡航",
+      "surface": "路线规划展开",
+      "show": [
+        "路线点",
+        "闭环",
+        "目标速度",
+        "开始/停止"
+      ]
+    },
+    {
+      "chapter": "场景/载体",
+      "surface": "科研左栏世界与场景或载体与轨迹",
+      "show": [
+        "场景选单",
+        "速度/外参",
+        "当前载体"
+      ]
+    },
+    {
+      "chapter": "数据集",
+      "surface": "数据集中心已加载归档",
+      "show": [
+        "帧数",
+        "字段完整性",
+        "本地记录",
+        "保存/下载",
+        "扰动/重建"
+      ]
+    },
+    {
+      "chapter": "上游算法",
+      "surface": "算法中心及桥接导出",
+      "show": [
+        "真实三上游卡片",
+        "FMCW-LIO离线路径",
+        "参数JSON",
+        "连接/运行结果"
+      ]
+    },
+    {
+      "chapter": "原生互通",
+      "surface": "Alt+K原生实验/结果对照",
+      "show": [
+        "rays.csv导出",
+        "实际原生命令",
+        "导入report"
+      ]
+    },
+    {
+      "chapter": "运动证据",
+      "surface": "capture=motion真实F12",
+      "show": [
+        "光心速度",
+        "帧/时间",
+        "不同扫描配置",
+        "±6m/s色标"
+      ]
+    }
+  ],
+  "dopplerIcpDefaults": {
+    "voxel_size": 0.15,
+    "max_correspondence_distance": 0.3,
+    "max_iterations": 100,
+    "tolerance": 1e-06,
+    "normal_radius": 10.0,
+    "normal_max_nn": 30,
+    "lambda_doppler": 0.01,
+    "reject_dynamic_outliers": true,
+    "doppler_outlier_threshold": 2.0,
+    "outlier_rejection_min_iteration": 2,
+    "geometric_robust_loss_min_iteration": 0,
+    "doppler_robust_loss_min_iteration": 2,
+    "geometric_k": 0.5,
+    "doppler_k": 0.2
+  },
+  "sources": [
+    {
+      "id": "S01",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx",
+      "path": "src/App.tsx"
+    },
+    {
+      "id": "S02",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/docs/RELEASE-v1.0.0.md",
+      "path": "docs/RELEASE-v1.0.0.md"
+    },
+    {
+      "id": "S03",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/scripts/package_release.py",
+      "path": "scripts/package_release.py"
+    },
+    {
+      "id": "S04",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/scripts/package_preview.py",
+      "path": "scripts/package_preview.py"
+    },
+    {
+      "id": "S05",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/cpp_core/CMakeLists.txt",
+      "path": "cpp_core/CMakeLists.txt"
+    },
+    {
+      "id": "S06",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/package.json",
+      "path": "package.json"
+    },
+    {
+      "id": "S07",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/bun.lock",
+      "path": "bun.lock"
+    },
+    {
+      "id": "S08",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/PlayModeHud.tsx",
+      "path": "src/components/PlayModeHud.tsx"
+    },
+    {
+      "id": "S09",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx#L1196-L1410",
+      "path": "src/App.tsx"
+    },
+    {
+      "id": "S10",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/Viewport3D.tsx",
+      "path": "src/components/Viewport3D.tsx"
+    },
+    {
+      "id": "S11",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/routePlanner.ts",
+      "path": "src/core/routePlanner.ts"
+    },
+    {
+      "id": "S12",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx#L910-L1077",
+      "path": "src/App.tsx"
+    },
+    {
+      "id": "S13",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/challenges.ts",
+      "path": "src/core/challenges.ts"
+    },
+    {
+      "id": "S14",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/world.ts",
+      "path": "src/core/world.ts"
+    },
+    {
+      "id": "S15",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/carriers.ts",
+      "path": "src/core/carriers.ts"
+    },
+    {
+      "id": "S16",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/LeftConfigPanel.tsx",
+      "path": "src/components/LeftConfigPanel.tsx"
+    },
+    {
+      "id": "S17",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/backends.ts",
+      "path": "src/core/backends.ts"
+    },
+    {
+      "id": "S18",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/DatasetCenterView.tsx",
+      "path": "src/components/DatasetCenterView.tsx"
+    },
+    {
+      "id": "S19",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/docs/algorithm-integration.md",
+      "path": "docs/algorithm-integration.md"
+    },
+    {
+      "id": "S20",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/ExportAndAdapterView.tsx",
+      "path": "src/components/ExportAndAdapterView.tsx"
+    },
+    {
+      "id": "S22",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/DrivingHudOverlay.tsx",
+      "path": "src/components/DrivingHudOverlay.tsx"
+    },
+    {
+      "id": "S23",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx#L1078-L1193",
+      "path": "src/App.tsx"
+    },
+    {
+      "id": "S24",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/docs/datasets.md",
+      "path": "docs/datasets.md"
+    },
+    {
+      "id": "S25",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx#L1889-L2045",
+      "path": "src/App.tsx"
+    },
+    {
+      "id": "S26",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/dataset.ts",
+      "path": "src/core/dataset.ts"
+    },
+    {
+      "id": "S27",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/README.md",
+      "path": "integrations/README.md"
+    },
+    {
+      "id": "S28",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/requirements.txt",
+      "path": "integrations/requirements.txt"
+    },
+    {
+      "id": "S29",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/backends.py",
+      "path": "integrations/backends.py"
+    },
+    {
+      "id": "S30",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/bridge/bridge_server.py",
+      "path": "bridge/bridge_server.py"
+    },
+    {
+      "id": "S31",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/.github/workflows/release-v1.yml",
+      "path": ".github/workflows/release-v1.yml"
+    },
+    {
+      "id": "S32",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/run_fmcw_lio.py",
+      "path": "integrations/run_fmcw_lio.py"
+    },
+    {
+      "id": "S33",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/AlgorithmHubView.tsx",
+      "path": "src/components/AlgorithmHubView.tsx"
+    },
+    {
+      "id": "S34",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/cpp_core/cli/dataset.cpp",
+      "path": "cpp_core/cli/dataset.cpp"
+    },
+    {
+      "id": "S35",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/docs/RESEARCH_KIT.md",
+      "path": "docs/RESEARCH_KIT.md"
+    },
+    {
+      "id": "S36",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx",
+      "path": "src/components/StudioTools.tsx"
+    },
+    {
+      "id": "S37",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx",
+      "path": "src/components/MotionCapturePanel.tsx"
+    },
+    {
+      "id": "S38",
+      "url": "https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts",
+      "path": "src/core/motionComparison.ts"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "operation-1",
+      "title": "1. 选择安装方式",
+      "markdownLine": 5
+    },
+    {
+      "id": "operation-2",
+      "title": "2. 第一次进入：从静止到可见 Doppler",
+      "markdownLine": 102
+    },
+    {
+      "id": "operation-3",
+      "title": "3. 自动巡航、山路与挑战",
+      "markdownLine": 161
+    },
+    {
+      "id": "operation-4",
+      "title": "4. 场景、载体、环境与世界编辑",
+      "markdownLine": 197
+    },
+    {
+      "id": "operation-5",
+      "title": "5. 采集、保存、恢复与工程分享",
+      "markdownLine": 289
+    },
+    {
+      "id": "operation-6",
+      "title": "6. 导入数据、字段映射、扰动与重建",
+      "markdownLine": 330
+    },
+    {
+      "id": "operation-7",
+      "title": "7. 标准导出、坐标和文件用途",
+      "markdownLine": 403
+    },
+    {
+      "id": "operation-8",
+      "title": "8. 运行三种真实开源 FMCW LiDAR 算法",
+      "markdownLine": 422
+    },
+    {
+      "id": "operation-9",
+      "title": "9. 原生生成器与网页扫描表互通",
+      "markdownLine": 647
+    },
+    {
+      "id": "operation-10",
+      "title": "10. 运动与 Doppler 的专用截图流程",
+      "markdownLine": 695
+    },
+    {
+      "id": "operation-11",
+      "title": "11. 故障排查与可解释的结果",
+      "markdownLine": 708
+    },
+    {
+      "id": "operation-12",
+      "title": "12. 源码依据与手册核对说明",
+      "markdownLine": 742
+    }
+  ],
+  "subsections": [
+    {
+      "title": "1.1 在线体验、Release 与源码的区别"
+    },
+    {
+      "title": "1.2 Windows Release：从解压到打开网页"
+    },
+    {
+      "title": "1.3 Ubuntu 与 WSL"
+    },
+    {
+      "title": "1.4 源码安装：与 CI 一致的 Bun 路径"
+    },
+    {
+      "title": "1.5 原生 C++ 编译"
+    },
+    {
+      "title": "2.1 五分钟完成一次可保存的驾驶"
+    },
+    {
+      "title": "2.2 键盘与手柄：以实际按键处理为准"
+    },
+    {
+      "title": "2.3 顶部和底部按钮一览"
+    },
+    {
+      "title": "3.1 自定义路线：画点 → 定速 → 巡航"
+    },
+    {
+      "title": "3.2 六项挑战的真实判定条件"
+    },
+    {
+      "title": "4.1 21 个场景预设"
+    },
+    {
+      "title": "4.2 六个设备模型与自定义底盘"
+    },
+    {
+      "title": "4.3 世界尺寸、随机种子与后端菜单"
+    },
+    {
+      "title": "4.4 添加和导入场景物体"
+    },
+    {
+      "title": "4.5 日夜、天气与画质"
+    },
+    {
+      "title": "5.1 一次完整录制的生命周期"
+    },
+    {
+      "title": "5.2 保存菜单中的每种文件"
+    },
+    {
+      "title": "5.3 浏览器存储与恢复"
+    },
+    {
+      "title": "5.4 工程快照与分享链接"
+    },
+    {
+      "title": "6.1 选择正确的导入文件"
+    },
+    {
+      "title": "6.2 字段映射与坐标转换"
+    },
+    {
+      "title": "6.3 关联 IMU 与参考轨迹"
+    },
+    {
+      "title": "6.4 模式 B：生成扰动副本再启动"
+    },
+    {
+      "title": "6.5 模式 C / D：先重建，再重扫描"
+    },
+    {
+      "title": "8.1 先选择路线：网页桥接还是离线文件"
+    },
+    {
+      "title": "8.2 安装并检查两个 Python 上游"
+    },
+    {
+      "title": "8.3 离线运行：完整归档到 TUM + PLY"
+    },
+    {
+      "title": "8.4 网页连接本地算法服务"
+    },
+    {
+      "title": "8.5 把外部估计放回工作台"
+    },
+    {
+      "title": "8.6 FMCW-LIO：真实 ROS1 整段离线回放"
+    },
+    {
+      "title": "8.7 为自己的算法注册适配器"
+    },
+    {
+      "title": "9.1 原生 CLI 的常用参数"
+    },
+    {
+      "title": "9.2 Alt+K 快速操作的三个页签"
+    }
+  ],
+  "sourceAudit": {
+    "referencedSources": 37,
+    "missingLocalSources": [],
+    "sceneCount": 21,
+    "carrierCount": 7,
+    "challengeCount": 6
+  }
+}

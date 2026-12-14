@@ -1,8 +1,14 @@
+import { isPackagedSite, isIndoorSite, builtInAssetId } from '../core/modeledSites';
+import { CARRIER_PRESETS } from '../core/carriers';
+import { CarrierSelector } from './CarrierSelector';
+import { SCENE_PAIRS, xlSpan } from './StudioTools';
+import { isXLSite, XL_SITES } from '../core/xlSites';
+import { HILL_SITES, isHillSite, type HillId } from '../core/hillSites';
+import { HillProfile, drawHillRoad, hillChart } from './HillProfile';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  Car,
   Check,
   Circle,
   Columns2,
@@ -17,9 +23,11 @@ import {
   FlaskConical,
   Gamepad2,
   Globe,
+  Maximize2,
+  Minimize2,
+  Mountain,
   Navigation,
   Pause,
-  Plane,
   Play,
   RotateCcw,
   Route,
@@ -59,9 +67,11 @@ import type { Locale } from '../i18n';
 interface PlayModeHudProps {
   locale: Locale;
   onToggleLocale: () => void;
+  studio?: React.ReactNode;
   onSwitchToResearch: () => void;
   scenePreset: ScenePresetId;
   onSelectScene: (preset: ScenePresetId) => void;
+  onHillJump?: (fraction: number) => void;
   carrierType: CarrierType;
   onSelectCarrier: (carrier: CarrierType) => void;
   environment: WorldEnvironmentConfig;
@@ -126,7 +136,6 @@ interface PlayModeHudProps {
 }
 
 const WORLD_IDS: ScenePresetId[] = [
-  'bistro_exterior',
   'large_city',
   'mountain_terrain',
   'highway',
@@ -146,12 +155,41 @@ const CAMERA_BUTTONS: { id: CameraMode; en: string; zh: string }[] = [
   { id: 'top_down', en: 'Top', zh: '俯视' },
 ];
 
+// The local map follows the carrier with +X up. Fit the full metric site with
+// +X right so that even the 4 km tunnel uses the long side of the canvas.
+type Site = (typeof XL_SITES)[keyof typeof XL_SITES];
+type MapExtent = {width:number;length:number;cx?:number;cy?:number};
+function routeProjection(w: number, h: number, ego: Vec3, range: number, site: MapExtent | null) {
+  const cx = w / 2, cy = h / 2;
+  const ox = site?.cx ?? 0, oy = site?.cy ?? 0;
+  const scale = site ? Math.min((w - 24) / site.width, (h - 32) / site.length) : Math.min(w, h) * .46 / range;
+  const project = (x: number, y: number): [number, number] => site
+    ? [cx + (x-ox) * scale, cy - (y-oy) * scale]
+    : [cx - (y - ego.y) * scale, cy - (x - ego.x) * scale];
+  const unproject = (px: number, py: number): [number, number] => site
+    ? [ox + (px - cx) / scale, oy + (cy - py) / scale]
+    : [ego.x + (cy - py) / scale, ego.y + (cx - px) / scale];
+  return { scale, project, unproject };
+}
+
+// Only centre lines in the continuous through corridors. The overview's
+// metres-per-pixel scale makes a lane narrower than a pointer in some sites.
+function overviewLanes(site: Site) {
+  if (site === XL_SITES.tunnel_xl) return { xs: [-site.halfRoute, site.halfRoute], ys: [0, site.returnY] };
+  const count = site.indoor ? 2 : site === XL_SITES.port_xl ? 4 : 5;
+  const xs = Array.from({length: 2 * count + 1}, (_, i) => (i - count) * site.halfRoute / count);
+  const y = site.returnY;
+  return { xs, ys: site.indoor ? [-y, 0, y] : [-y, -y/2, 0, y/2, y] };
+}
+
 export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   locale,
   onToggleLocale,
+  studio,
   onSwitchToResearch,
   scenePreset,
   onSelectScene,
+  onHillJump,
   carrierType,
   onSelectCarrier,
   environment,
@@ -216,6 +254,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
 }) => {
   const [challengesOpen, setChallengesOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [followEgo, setFollowEgo] = useState(false);
   const [perfOpen, setPerfOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -249,6 +288,15 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   const speedMps = Math.hypot(egoTruth.velocityWorld.x, egoTruth.velocityWorld.y, egoTruth.velocityWorld.z);
   const speedKmh = speedMps * 3.6;
   const activeDef = activeChallenge ? CHALLENGE_DEFINITIONS[activeChallenge.challengeId] : null;
+  const pair = SCENE_PAIRS.find(p => p.compact === scenePreset || p.xl === scenePreset);
+  const xl = isXLSite(scenePreset) ? XL_SITES[scenePreset] : null;
+  const hill = isHillSite(scenePreset) ? hillChart(scenePreset) : null;
+  const hillLink: HillId = scenePreset === 'alpine_pass' ? 'ridge_loop' : 'alpine_pass';
+  const pairedId = pair && (xl ? pair.compact : pair.xl);
+  const sceneLabel = (id: ScenePresetId) => locale === 'zh' ? WORLD_PRESET_META[id].nameZh : WORLD_PRESET_META[id].nameEn;
+  const lowCeiling = scenePreset === 'garage_p02' || scenePreset === 'garage_xl';
+  const covered = isIndoorSite(scenePreset) || scenePreset === 'gallery_t04' || scenePreset === 'tunnel_xl';
+  const nearRangeM = hill ? 84 : xl ? xl.indoor ? 85 : 240 : scenePreset === 'bistro_exterior' ? 48 : isPackagedSite(scenePreset) ? 32 : 110;
 
   // Render crisp 2D tactical radar minimap
   useEffect(() => {
@@ -261,7 +309,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     const h = canvas.height;
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const rangeM = scenePreset === 'bistro_exterior' ? 48 : 110;
+    const rangeM = nearRangeM;
     const scale = (Math.min(w, h) * 0.45) / rangeM;
 
     ctx.fillStyle = '#060B14';
@@ -287,13 +335,14 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       const o = staticObjects[i];
       const dx = o.position.x - ex;
       const dy = o.position.y - ey;
-      if (Math.abs(dx) > rangeM + 20 || Math.abs(dy) > rangeM + 20) continue;
+      // A single mesh can cover kilometres. Its origin may be far off the map.
+      if (o.kind !== 'custom_mesh' && (Math.abs(dx) > rangeM + 20 || Math.abs(dy) > rangeM + 20)) continue;
       const sx = cx - dy * scale;
       const sy = cy - dx * scale;
       if (o.kind === 'custom_mesh' && o.triMeshData) {
-        const relief = meshRelief(o.triMeshData, o.rotationEuler);
+        const relief = meshRelief(o.triMeshData, o.rotationEuler, isPackagedSite(scenePreset) && o.importedAssetId === builtInAssetId(scenePreset));
         if (relief) {
-          // Relief uses +X right, +Y up. Both driving maps point +X upward.
+          // Relief uses +X right, +Y up. The local map points +X upward.
           ctx.save();
           ctx.translate(sx, sy);
           ctx.rotate(-Math.PI / 2);
@@ -306,6 +355,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       const bh = Math.max(2, o.dimensions.x * scale);
       ctx.fillRect(sx - bw * 0.5, sy - bh * 0.5, bw, bh);
     }
+
+    if (hill) drawHillRoad(ctx, hill, scale, (x,y) => [cx-(y-ey)*scale,cy-(x-ex)*scale]);
 
     // Active challenge checkpoints
     if (activeDef && activeDef.checkpoints.length > 0 && activeChallenge) {
@@ -373,6 +424,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
         const sx = cx - (wp.y - ey) * scale;
         const sy = cy - (wp.x - ex) * scale;
         if (sx < 2 || sx > w - 2 || sy < 2 || sy > h - 2) return;
+        if (routeWaypoints.length > 40 && idx !== routeActiveIdx) return;
         ctx.fillStyle = idx < routeActiveIdx ? '#10B981' : idx === routeActiveIdx ? '#F59E0B' : '#22D3EE';
         ctx.beginPath();
         ctx.arc(sx, sy, idx === routeActiveIdx ? 4.2 : 3.2, 0, Math.PI * 2);
@@ -404,10 +456,25 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-  }, [egoTruth, staticObjects, dynamicStates, gtTrajectory, estTrajectory, activeDef, activeChallenge, routeWaypoints, routeClosedLoop, routeActiveIdx]);
+    if (xl || hill) {
+      const span = hill || xl?.indoor ? 50 : 100;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(7, h - 10);
+      ctx.lineTo(7, h - 7);
+      ctx.lineTo(7 + span * scale, h - 7);
+      ctx.lineTo(7 + span * scale, h - 10);
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '10px monospace';
+      ctx.fillText(span + ' m', 7, h - 14);
+    }
+  }, [egoTruth, staticObjects, dynamicStates, gtTrajectory, estTrajectory, activeDef, activeChallenge, routeWaypoints, routeClosedLoop, routeActiveIdx, nearRangeM, scenePreset, xl, hill]);
 
   // Render Interactive 2D Click-to-Draw Route Planner Map when Route popover is open
-  const routeMapRangeM = scenePreset === 'bistro_exterior' ? 72 : 165;
+  const overview = followEgo ? null : xl ?? hill?.bounds ?? null;
+  const routeMapRangeM = xl ? nearRangeM : scenePreset === 'bistro_exterior' ? 72 : isPackagedSite(scenePreset) ? 48 : 165;
   useEffect(() => {
     if (!routeOpen) return;
     const canvas = routeMapCanvasRef.current;
@@ -419,7 +486,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     const h = canvas.height;
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const scale = (Math.min(w, h) * 0.46) / routeMapRangeM;
+    const { scale, project } = routeProjection(w, h, egoTruth.pose.position, routeMapRangeM, overview);
 
     ctx.fillStyle = '#060C17';
     ctx.fillRect(0, 0, w, h);
@@ -427,7 +494,9 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     // Metric grid & concentric range rings
     ctx.strokeStyle = '#132238';
     ctx.lineWidth = 1;
-    const stepPx = 50 * scale;
+    const interval = overview ? overview.indoor ? 50 : overview.width === 4000 ? 500 : 200
+      : xl ? xl.indoor ? 20 : 50 : isPackagedSite(scenePreset) ? 10 : scenePreset === 'bistro_exterior' ? 20 : 50;
+    const stepPx = interval * scale;
     for (let x = cx % stepPx; x < w; x += stepPx) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -441,7 +510,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       ctx.stroke();
     }
     ctx.strokeStyle = '#1C3150';
-    for (const r of [50, 100, 150]) {
+    for (const r of overview ? [] : [interval, 2 * interval, 3 * interval]) {
       ctx.beginPath();
       ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
       ctx.stroke();
@@ -456,26 +525,40 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     ctx.fillStyle = '#24344B';
     for (let i = 0; i < staticObjects.length; i++) {
       const o = staticObjects[i];
-      const dx = o.position.x - ex;
-      const dy = o.position.y - ey;
-      if (Math.abs(dx) > routeMapRangeM * 1.4 || Math.abs(dy) > routeMapRangeM * 1.4) continue;
-      const sx = cx - dy * scale;
-      const sy = cy - dx * scale;
+      const [sx,sy] = project(o.position.x, o.position.y);
       if (o.kind === 'custom_mesh' && o.triMeshData) {
-        const relief = meshRelief(o.triMeshData, o.rotationEuler);
+        const relief = meshRelief(o.triMeshData, o.rotationEuler, isPackagedSite(scenePreset) && o.importedAssetId === builtInAssetId(scenePreset));
         if (relief) {
-          // Relief uses +X right, +Y up. Both driving maps point +X upward.
           ctx.save();
           ctx.translate(sx, sy);
-          ctx.rotate(-Math.PI / 2);
+          if (!overview) ctx.rotate(-Math.PI / 2);
           ctx.drawImage(relief.canvas, relief.minX * scale, -relief.maxY * scale, relief.width * scale, relief.height * scale);
           ctx.restore();
           continue;
         }
       }
-      const bw = Math.max(2, o.dimensions.y * scale);
-      const bh = Math.max(2, o.dimensions.x * scale);
+      const bw = Math.max(2, (overview ? o.dimensions.x : o.dimensions.y) * scale);
+      const bh = Math.max(2, (overview ? o.dimensions.y : o.dimensions.x) * scale);
+      if (sx < -bw / 2 || sx > w + bw / 2 || sy < -bh / 2 || sy > h + bh / 2) continue;
       ctx.fillRect(sx - bw * 0.5, sy - bh * 0.5, bw, bh);
+    }
+
+    if (hill) drawHillRoad(ctx, hill, scale, project);
+    if (overview && xl) {
+      const {xs,ys} = overviewLanes(xl);
+      const {halfRoute:a,returnY:b} = xl;
+      ctx.beginPath();
+      for (const x of xs) {
+        ctx.moveTo(...project(x,ys[0]));
+        ctx.lineTo(...project(x,b));
+      }
+      for (const y of ys) {
+        ctx.moveTo(...project(-a,y));
+        ctx.lineTo(...project(a,y));
+      }
+      ctx.strokeStyle = '#70a4be';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
 
     // Lead-in line from Ego to active waypoint
@@ -486,8 +569,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx - (firstTarget.y - ey) * scale, cy - (firstTarget.x - ex) * scale);
+      ctx.moveTo(...project(ex,ey));
+      ctx.lineTo(...project(firstTarget.x,firstTarget.y));
       ctx.stroke();
       ctx.restore();
     }
@@ -498,14 +581,13 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       routeWaypoints.forEach((wp, i) => {
-        const sx = cx - (wp.y - ey) * scale;
-        const sy = cy - (wp.x - ex) * scale;
+        const [sx,sy] = project(wp.x,wp.y);
         if (i === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
       if (routeClosedLoop && routeWaypoints.length >= 3) {
         const first = routeWaypoints[0];
-        ctx.lineTo(cx - (first.y - ey) * scale, cy - (first.x - ex) * scale);
+        ctx.lineTo(...project(first.x,first.y));
       }
       ctx.stroke();
     }
@@ -514,13 +596,17 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const labelled: [number,number][] = [];
     routeWaypoints.forEach((wp, idx) => {
-      const sx = cx - (wp.y - ey) * scale;
-      const sy = cy - (wp.x - ex) * scale;
+      const [sx,sy] = project(wp.x,wp.y);
+      if (overview && routeWaypoints.length > 40 && idx !== routeActiveIdx) return;
+      if (sx < -12 || sy < -12 || sx > w + 12 || sy > h + 12) return;
+      if (idx !== routeActiveIdx && labelled.some(([x,y]) => Math.hypot(x-sx,y-sy) < 25)) return;
+      labelled.push([sx,sy]);
       const fill = idx < routeActiveIdx ? '#10B981' : idx === routeActiveIdx ? '#F59E0B' : '#22D3EE';
       ctx.fillStyle = fill;
       ctx.beginPath();
-      ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+      ctx.arc(sx, sy, idx >= 99 ? 11 : 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#040914';
       ctx.fillText(String(idx + 1), sx, sy + 0.5);
@@ -528,8 +614,8 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
 
     // Ego heading arrow
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-yaw);
+    ctx.translate(...project(ex,ey));
+    ctx.rotate((overview ? Math.PI / 2 : 0) - yaw);
     ctx.fillStyle = '#38BDF8';
     ctx.strokeStyle = '#040914';
     ctx.lineWidth = 1.2;
@@ -543,12 +629,14 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     ctx.stroke();
     ctx.restore();
 
-    // Axis legend (+X up)
-    ctx.fillStyle = '#64748B';
+    // Metric scale remains visible even when terrain covers the grid.
+    ctx.fillStyle = '#cbd5e1';
     ctx.font = '9px monospace';
     ctx.textAlign = 'left';
-    ctx.fillText('+X ↑ (150m ring)', 6, 12);
-  }, [routeOpen, egoTruth, staticObjects, routeWaypoints, routeClosedLoop, routeActiveIdx]);
+    ctx.fillText(overview ? '+X →' : '+X ↑', 7, 12);
+    ctx.fillRect(40, 8, interval * scale, 1.5);
+    ctx.fillText(interval + ' m', 45 + interval * scale, 12);
+  }, [routeOpen, egoTruth, staticObjects, routeWaypoints, routeClosedLoop, routeActiveIdx, scenePreset, routeMapRangeM, overview, xl, hill]);
 
   const handleRouteCanvasClick = (ev: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = routeMapCanvasRef.current;
@@ -556,15 +644,27 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
     const rect = canvas.getBoundingClientRect();
     const px = ((ev.clientX - rect.left) / rect.width) * canvas.width;
     const py = ((ev.clientY - rect.top) / rect.height) * canvas.height;
-    const cx = canvas.width * 0.5;
-    const cy = canvas.height * 0.5;
-    const scale = (Math.min(canvas.width, canvas.height) * 0.46) / routeMapRangeM;
-    const worldX = egoTruth.pose.position.x + (cy - py) / scale;
-    const worldY = egoTruth.pose.position.y + (cx - px) / scale;
-    const z =
-      carrierType === 'uav'
-        ? routeDefaultAltM
-        : evaluateTerrainHeight(scenePreset, worldX, worldY, terrainAmplitudeM) + 0.25;
+    const { scale, unproject } = routeProjection(canvas.width, canvas.height, egoTruth.pose.position, routeMapRangeM, overview);
+    let [worldX,worldY] = unproject(px,py);
+    if (xl && (Math.abs(worldX) >= xl.width / 2 || Math.abs(worldY) >= xl.length / 2)) return;
+    if (hill && overview) {
+      const p = hill.nearest(worldX,worldY);
+      if (p.distance * scale <= 5) {
+        worldX = p.x;
+        worldY = p.y;
+      }
+    }
+    if (overview && xl) {
+      const {xs,ys} = overviewLanes(xl);
+      const near = (v: number, lines: number[]) => lines.reduce<number | undefined>((best,a) =>
+        Math.abs(a-v) * scale < 5 && (best === undefined || Math.abs(a-v) < Math.abs(best-v)) ? a : best, undefined);
+      const x = near(worldX,xs), y = near(worldY,ys);
+      if (x !== undefined && worldY >= ys[0] - 5 / scale && worldY <= xl.returnY + 5 / scale) worldX = x;
+      if (y !== undefined && Math.abs(worldX) <= xl.halfRoute + 5 / scale) worldY = y;
+    }
+    const ground = evaluateTerrainHeight(scenePreset, worldX, worldY, terrainAmplitudeM);
+    const z = carrierType === 'uav' ? routeDefaultAltM + (hill ? ground : 0) : ground + 0.25;
+    if (!Number.isFinite(z)) return;
     onAddRouteWaypoint({
       x: Math.round(worldX * 10) / 10,
       y: Math.round(worldY * 10) / 10,
@@ -573,7 +673,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   };
 
   const routeLengthM = computeRouteLengthM(routeWaypoints, routeClosedLoop);
-  const routeTemplates = buildRouteTemplates(scenePreset, egoTruth.pose.position, carrierType);
+  const routeTemplates = routeOpen ? buildRouteTemplates(scenePreset, egoTruth.pose.position, carrierType) : [];
 
   const maxBin = Math.max(1, ...perfSnapshot.dopplerSpectrumBins);
 
@@ -594,7 +694,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between select-none">
       {/* Top Clean Sandbox Bar */}
-      <div className="pointer-events-auto flex items-center justify-between gap-1.5 border-b border-slate-800/90 bg-[#080E1A]/92 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg overflow-x-auto">
+      <div className="studio-toolbar pointer-events-auto flex items-center justify-between gap-1.5 border-b border-slate-800/90 bg-[#080E1A]/92 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg overflow-x-auto">
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="flex items-center gap-1.5 pr-1.5 border-r border-slate-800">
             <span className="h-2 w-2 rounded-full bg-cyan-400" />
@@ -620,46 +720,56 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             </button>
           </div>
 
+          {(scenePreset === 'bistro_exterior' || hill) && <button type="button"
+            disabled={isRecordingDrive || recordingSaving}
+            title={sceneLabel(hillLink) + ' · ' + (locale === 'zh' ? HILL_SITES[hillLink].zh : HILL_SITES[hillLink].en)}
+            onClick={e=>{ e.currentTarget.blur(); onSelectScene(hillLink); }}
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-emerald-700 bg-emerald-950 px-2 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900 disabled:opacity-50">
+            <Mountain size={14}/>
+            {hillLink === 'alpine_pass' ? (locale === 'zh' ? '盘山公路' : 'Alpine pass') : (locale === 'zh' ? '丘陵连弯' : 'Rolling hills')}
+          </button>}
+          {pair && pairedId && <button type="button"
+            disabled={isRecordingDrive || recordingSaving}
+            title={sceneLabel(pairedId) + (locale === 'zh' ? ' · 切换场景并重置轨迹' : ' · Change scene and reset route')}
+            onClick={e=>{ e.currentTarget.blur(); onSelectScene(pairedId); }}
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-cyan-700 bg-cyan-950 px-2 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-900 disabled:opacity-50">
+            {xl ? <Minimize2 size={13}/> : <Maximize2 size={13}/>}
+            {xl ? (locale === 'zh' ? '返回 ' : 'Back to ') + pair.code
+              : (locale === 'zh' ? '大场景 · ' : 'Explore XL · ') + xlSpan(pair.xl)}
+          </button>}
+          {studio}
           {/* World selector */}
           <select
             aria-label="World Selector"
+            disabled={isRecordingDrive || recordingSaving}
             value={scenePreset}
-            onChange={(e) => onSelectScene(e.target.value as ScenePresetId)}
+            onChange={(e) => { onSelectScene(e.currentTarget.value as ScenePresetId); e.currentTarget.blur(); }}
             className="max-w-[132px] truncate rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] font-medium text-slate-100 focus:border-cyan-500 focus:outline-none"
           >
-            {WORLD_IDS.map((id) => (
-              <option key={id} value={id}>
-                {locale === 'zh' ? WORLD_PRESET_META[id].nameZh : WORLD_PRESET_META[id].nameEn}
-              </option>
-            ))}
+            <optgroup label={locale === 'zh' ? '山路 · 立体环线' : 'Mountain circuits'}>
+              {(Object.keys(HILL_SITES) as HillId[]).map(id=><option key={id} value={id}>{sceneLabel(id)}</option>)}
+            </optgroup>
+            <optgroup label={locale === 'zh' ? 'XL · 大场景' : 'XL · Large sites'}>
+              {SCENE_PAIRS.map(({xl:id}) => <option key={id} value={id}>{sceneLabel(id)}</option>)}
+            </optgroup>
+            <optgroup label={locale === 'zh' ? '紧凑场景' : 'Compact sites'}>
+              {SCENE_PAIRS.map(({compact:id}) => <option key={id} value={id}>{sceneLabel(id)}</option>)}
+            </optgroup>
+            <optgroup label={locale === 'zh' ? '开放世界' : 'Open worlds'}>
+              {WORLD_IDS.map(id => <option key={id} value={id}>{sceneLabel(id)}</option>)}
+            </optgroup>
           </select>
 
-          {/* Carrier toggle */}
-          <div className="flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => onSelectCarrier('vehicle')}
-              className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${
-                carrierType === 'vehicle' ? 'bg-slate-700 text-cyan-300 font-semibold' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Car className="h-3 w-3" />
-              <span>{locale === 'zh' ? '车辆' : 'Car'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectCarrier('uav')}
-              className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${
-                carrierType === 'uav' ? 'bg-slate-700 text-cyan-300 font-semibold' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Plane className="h-3 w-3" />
-              <span>UAV</span>
-            </button>
-          </div>
+          <CarrierSelector locale={locale} value={carrierType} onChange={onSelectCarrier} disabled={isRecordingDrive || recordingSaving} />
 
           {/* Camera mode quick bar */}
-          <div className="hidden lg:flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[10px]">
+          <select className="compact-camera bg-slate-900 text-slate-100 rounded border border-slate-700 px-1 py-1"
+            aria-label={locale === 'zh' ? '视角' : 'Camera'} value={layers.cameraMode}
+            onChange={e=>{onUpdateLayers({ cameraMode:e.currentTarget.value as CameraMode });e.currentTarget.blur();}}>
+            {CAMERA_BUTTONS.map(cam=><option key={cam.id} value={cam.id}>{locale==='zh'?cam.zh:cam.en}</option>)}
+            <option value="god">{locale==='zh'?'全景':'Overview'}</option>
+          </select>
+          <div className="camera-strip hidden lg:flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[10px]">
             {CAMERA_BUTTONS.map((cam) => (
               <button
                 key={cam.id}
@@ -1033,7 +1143,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
 
         {/* Active Autonomous Route Cruise Banner */}
         {routeAutopilotActive && !routePickMode && routeWaypoints.length > 0 && (
-          <div className="pointer-events-auto flex items-center gap-3 whitespace-nowrap rounded-lg border border-cyan-400/70 bg-[#081423]/95 px-3.5 py-1.5 text-xs text-slate-100 shadow-2xl">
+          <div className="pointer-events-auto flex max-w-[96vw] items-center gap-3 rounded-lg border border-cyan-400/70 bg-[#081423]/95 px-3.5 py-1.5 text-xs text-slate-100 shadow-2xl">
             <Navigation className="h-4 w-4 text-cyan-300" />
             <span className="font-mono text-[11px]">
               {locale === 'zh'
@@ -1043,7 +1153,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             <button
               type="button"
               onClick={onToggleRouteAutopilot}
-              className="rounded bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-500"
+              className="shrink-0 rounded bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-500"
             >
               {locale === 'zh' ? '停止巡航' : 'Stop'}
             </button>
@@ -1053,7 +1163,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
 
       {/* Custom Route Planner Popover */}
       {routeOpen && (
-        <div className="pointer-events-auto absolute top-14 right-3 z-30 w-[390px] max-w-[calc(100vw-24px)] rounded-lg border border-cyan-500/50 bg-[#080F1D]/96 p-3.5 text-slate-100 shadow-2xl">
+        <div className="pointer-events-auto absolute top-14 right-3 z-30 w-[390px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-64px)] overflow-y-auto rounded-lg border border-cyan-500/50 bg-[#080F1D]/96 p-3.5 text-slate-100 shadow-2xl">
           <div className="mb-2 flex items-center justify-between border-b border-slate-800 pb-2">
             <div className="flex items-center gap-2">
               <Route className="h-4 w-4 text-cyan-400" />
@@ -1071,6 +1181,19 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
           </div>
 
           {/* Interactive 2D Click-to-Draw Route Canvas */}
+          {(xl || hill) && <div className="mb-2 flex items-center justify-between text-[11px]">
+            <span className="font-mono text-slate-300">
+              {xl ? xl.width+' × '+xl.length+' m' : sceneLabel(scenePreset)}
+            </span>
+            <div className="flex rounded border border-slate-700 bg-slate-900 p-0.5">
+              {[false,true].map(follow=><button key={String(follow)} type="button"
+                aria-pressed={followEgo === follow}
+                onClick={()=>setFollowEgo(follow)}
+                className="rounded px-2 py-0.5 text-slate-300 hover:text-white aria-pressed:bg-cyan-800 aria-pressed:text-white">
+                {follow ? locale === 'zh' ? '跟随' : 'Follow' : locale === 'zh' ? '全场' : 'Full site'}
+              </button>)}
+            </div>
+          </div>}
           <div className="relative overflow-hidden rounded border border-slate-700 bg-[#060C17]">
             <canvas
               ref={routeMapCanvasRef}
@@ -1079,9 +1202,11 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
               onClick={handleRouteCanvasClick}
               className="h-[200px] w-full cursor-crosshair block"
             />
-            <div className="pointer-events-none absolute bottom-1.5 left-2 rounded bg-[#060C17]/90 px-1.5 py-0.5 text-[10px] text-cyan-200">
-              {locale === 'zh' ? '点击地图任意位置添加路径点 (1, 2, 3...)' : 'Click anywhere on map to drop waypoints (1, 2, 3...)'}
-            </div>
+          </div>
+          <div className="mt-1 text-[10px] text-cyan-200">
+            {overview
+              ? locale === 'zh' ? '点击添加航点，靠近蓝线自动吸附。切换到跟随可精细选点。' : 'Click near a blue line to snap. Use Follow for fine placement.'
+              : locale === 'zh' ? '点击地图添加路径点' : 'Click the map to add waypoints'}
           </div>
 
           {/* Live Route Stats */}
@@ -1188,21 +1313,22 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             </div>
             <input
               type="range"
-              min={4}
-              max={24}
-              step={1}
+              min={0.5}
+              max={carrierType === 'vehicle' || carrierType === 'uav' ? 24 : CARRIER_PRESETS[carrierType].defaultSpeed}
+              step={0.1}
               value={routeTargetSpeedMps}
               onChange={(e) => onSetRouteTargetSpeed(Number(e.target.value))}
               className="h-1.5 w-full accent-cyan-500"
             />
             {carrierType === 'uav' && (
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800">
-                <span className="text-slate-400">{locale === 'zh' ? '无人机航点高度' : 'UAV Waypoint Alt'}: {routeDefaultAltM} m</span>
+                <span className="text-slate-400">{hill ? (locale === 'zh' ? '自选点离地高度' : 'Picked point AGL') :
+                  locale === 'zh' ? '无人机航点高度' : 'UAV Waypoint Alt'}: {routeDefaultAltM} m</span>
                 <input
                   type="range"
-                  min={6}
-                  max={40}
-                  step={2}
+                  min={covered || hill ? 0.8 : 6}
+                  max={lowCeiling ? 2.2 : covered ? 5 : 40}
+                  step={covered || hill ? 0.1 : 2}
                   value={routeDefaultAltM}
                   onChange={(e) => onSetRouteDefaultAlt(Number(e.target.value))}
                   className="h-1.5 w-28 accent-cyan-500"
@@ -1605,7 +1731,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
       )}
 
       {/* Bottom Driving HUD Anchors */}
-      <div className="pointer-events-none flex items-end justify-between gap-3 p-3">
+      <div className={'pointer-events-none flex items-end justify-between gap-3 p-3' + (hill ? ' hill-hud' : '')}>
         {/* Bottom-Left: Speedometer + Doppler Spectrum + Collision Alert + Scan Toggles */}
         <div className="pointer-events-auto flex flex-col gap-2">
           {/* Collision Warning Banner */}
@@ -1634,7 +1760,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
           <div className="flex items-end gap-3 rounded-lg border border-slate-700/90 bg-[#080E1A]/94 px-3.5 py-2.5 text-slate-100 shadow-xl">
             <div>
               <div className="font-mono text-[9px] uppercase tracking-wider text-slate-400">
-                {carrierType === 'uav' ? '6-DOF UAV SPEED' : 'VEHICLE SPEED'}
+                {carrierType === 'uav' ? '6-DOF UAV SPEED' : 'GROUND SPEED'}
               </div>
               <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
                 <span className="text-3xl font-bold leading-none text-cyan-300">{speedKmh.toFixed(0)}</span>
@@ -1650,7 +1776,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
             </div>
 
             {/* Live 24-Bin Doppler Spectrum Histogram */}
-            <div className="border-l border-slate-800 pl-3">
+            <div className="hud-spectrum border-l border-slate-800 pl-3">
               <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[9px] text-slate-400">
                 <span>DOPPLER SPECTRUM</span>
                 <span className="text-cyan-300">±18 m/s</span>
@@ -1728,22 +1854,35 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
         </div>
 
         {/* Bottom-Right: Tactical 2D Radar Minimap */}
-        <div className="pointer-events-auto rounded-lg border border-slate-700/90 bg-[#080E1A]/94 p-2 shadow-xl">
+        <div className="hud-map pointer-events-auto rounded-lg border border-slate-700/90 bg-[#080E1A]/94 p-2 shadow-xl">
           <div className="mb-1 flex items-center justify-between font-mono text-[9px] text-slate-400">
             <span className="flex items-center gap-1 text-cyan-300">
               <Compass className="h-3 w-3" />
-              MINIMAP
+              {hill ? '+X ↑' : 'MINIMAP'}
             </span>
-            <span>
-              {egoTruth.pose.position.x.toFixed(0)}, {egoTruth.pose.position.y.toFixed(0)}m
-            </span>
+            {hill && !routePickMode && !routeWaypoints.length && (carrierType === 'vehicle' || carrierType === 'uav')
+              ? <button type="button" className="flex items-center gap-1 rounded bg-emerald-300 px-2 py-1 font-sans text-[11px] font-semibold text-slate-950 hover:bg-emerald-200"
+                onClick={e=>{
+                  e.currentTarget.blur();
+                  const loop = buildRouteTemplates(scenePreset, (egoTruth.carrierPose ?? egoTruth.pose).position, carrierType)[0];
+                  onApplyRouteTemplate(loop.waypoints, loop.closedLoop);
+                  onToggleRouteAutopilot();
+                  setRouteOpen(false);
+                }}>
+                  <Navigation size={12}/>{locale === 'zh' ? '环线巡航' : 'Auto loop'}
+                </button>
+              : <span>
+                {egoTruth.pose.position.x.toFixed(0)}, {egoTruth.pose.position.y.toFixed(0)}m
+              </span>}
           </div>
           <canvas
             ref={minimapCanvasRef}
-            width={156}
-            height={156}
-            className="h-[156px] w-[156px] rounded border border-slate-800"
+            width={hill ? 208 : 156}
+            height={hill ? 116 : 156}
+            className={(hill ? 'block w-full' : 'h-[156px] w-[156px]') + ' rounded border border-slate-800'}
           />
+          {hill && <HillProfile key={scenePreset} hill={hill} position={(egoTruth.carrierPose ?? egoTruth.pose).position}
+            locale={locale} locked={isRecordingDrive || recordingSaving} onJump={onHillJump}/>}
         </div>
       </div>
     </div>

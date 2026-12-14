@@ -2,7 +2,11 @@
 
 [English overview](../README.md) · [数据格式](datasets.md) · [算法接入](algorithm-integration.md)
 
-## 先看街景
+## 直接试用新增模型
+
+预览包的启动脚本会打开 P02 地下停车场和移动机器人。使用网页顶部的场景与载体菜单切换模型。科研工作台可从左侧切换场景和载体。使用 [模型说明中的本地链接](../asset_packs/README.md) 可以直接进入指定场景。打开根网址可回到 Bistro 街区。
+
+## 查看原有街景
 
 ![在 Chromium 中运行的 Bistro 街区和车载雷达](media/screenshots/bistro-drive.jpg)
 
@@ -17,7 +21,7 @@
 使用源码时建议 Node.js 22.12 或更新版本。在新目录运行以下命令，避免覆盖已有工作。
 
 ```bash
-git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+git clone --single-branch --branch feat/web-carriers-and-scenes https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
 npm install
 npm run dev

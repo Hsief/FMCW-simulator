@@ -1,4 +1,5 @@
 import { LocalBridgeClient, validateBridgePose } from './bridgeClient';
+import { isBridgeAlgorithm, parseAlgorithmParameters } from './algorithmRegistry';
 import type { AlgorithmPluginEntry, ManagedDataset, Pose6D, SensorCalibration, Vec3 } from './types';
 
 export interface ExternalTrajectoryPoint {
@@ -16,6 +17,8 @@ export interface ExternalDatasetRun {
   pluginId: string;
   pluginName: string;
   pluginVersion: string;
+  command: string;
+  parameters: Record<string, unknown>;
   calibration: SensorCalibration;
   requestedFrames: number;
   processedFrames: number;
@@ -40,7 +43,8 @@ export async function runExternalDataset(
   calibration: SensorCalibration,
   options: ExternalRunOptions = {},
 ): Promise<ExternalDatasetRun> {
-  if (plugin.runtime === 'builtin_ts' || plugin.status === 'unimplemented') throw new Error('Select an implemented external adapter');
+  if (!isBridgeAlgorithm(plugin)) throw new Error('Select an implemented NDJSON adapter; offline ROS runners must use their documented local command');
+  const parameters = parseAlgorithmParameters(plugin.customParamsJson ?? '{}');
   if (!dataset.frames.length || dataset.frames.length !== dataset.frameCount) throw new Error('The selected dataset does not contain its complete declared sequence');
   if (plugin.capabilities.usesDoppler && !dataset.integrity.hasDoppler) throw new Error('This adapter requires recorded Doppler measurements');
   // The initial observation has no preceding integration interval; an empty initial packet is valid.
@@ -62,6 +66,7 @@ export async function runExternalDataset(
   const run: ExternalDatasetRun = {
     schemaVersion: 'external-run-v1', datasetId: dataset.id, datasetHash: dataset.dataHash,
     pluginId: plugin.id, pluginName: plugin.name, pluginVersion: plugin.version,
+    command: plugin.command!, parameters,
     calibration, requestedFrames: dataset.frames.length, processedFrames: 0, status: 'completed',
     startedAt: new Date().toISOString(), finishedAt: '', trajectory: [], warnings: [],
   };

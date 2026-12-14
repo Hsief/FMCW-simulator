@@ -61,12 +61,24 @@ Windows 双击 start.cmd。macOS 和 Linux 在解压目录中执行 python3 star
 如端口已占用，请先停止占用该端口的程序。保留终端窗口，按 Ctrl+C 停止服务。
 请通过本地服务访问，直接打开 index.html 会影响模块及资产加载。
 
+默认打开 Bistro 街区。Alt+K 打开快速操作，可导出原生扫描表并查看实验结果。
+架空线与退化廊道 http://127.0.0.1:3000/?scene=gallery_t04&carrier=quadruped
+停车场和移动机器人 http://127.0.0.1:3000/?scene=garage_p02&carrier=mobile_robot
+顶部两个菜单可切换场景与载体。
+仓库和背包 http://127.0.0.1:3000/?scene=warehouse_w01&carrier=backpack
+货场和四足机器人 http://127.0.0.1:3000/?scene=freight_c03&carrier=quadruped
+原始街区 http://127.0.0.1:3000/
+
 体验模式用 W/A/S/D 驾驶，科研模式可直接打开 http://127.0.0.1:3000/?mode=research 。
 录制后请到“数据集”下载完整序列，保存为 .fmcw4d.json 文件。
 浏览器自动保存的序列仅在同一浏览器配置和站点地址下可用。清除站点数据将丢失本地记录。
 此包提供前端和内置算法。外部算法桥接服务请另行从源码仓库启动。
 
-项目源码与更新 https://github.com/Hsief/FMCW-simulator
+网页使用现有仿真引擎。独立的 C++ 物理核心未在此包中运行。
+六个载体为设备模型，手持与背包未包含操作员。机器人使用简化刚体动力学。
+新增场景采用合成网格，反射率未经过传感器实测标定。
+模型来源见 site/assets/sites/ATTRIBUTION.md 和 site/assets/carriers/ATTRIBUTION.md。
+项目源码与更新 https://github.com/Hsief/FMCW-simulator/tree/main
 代码许可见 LICENSE。Bistro 街区由 Amazon Lumberyard 提供，采用 CC BY 4.0 许可。
 衍生作品及署名详见 site/assets/bistro/ATTRIBUTION.md。Poly Haven 资产的 CC0 清单见 manifest.json。
 """
@@ -101,6 +113,10 @@ def package(site: Path, output: Path) -> None:
                     archive.writestr(ZipInfo(name), file.read_bytes(), compress_type=ZIP_DEFLATED)
         with ZipFile(path) as archive:
             archive.getinfo("site/assets/bistro/ATTRIBUTION.md")
+            for model in ("rover", "scanner", "pack", "quadruped", "wagon", "hex"):
+                archive.getinfo(f"site/assets/carriers/{model}.glb")
+            for site_id in ("P02_Garage", "W01_Logistics", "C03_Freight"):
+                archive.getinfo(f"site/assets/sites/{site_id}.glb")
             corrupt = archive.testzip()
             if corrupt:
                 raise ValueError(f"CRC failure: {corrupt}")

@@ -9,6 +9,7 @@
 
 import { hashCanonicalRecords } from './observationHash';
 import { evaluateFrame, summarizeSequence } from './evaluation';
+import { builtInAssetId, isModeledSite } from './modeledSites';
 import { SeededRandom } from './math';
 import {
   EgoTrajectoryController,
@@ -64,11 +65,17 @@ export interface LockedObservationSequence {
 
 /** Generate shared observations; full canonical records are hashed without numeric rounding. */
 export function generateLockedObservationSequence(spec: BatchRunSpec, sceneObject?: SceneObject): LockedObservationSequence {
-  const bistro = spec.scenePreset === 'bistro_exterior';
-  if (bistro && (!sceneObject?.triMeshData || sceneObject.triMeshData.vertices.length < 9 || sceneObject.triMeshData.indices.length < 3)) {
-    throw new Error('Bistro batch execution requires its loaded triangle mesh. Load the scene asset before starting the worker.');
-  }
   const meta = WORLD_PRESET_META[spec.scenePreset];
+  const modeled = isModeledSite(spec.scenePreset);
+  if (modeled) {
+    const mesh = sceneObject?.triMeshData;
+    if (!mesh || mesh.vertices.length < 9 || mesh.indices.length < 3) {
+      throw new Error(`${meta.nameEn} batch execution requires its loaded triangle mesh.`);
+    }
+    if (sceneObject?.importedAssetId && sceneObject.importedAssetId !== builtInAssetId(spec.scenePreset)) {
+      throw new Error(`${meta.nameEn} received the wrong scene mesh (${sceneObject.importedAssetId}).`);
+    }
+  }
   const dims = { ...meta.defaultDims, ...(spec.worldDims ?? {}) };
   const chunkMgr = new WorldChunkManager(spec.scenePreset, spec.seed, dims);
   const dynamicActors = buildDynamicActorsForPreset(spec.scenePreset, dims);
@@ -119,8 +126,8 @@ export function generateLockedObservationSequence(spec: BatchRunSpec, sceneObjec
       egoTruthAtStart: truth,
       trajectoryController: controller,
       egoConfig: spec.egoConfig,
-      sceneObjects: bistro ? [sceneObject!, ...dynamicActors] : [...chunkStatic, ...dynamicActors],
-      disableFlatGround: bistro,
+      sceneObjects: modeled ? [sceneObject!, ...dynamicActors] : [...chunkStatic, ...dynamicActors],
+      disableFlatGround: modeled,
       lidarConfig: spec.lidarConfig,
       rng,
       terrainPreset: spec.scenePreset,

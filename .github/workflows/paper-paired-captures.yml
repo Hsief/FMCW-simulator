@@ -1,0 +1,43 @@
+name: Matched Scene and Point Cloud Captures
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Build FMCW-Sim with real scene assets
+        run: |
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run build
+      - name: Install headless Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --package-lock=false playwright
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Capture paired scene/cloud views from identical simulator state
+        env:
+          FMCW_PREVIEW_URL: http://127.0.0.1:4173/
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          bun run preview --port 4173 --host 127.0.0.1 --strictPort > /tmp/preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused "$FMCW_PREVIEW_URL" -o /dev/null
+          node scripts/capture_paper_pairs.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fmcw-paired-scene-pointcloud
+          path: paper_pairs/
+          retention-days: 14

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { buildBatchSpecsFromTemplate, EXPERIMENT_TEMPLATES } from '../core/experimentRunner';
 import { alignTrajectoryPositions } from '../core/evaluation';
-import { loadBistroAsset } from '../core/bistroAsset';
+import { isModeledSite, loadModeledSite } from '../core/modeledSites';
 import { createDefaultEgoConfig } from '../core/scenes';
 import { exportBatchResultsCsv, triggerTextDownload } from '../core/export';
 import { SLAM_ALGORITHM_LIST } from '../core/slam/algorithms';
@@ -133,18 +133,19 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
       alignmentMode,
     });
 
-    let bistroObject: SceneObject | undefined;
+    const sceneMeshes: Partial<Record<ScenePresetId, SceneObject>> = {};
     let worker: Worker;
     try {
       // Some templates pin a different scene regardless of the chooser. Only load if needed by an actual spec.
-      if (specs.some((spec) => spec.scenePreset === 'bistro_exterior')) {
-        setProgressText('正在加载 Bistro 场景三角网格…');
-        const asset = await loadBistroAsset((label) => {
+      for (const id of new Set(specs.map(spec => spec.scenePreset).filter(isModeledSite))) {
+        const name = WORLD_PRESET_META[id].nameZh;
+        setProgressText(`正在加载 ${name} 场景三角网格…`);
+        const asset = await loadModeledSite(id, label => {
           if (generation === runGeneration.current) setProgressText(label);
         });
         if (generation !== runGeneration.current) return;
-        bistroObject = asset.object;
-        if (!bistroObject?.triMeshData) throw new Error('Bistro 场景缺少可测量三角网格，已中止批量实验。');
+        if (!asset.object.triMeshData) throw new Error(`${name} 缺少可测量三角网格，已中止批量实验。`);
+        sceneMeshes[id] = asset.object;
       }
       worker = new Worker(new URL('../workers/batchExperiment.worker.ts', import.meta.url), { type: 'module' });
     } catch (error) {
@@ -186,7 +187,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
     };
 
     try {
-      const request: BatchWorkerRequest = { type: 'run_batch', specs, bistroObject };
+      const request: BatchWorkerRequest = { type: 'run_batch', specs, sceneMeshes };
       // One structured clone per suite. Do not transfer: the viewport/physics still use the same mesh buffers.
       worker.postMessage(request);
     } catch (error) {

@@ -1,0 +1,10 @@
+study,source,near,far,lag,near_corr,far_corr,lag_corr,tail_rate
+original,real,.8239,.0718,.7935,.5836,-.0552,.5491,.0753
+original,conditional,.0000,.0013,.0022,.0023,.0006,.0021,.0005
+original,block,.8409,.0770,.5459,.6860,.0302,.2745,.0443
+original,spatial_shuffle,.1738,.1710,.1305,.1114,.1090,.0583,.0443
+original,global_shuffle,.0441,.0436,.0441,.0008,-.0001,.0004,.0443
+matched,real,.6886,.0313,.6642,.4864,-.0505,.4395,.0488
+matched,matched2,.4146,.0032,.3137,.1416,-.0018,.0667,.0079
+matched,matched4,.6146,.0288,.4314,.4688,-.0303,.2927,.0437
+matched,matched4_spatial,.0524,.0531,.0496,.0135,.0138,.0096,.0437
