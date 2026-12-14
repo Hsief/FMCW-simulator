@@ -1,0 +1,33 @@
+{
+  "commit": "d89cdc094796e3dd9cc7d5b975b7f3909c1aa12f",
+  "node": "v24.24.0",
+  "locked_sequence_sha256": "sha256:f53fa47b5dc6dce69ea284dc31ae0985a78e42ea65ae4ffdf9e1d32311fc9b8e",
+  "observations": 359458,
+  "dense_points": 337638,
+  "preview_points": 38037,
+  "single_scan_index": 45,
+  "single_scan_points": 3843,
+  "sha256": {
+    "map.bin": "8a5d19756921a7fe308cc689a97ae08afe64bf199c7f2196289021157f1d7643",
+    "sparse.bin": "224d19a83395149a3ab3f5573bcf046ef431f01f83bea17726f7320d38ae96fb",
+    "single.bin": "7c7474293419ec87f947eb9d8b878335f8be138b970d73765aaca88887a772b7",
+    "map-preview.ply": "26d60b113ae469d4e29ef40124cd4fd56fb1ac48a1ce858c17dee2ba5a353ac6",
+    "trajectory.json": "832492a31cde8c6962c845684e5a4336c460fb74ba1c991ebd154f50c6cf895e",
+    "replay.ts": "16e6ea7f494d6b50eed2e94609c0a83e2be3d5e56a2530b731d031ee0efa4fff",
+    "render.py": "216a21c1da41c729580d57a4f9de1354a5f2d9e6bbae18a662b92858ad8433d0",
+    "map-doppler.bin": "e1a97b21fe108352b4b06de97bc6cf5696fb308e6cbdc31ecfecf189228663b9",
+    "single-doppler.bin": "a124d7253e7799a96651f44d39fdfa71313068049024c62b2475ce67ab755b21",
+    "sparse-doppler.bin": "9dc1efff53a9311e70760777b2f704bdcc98bee863a38357ae55ccd62a7dfad2",
+    "preview.jpg": "67d2d931862cfb955ada29c086c65dd67d0b9b07d2e74939f0682162ebc5c1ee"
+  },
+  "color": {
+    "field": "raw signed radial velocity at acquisition",
+    "unit": "m/s",
+    "shared_range": [
+      -12,
+      12
+    ],
+    "world_vectors": false,
+    "points_outside_range": 0
+  }
+}
