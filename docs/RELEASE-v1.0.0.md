@@ -1,6 +1,6 @@
 # FMCW-Sim v1.0.0
 
-[Open the simulator](https://hsief.github.io/FMCW-simulator/) · [Source on main](https://github.com/Hsief/FMCW-simulator/tree/main) · [Algorithm instructions](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/README.md) · [Manuscript](https://github.com/Hsief/FMCW-simulator/tree/v1.0.0/paper/v20)
+[Open the simulator](https://hsief.github.io/FMCW-simulator/) · [Source on main](https://github.com/Hsief/FMCW-simulator/tree/main) · [Algorithm instructions](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/README.md) · [Interactive user manual](https://hsief.github.io/FMCW-simulator/tutorial/)
 
 ## Unified version
 
@@ -23,8 +23,6 @@ The integrations produce estimated TUM trajectories and accumulated PLY maps. Th
 | `FMCW-Sim-Web.zip` | Standalone compiled web app; launch using Python without Node.js |
 | `FMCW-Sim-Integrations.zip` | Pinned upstream installation, adapters, bridge and native data converters |
 | `FMCW-Sim-Algorithm-Evidence.zip` | Actual upstream replay outputs, estimated maps and checks from this build |
-| `FMCW-Sim-SoftwareX-v20-EN.pdf`, `-CN.pdf` | Recompiled bilingual manuscript with synchronized main/release links |
-| `FMCW-Sim-SoftwareX-v20-Word.zip`, `-Source.zip` | Editable Word files and complete LaTeX sources |
 | `REVISION.txt`, `BUILD-SOURCES.txt`, `SHA256SUMS.txt` | Exact source revision, CI run and asset integrity |
 
 Extract the entire package. Windows: run `start.cmd`. Linux/WSL: `python3 start.py`. The generator is under `bin/`. Windows requires the Visual C++ x64 runtime; Linux targets the standard Ubuntu 22.04 runtime with `libgomp1` and `libstdc++6`. Python 3.11+ is needed for launchers and evaluation. The external algorithms have additional dependencies documented in `integrations/README.md`; the ROS algorithm runs on Linux/Docker.

@@ -10,7 +10,7 @@
 
 [Release v1.0.0](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) · [Open the workbench](https://hsief.github.io/FMCW-simulator/) · [CPU replay](benchmarks/README.md) · [Uninterrupted odometry](docs/paper/long/README.md) · [Evidence index](docs/paper/CLAIM_EVIDENCE_MATRIX.md)
 
-**Unified release** · [Run the Windows kit](docs/VERIFIED_KIT.zh-CN.md) · [Physical model](docs/CHIRPS.md) · [Reproduce the experiments](docs/p0/README.md) · [SoftwareX manuscript](paper/README.md)
+**Unified release** · [Run the Windows kit](docs/VERIFIED_KIT.zh-CN.md) · [Physical model](docs/CHIRPS.md) · [Reproduce the experiments](docs/p0/README.md) · [Interactive tutorial](https://hsief.github.io/FMCW-simulator/tutorial/)
 
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 

@@ -5,7 +5,7 @@
 - Distinguish browser, subprocess and offline ROS execution in the algorithm UI; enforce input compatibility and report actual artifacts.
 - Build Windows x64, Ubuntu 22.04 x86_64 and standalone browser packages from one revision.
 - Publish the main workbench at the root URL and redirect previous preview entry points.
-- Synchronize V20 manuscript source/version/documentation links and repair Word hyperlinks.
+- Provide a complete menu-based HTML tutorial, including installation, driving, research, parameters and real upstream replay.
 
 # Changes
 

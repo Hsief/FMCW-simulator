@@ -171,31 +171,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  paper:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install document build tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install --no-install-recommends -y texlive-publishers texlive-latex-extra texlive-fonts-recommended texlive-xetex texlive-science lmodern fonts-noto-cjk fonts-dejavu-core poppler-utils
-      - name: Compile synchronized English and Chinese manuscripts
-        run: bash paper/v20/build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-paper
-          path: paper/v20/dist/*
-          if-no-files-found: error
-          retention-days: 30
-
   publish:
-    needs: [binaries, upstream, fmcw-lio, paper]
+    needs: [binaries, upstream, fmcw-lio]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     permissions:

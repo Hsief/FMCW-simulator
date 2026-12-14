@@ -1,4 +1,0 @@
-FMCW-Sim evaluates visibility and surface motion at each laser firing time.
-An independent implementation reconstructed 1,233,664 emissions.
-Paired odometry trials expose different translation and rotation responses.
-Shuffling residuals among rays changes velocity estimates at fixed histograms.
