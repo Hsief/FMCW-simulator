@@ -871,7 +871,7 @@ export default function App() {
         ...(motionCaptureMode ? { cameraMode: 'lidar_view', showLiveScan: true,
           showAccumulatedMap: false, showGtTrajectory: false, showEstTrajectory: false,
           showSensorFrustum: false, showContactPoints: false, showDynamicVectors: false,
-          colorMode: 'doppler', pointSize: 0.26 } as Partial<ViewportLayers> : {}),
+          colorMode: 'doppler', pointSize: 0.52 } as Partial<ViewportLayers> : {}),
       }));
     })().catch((err) => {
       setSceneLoading(null);
