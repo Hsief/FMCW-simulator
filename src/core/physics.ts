@@ -14,6 +14,7 @@
  *    unloaded colliders.
  */
 
+import { sampleTrack } from './timedTrack';
 import { hillRoute, isHillSite } from './hillSites';
 import { sampleUrbanRoute } from './urbanTraffic';
 import { isXLSite, XL_SITES } from './xlSites';
@@ -632,8 +633,9 @@ export class PhysicsWorldManager {
         : 5);
 
     // A scripted actor can deflect the ego vehicle but is not deflected
-    // by it. User-authored dynamic actors retain their force controller.
-    const scripted = obj.motionPattern === 'urban_route' && obj.urbanRoute;
+    // by it. Other dynamic actors retain their force controller.
+    const scripted = (obj.motionPattern === 'urban_route' && obj.urbanRoute) ||
+      (obj.motionPattern === 'timed_track' && obj.timedTrack);
     const bodyDesc = (scripted ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic())
       .setTranslation(center.x, center.y, center.z + (scripted || obj.kind === 'drone' ? 0 : .05))
       .setRotation(q)
@@ -996,8 +998,11 @@ export class PhysicsWorldManager {
   private applyDynamicTrafficForces(): void {
     for (const rec of this.dynamicActors.values()) {
       const { body, obj, baseSpeed, startPos, patrolRange } = rec;
-      if (obj.motionPattern === 'urban_route' && obj.urbanRoute) {
-        const { pose } = sampleUrbanRoute(obj.urbanRoute, this.simTime + this.fixedDt);
+      const track = obj.motionPattern === 'timed_track' && obj.timedTrack;
+      const route = obj.motionPattern === 'urban_route' && obj.urbanRoute;
+      if (track || route) {
+        const { pose } = track ? sampleTrack(track, this.simTime + this.fixedDt)
+          : sampleUrbanRoute(obj.urbanRoute!, this.simTime + this.fixedDt);
         body.setNextKinematicTranslation({ ...pose.position, z: pose.position.z + rec.halfExtents.z });
         body.setNextKinematicRotation(pose.quaternion);
         continue;
@@ -1258,7 +1263,9 @@ export class PhysicsWorldManager {
       // SceneObject pivot is grounded bottom-center; body CoM is at +halfHeight
       // Rapier derives kinematic speeds by differencing float32 positions;
       // use the prescribed derivative for Doppler, not that quantized delta.
-      const script = rec.obj.motionPattern === 'urban_route' && rec.obj.urbanRoute
+      const script = rec.obj.motionPattern === 'timed_track' && rec.obj.timedTrack
+        ? sampleTrack(rec.obj.timedTrack, this.simTime)
+        : rec.obj.motionPattern === 'urban_route' && rec.obj.urbanRoute
         ? sampleUrbanRoute(rec.obj.urbanRoute, this.simTime) : undefined;
       const bottomOffset = rec.obj.kind === 'drone' ? 0 : rec.halfExtents.z;
       const upVec = quatRotateVec(q, { x: 0, y: 0, z: bottomOffset });

@@ -79,6 +79,7 @@ export type ObjectKind =
   | 'custom_mesh';
 
 export type MotionPattern =
+  | 'timed_track'
   | 'urban_route'
   | 'static'
   | 'constant_velocity'
@@ -164,6 +165,7 @@ export interface SceneObject {
   color: string;
   reflectivity: number;
   motionPattern: MotionPattern;
+  timedTrack?: import('./timedTrack').Track;
   urbanRoute?: import('./urbanTraffic').UrbanRoute;
   velocity: Vec3;
   acceleration?: Vec3;
@@ -437,6 +439,8 @@ export interface ImuSample {
 }
 
 export interface GroundTruthState {
+  /** Recorded actor states at the scan timestamp, never passed to estimators. */
+  dynamicObjectsSnapshot?: Pick<ObjectStateAtTime,'id'|'pose'|'linearVelocityWorld'|'angularVelocityWorld'>[];
   frameIndex: number;
   timestamp: number;
   pose: Pose6D;           // World-frame LiDAR optical center pose T_WL
@@ -792,6 +796,7 @@ export interface ManagedDataset {
   calibration?: Partial<SensorCalibration>;
   provenance?: 'synthetic' | 'imported' | 'recorded_simulation' | 'derived';
   recordingConfig?: {
+    timedActors?: Pick<SceneObject, 'id' | 'name' | 'kind' | 'timedTrack'>[];
     scenePreset?: ScenePresetId;
     seed?: number;
     lidarConfig?: FmcwLidarConfig;

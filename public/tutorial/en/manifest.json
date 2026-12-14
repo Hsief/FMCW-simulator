@@ -43,10 +43,10 @@
       "id": "ch-world",
       "title": "Scenes and Carriers",
       "source": "04-world.md",
-      "sections": 7,
+      "sections": 8,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "80cb03d3fd72f57aa91dc86c89b391c52b3a1ca74d292926fa390d8dbdcd9907"
+      "sourceSha256": "961484cd47ca901da77279deb8034453c5fd081f5f3c36a1216ef8e69e8e1310"
     },
     {
       "id": "ch-sensors",

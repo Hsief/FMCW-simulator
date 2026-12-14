@@ -10,6 +10,7 @@
  * - Terrain-conforming elevation & pitch/roll on 10km×10km mountain/forest worlds
  */
 
+import { sampleTrack } from './timedTrack';
 import { CARRIER_PRESETS, switchCarrier } from './carriers';
 import { attachRoute, sampleUrbanRoute } from './urbanTraffic';
 import { isHillSite } from './hillSites';
@@ -571,6 +572,11 @@ export function evaluateObjectStateAtTime(
       colliders: obj.colliders,
       ...meshMeta,
     };
+  }
+
+  if (obj.motionPattern === 'timed_track' && obj.timedTrack) {
+    return { id: obj.id, isDynamic: true, ...sampleTrack(obj.timedTrack, t),
+      colliders: obj.colliders, ...meshMeta };
   }
 
   if (obj.motionPattern === 'urban_route' && obj.urbanRoute) {

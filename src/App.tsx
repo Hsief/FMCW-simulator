@@ -1,3 +1,5 @@
+import { SceneLibrary } from './components/SceneLibrary';
+import type { ProjectSnapshotFile } from './core/export';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { StudioTools, ResizeGrip } from './components/StudioTools';
@@ -177,6 +179,7 @@ export default function App() {
   const [experimentMode, setExperimentMode] = useState<ExperimentMode>('synthetic_sim');
 
   // World & Sensor configurations
+  const [sceneName,setSceneName] = useState('');
   const [scenePreset, setScenePreset] = useState<ScenePresetId>(INITIAL_PRESET);
   const [worldDims, setWorldDims] = useState<WorldDimensionsConfig>({ ...WORLD_PRESET_META[INITIAL_PRESET].defaultDims });
   const [seed, setSeed] = useState<number>(2026);
@@ -462,7 +465,11 @@ export default function App() {
       referenceVelocityWorld: sourceFrame ? sourceFrame.referenceVelocityWorld : frame.gtQuality === 'no_gt' ? undefined : frame.truth.velocityWorld,
       estimatedPose: frame.slamOutput.pose,
       gtQuality: frame.gtQuality,
-      groundTruthState: sourceFrame ? sourceFrame.groundTruthState : frame.gtQuality === 'exact_gt' ? frame.truth : undefined,
+      groundTruthState: sourceFrame ? sourceFrame.groundTruthState : frame.gtQuality === 'exact_gt' ? {
+        ...frame.truth,
+        dynamicObjectsSnapshot: frame.dynamicObjectsSnapshot.map(({id,pose,linearVelocityWorld,angularVelocityWorld}) =>
+          ({id,pose,linearVelocityWorld,angularVelocityWorld})),
+      } : undefined,
       truthLabels: sourceFrame ? sourceFrame.truthLabels : frame.gtQuality === 'exact_gt' ? frame.scanTruth : undefined,
     };
     const buffer = recordedDriveBufferRef.current;
@@ -1116,6 +1123,8 @@ export default function App() {
           hasDoppler: lidarConfig.modality !== 'tof', hasPerPointTimestamp: lidarConfig.enablePerPointTimestamp, hasRing: true }),
         calibration: source?.calibration ?? imuSimRef.current.getNominalCalibration(lidarConfig.scanRateHz, lidarConfig.dopplerSignConvention),
         recordingConfig: source ? source.recordingConfig : { scenePreset, seed, lidarConfig: { ...lidarConfig },
+          timedActors: customObjects.filter(o=>o.motionPattern==='timed_track')
+            .map(({id,name,kind,timedTrack})=>({id,name,kind,timedTrack})),
           imuConfig: { ...imuConfig }, egoConfig: { ...egoConfig } },
       };
       recordedDriveBufferRef.current = [];
@@ -1175,7 +1184,7 @@ export default function App() {
       recordingTransitionRef.current = false;
       setRecordingSaving(false);
     }
-  }, [recordingSaving, scenePreset, seed, lidarConfig, imuConfig, egoConfig, experimentMode, activeDataset,
+  }, [recordingSaving, customObjects, scenePreset, seed, lidarConfig, imuConfig, egoConfig, experimentMode, activeDataset,
     handleToggleDrivingMode, buildRecordingSnapshot, refreshStoredDatasets, appendLog, locale]);
 
   const getExportDataset = useCallback((): ManagedDataset => {
@@ -1543,7 +1552,7 @@ export default function App() {
         imuSamples,
         slamOutput: out,
         evaluation: ev,
-        dynamicObjectsSnapshot: dynStates,
+        dynamicObjectsSnapshot: scanRes.dynamicStatesAtFrame,
         gtQuality: 'exact_gt',
       };
 
@@ -1765,6 +1774,7 @@ export default function App() {
       showAccumulatedMap: appModeRef.current !== 'play' || !isModeledSite(preset),
     }));
     setScenePreset(preset);
+    setSceneName('');
     setWorldDims(dims);
     setCustomObjects(newActors);
     setSelectedObjectId(null);
@@ -1832,6 +1842,7 @@ export default function App() {
       const dims = { ...meta.defaultDims };
       const actors = buildDynamicActorsForPreset(def.scenePreset, dims);
       const nextEgo = switchCarrier(createDefaultEgoConfig(def.scenePreset), def.carrierType, def.scenePreset);
+      setSceneName('');
       setScenePreset(def.scenePreset);
       setWorldDims(dims);
       setCustomObjects(actors);
@@ -1963,7 +1974,9 @@ export default function App() {
     const orig = customObjects.find((o) => o.id === id);
     if (!orig) return;
     const dup: SceneObject = {
+      // Keep copied tracks independent and displace every key, not only the initial pose.
       ...orig,
+      timedTrack: orig.timedTrack?.map(p=>({...p,x:p.x+5,y:p.y+4})),
       id: nextObjectId(orig.kind),
       name: `${orig.name} (副本)`,
       position: { x: orig.position.x + 5, y: orig.position.y + 4, z: orig.position.z },
@@ -1977,8 +1990,9 @@ export default function App() {
     if (selectedObjectId === id) setSelectedObjectId(null);
   };
 
-  const handleSaveProject = () => {
-    const json = exportProjectSnapshotJson({
+  const projectSnapshot = (): ProjectSnapshotFile => ({
+      sceneName,
+      driveRoute: {waypoints:routeWaypoints, closed:routeClosedLoop, speed:routeTargetSpeedMps},
       schemaVersion: '2.1',
       savedAt: new Date().toISOString(),
       experimentMode,
@@ -1995,21 +2009,32 @@ export default function App() {
       algorithmId,
       slamParams,
     });
+  const handleSaveProject = () => {
+    const json = exportProjectSnapshotJson(projectSnapshot());
     triggerTextDownload(`fmcw_studio_${scenePreset}_seed${seed}.fmcwproj.json`, json, 'application/json');
     appendLog('info', `已导出工程快照 .fmcwproj.json (v2.1)`);
   };
 
-  const handleLoadProjectFile = async (file: File) => {
-    try {
+  const applyProject = async (snap: ProjectSnapshotFile) => {
       if (isRecordingDriveRef.current || recordingTransitionRef.current) throw new Error('请先完成当前录制。');
-      const snap = parseProjectSnapshotJson(await file.text());
       const restoredObjects = await prepareSceneObjects(snap.scenePreset, snap.customSceneObjects ?? []);
       if (!restoredObjects) return;
+      setSelectedObjectId(null);
+      setActiveChallenge(null);
+      setActiveView('workbench');
+      setSceneName(snap.sceneName ?? '');
+      generatedHillRoute.current = false;
+      setRouteWaypoints(snap.driveRoute?.waypoints ?? []);
+      setRouteClosedLoop(snap.driveRoute?.closed ?? false);
+      setRoutePickMode(false);
+      setRouteAutopilotActive(false);
+      setRouteActiveIdx(0);
+      setRouteCompleted(false);
       setExperimentMode(snap.experimentMode);
       setScenePreset(snap.scenePreset);
       if ((isPackagedSite(snap.scenePreset) || isHillSite(snap.scenePreset))) setLayers(prev => ({ ...prev, cameraMode: 'third_person' }));
       setRouteDefaultAltM((isPackagedSite(snap.scenePreset) || isHillSite(snap.scenePreset)) ? spawnHeight('uav', snap.scenePreset) : 14);
-      setRouteTargetSpeedMps(snap.egoConfig.targetSpeed);
+      setRouteTargetSpeedMps(snap.driveRoute?.speed ?? snap.egoConfig.targetSpeed);
       setSeed(snap.seed);
       setWorldDims(snap.worldDims);
       if (snap.environment) setEnvironment(snap.environment);
@@ -2035,6 +2060,12 @@ export default function App() {
       if (appModeRef.current === 'play' || drivingModeRef.current) {
         await syncPhysicsWorldFromCurrentScene({ preset: snap.scenePreset, dims: snap.worldDims, objects: restoredObjects, carrier: snap.egoConfig.carrierType });
       }
+      appendLog('info', `已应用场景 ${snap.sceneName || snap.scenePreset}`);
+  };
+
+  const handleLoadProjectFile = async (file: File) => {
+    try {
+      await applyProject(parseProjectSnapshotJson(await file.text()));
       appendLog('info', `已恢复工程快照 ${file.name}`);
     } catch (err) {
       appendLog('error', `恢复项目失败：${err instanceof Error ? err.message : String(err)}`);
@@ -2242,7 +2273,11 @@ export default function App() {
     maxAbsDoppler: dopplerStats.maxAbs,
   };
 
-  const studio = <StudioTools locale={locale} frame={activeFrame?.frameIndex ?? 0} lidar={lidarConfig}
+  const studio = <>
+    <SceneLibrary locale={locale} locked={isRecordingDrive || recordingSaving}
+      snapshot={() => {setIsRunning(false); keysPressedRef.current.clear(); return projectSnapshot();}}
+      apply={applyProject}/>
+    <StudioTools locale={locale} frame={activeFrame?.frameIndex ?? 0} lidar={lidarConfig}
     seed={seed} scene={scenePreset} locked={isRecordingDrive || recordingSaving}
     pause={() => { setIsRunning(false); keysPressedRef.current.clear(); }}
     step={() => { setIsRunning(false); stepOneFrame(); }}
@@ -2252,7 +2287,7 @@ export default function App() {
     go={id=>{ if (!recordingTransitionRef.current && !isRecordingDriveRef.current) {
       if (appMode === 'play') void handleSwitchAppMode('research').then(()=>setActiveView(id));
       else setActiveView(id);
-    }}} />;
+    }}} /></>;
 
   // PLAY MODE: Clean Full-Screen Interactive 4D LiDAR Driving & Challenge Sandbox
   if (sceneLoading || sceneLoadError) {

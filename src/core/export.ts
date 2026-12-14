@@ -11,6 +11,7 @@
  *  - Full Project Snapshot Save & Restore (.fmcwproj.json)
  */
 
+import { validTrack } from './timedTrack';
 import { ImuSimulator } from './sensor';
 import { encodeLidarFrameBinary } from './bridgeClient';
 import { createRecordedDataset, serializeDatasetArchive } from './sequenceArchive';
@@ -243,6 +244,8 @@ export function exportBatchResultsCsv(results: BatchRunResult[]): string {
 export interface ProjectSnapshotFile {
   schemaVersion: '2.0' | '2.1';
   savedAt: string;
+  sceneName?: string;
+  driveRoute?: {waypoints:EgoMotionConfig['customWaypoints']; closed:boolean; speed:number};
   experimentMode: ExperimentMode;
   appMode?: 'play' | 'research';
   scenePreset: ScenePresetId;
@@ -267,6 +270,8 @@ export function parseProjectSnapshotJson(text: string): ProjectSnapshotFile {
   if (!parsed || !parsed.scenePreset || !parsed.lidarConfig || !parsed.egoConfig) {
     throw new Error('Invalid .fmcwproj.json project file structure');
   }
+  if (parsed.customSceneObjects?.some(o => o.motionPattern === 'timed_track' &&
+      (!o.timedTrack || !validTrack(o.timedTrack)))) throw new Error('Invalid timed trajectory');
   return parsed;
 }
 
