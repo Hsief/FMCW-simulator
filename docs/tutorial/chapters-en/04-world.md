@@ -87,6 +87,16 @@ In Play mode, the top **Day/Dusk/Night (白天/黄昏/夜间)** control cycles l
 The Research viewport offers **Low / Medium / High / Ultra (低画质 / 中画质 / 高画质 / 极致)**, with High as the default. These settings adjust display cost rather than physical LiDAR scan parameters. If performance is insufficient, first reduce render quality and visible layers; then reduce scan samples or use single-step execution according to the experimental objective. Render FPS is not the simulated scan rate. Mouse dragging changes the scene view, and camera modes change follow/orbit behavior; neither applies motion to the carrier.
 
 
+### 4.6 Urban traffic corridor in the browser
+
+In addition to the 21 base presets listed in Section 4.1, the web application offers **XL · Large sites → Urban traffic corridor** (`urbanTraffic`). This browser-only preset uses the 2 km × 1 km synthetic road network of `urban_xl`. It adds 76 vehicles in two-way traffic and 80 pedestrians on the sidewalks. These are scene totals, not the number visible in a scan. Actors follow prescribed paths and do not yield to the sensor vehicle.
+
+1. In Play mode, select the corridor and an FMCW LiDAR. Choose **Rec** before an intersection, drive with **W/A/S/D**, and select **Stop** after several scans.
+2. Select **Save → Save Full 4D Sequence** to download the `.fmcw4d.json` archive. Replay the same file when comparing algorithms.
+3. Evaluate localization against `referencePose`. For perception, pair each `points[i]` with `truthLabels[i]` before filtering and use `objectId` to group visible returns by instance. Keep reference poses and labels out of algorithm inputs.
+
+See [Urban traffic: recording and evaluation](https://github.com/Hsief/FMCW-simulator/blob/main/docs/URBAN_RESEARCH.md) for an archive check, motion controls, sensor comparisons and tracking evaluation.
+
 [S01]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx
 [S02]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/docs/RELEASE-v1.0.0.md
 [S03]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/scripts/package_release.py

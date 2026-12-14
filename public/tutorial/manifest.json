@@ -43,10 +43,10 @@
       "id": "ch-world",
       "title": "场景与载体",
       "source": "04-world.md",
-      "sections": 6,
+      "sections": 7,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "5dbf2ed5ddac1170181e729218e4b5a584f56b97efcaa080f10433e18bc783f9"
+      "sourceSha256": "4f39743a8a9a9a6c80b9fab979e9436e349daee5af6e0225577ce2097dc54348"
     },
     {
       "id": "ch-sensors",

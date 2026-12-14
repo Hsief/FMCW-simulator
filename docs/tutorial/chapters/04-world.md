@@ -86,6 +86,16 @@
 
 科研视口的 **低画质 / 中画质 / 高画质 / 极致** 默认高画质，调整显示开销；它不更改 LiDAR 的物理扫描参数。性能不够时先降低画质、减少显示层，再按实验目的减少扫描样本或使用单步；不应将渲染 FPS 等同于模拟扫描率。鼠标拖动可查看场景，选择不同相机模式会改变跟随/轨道行为；不会给载体施加运动。
 
+### 4.6 浏览器版都市交通走廊
+
+除第 4.1 节列出的 21 个基础预设外，网页版还可通过 **XL · 大场景 → 都市交通走廊**（`urbanTraffic`）进入动态场景。该预设仅适用于浏览器版，沿用 `urban_xl` 的 2 km × 1 km 合成城市路网，加入双向行驶的 76 辆车和沿人行道往返的 80 名行人。这些数字是全场景总数，不是单帧可见目标数。交通参与者沿预设轨迹运动，不会主动避让自车。
+
+1. 在游玩模式中选择该场景和 FMCW 激光雷达。在进入路口前单击**采集**，使用 **W/A/S/D** 驾驶，连续扫描数帧后单击**停止**。
+2. 选择**保存 → 保存完整 4D 序列数据集**，下载 `.fmcw4d.json` 归档。比较不同算法时，回放同一份文件。
+3. 评价定位结果时，以 `referencePose` 为参考。评价感知结果时，在筛选点云之前将 `points[i]` 与 `truthLabels[i]` 配对，按 `objectId` 汇总各实例的可见回波。参考位姿和标签不作为待测算法的输入。
+
+归档检查示例、目标运动设置、传感器对比和跟踪评价方法见[都市交通走廊：数据采集与算法验证](https://github.com/Hsief/FMCW-simulator/blob/main/docs/URBAN_RESEARCH.zh-CN.md)。
+
 [S01]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/App.tsx
 [S02]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/docs/RELEASE-v1.0.0.md
 [S03]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/scripts/package_release.py
