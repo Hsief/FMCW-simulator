@@ -1,5 +1,9 @@
 # Data recording, browser storage, and portable archives
 
+## Before you export
+
+For replay, download the **complete sequence**, then reimport it and check that its frame count is nonzero. Save a project configuration separately if you need to reproduce settings. For external evaluation, decide which observations and nominal calibration the estimator needs; retain any reference poses and labels separately rather than treating the full archive as an observation-only bundle. For the native generator, select the [observation-only export](../validation/BLIND.md) instead of passing the entire native output directory. See the [step-by-step experiment workflow](EXPERIMENT_WORKFLOW.md) and [中文说明](EXPERIMENT_WORKFLOW.zh-CN.md).
+
 ## Where the web version saves data
 
 The web application has three distinct locations:
