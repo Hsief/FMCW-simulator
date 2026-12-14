@@ -1,4 +1,8 @@
-[**User Manual**](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) · [中文使用手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html)
+<p align="center">
+  <a href="https://hsief.github.io/FMCW-simulator/tutorial/en/index.html"><img src="docs/media/manual-en.svg" alt="English user manual (HTML)" width="201" height="46" /></a>
+  &nbsp;
+  <a href="https://hsief.github.io/FMCW-simulator/tutorial/index.html"><img src="docs/media/manual-zh.svg" alt="中文使用手册（HTML）" width="190" height="46" /></a>
+</p>
 
 <div align="center">
 

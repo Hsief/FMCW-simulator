@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="46" viewBox="0 0 190 46" role="img" aria-labelledby="title">
+<title id="title">中文使用手册（HTML）</title>
+<defs><linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#10354a"/><stop offset="1" stop-color="#0b2437"/></linearGradient></defs>
+<rect x=".5" y=".5" width="189" height="45" rx="11" fill="url(#bg)" stroke="#16829a"/>
+<rect x="10" y="9" width="28" height="28" rx="7" fill="#22d3ee" fill-opacity=".12"/>
+<g transform="translate(16 15)" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-linejoin="round"><path d="M8 2C5 .4 2.6.4 0 1.5v12c2.7-1.1 5.2-1.1 8 .5 2.8-1.6 5.3-1.6 8-.5v-12c-2.6-1.1-5-.9-8 .5z"/><path d="M8 2v12"/></g>
+<text x="46" y="28.5" fill="#f8fafc" font-family="system-ui,Segoe UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,sans-serif" font-size="14.5" font-weight="700">中文使用手册</text>
+<rect x="144" y="14" width="35" height="18" rx="4" fill="#22d3ee" fill-opacity=".13"/>
+<text x="161.5" y="26.5" fill="#22d3ee" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="9" font-weight="700" letter-spacing=".5">HTML</text>
+</svg>
