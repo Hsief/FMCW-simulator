@@ -1,8 +1,42 @@
+<div align="center">
+
+<img src="docs/media/logo.svg" alt="FMCW-Sim Logo" width="108" height="108" />
+
+<br />
+
+<img src="docs/media/banner.svg" alt="FMCW-Sim Banner" width="100%" />
+
 # FMCW-Sim
+
+### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
 **交互式 FMCW 激光雷达仿真与里程计研究工作台。** 驾驶或飞行搭载传感器的平台，观察距离与带符号径向速度，录制序列、比较扫描方式，并将观测送入参考算法或真实上游估计器。
 
-[English](README.md) · **简体中文**
+<p>
+  <a href="https://hsief.github.io/FMCW-simulator/">
+    <img src="https://img.shields.io/badge/%E2%96%B6%20LAUNCH%20SIMULATOR-%E7%AB%8B%E5%8D%B3%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-06B6D4?style=for-the-badge&logo=webgl&logoColor=white" alt="立即在线体验 FMCW-Sim" height="36" />
+  </a>
+</p>
+
+<sub>无需安装 · 无需注册 · 无需 API Key · GitHub Pages 自动构建部署</sub>
+
+<p>
+  <a href="https://github.com/Hsief/FMCW-simulator/stargazers"><img src="https://img.shields.io/github/stars/Hsief/FMCW-simulator?style=flat-square&color=22D3EE" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Hsief/FMCW-simulator/network/members"><img src="https://img.shields.io/github/forks/Hsief/FMCW-simulator?style=flat-square&color=38BDF8" alt="GitHub Forks" /></a>
+  <a href="https://github.com/Hsief/FMCW-simulator/issues"><img src="https://img.shields.io/github/issues/Hsief/FMCW-simulator?style=flat-square&color=F97316" alt="GitHub Issues" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Three.js-PBR-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+  <img src="https://img.shields.io/badge/Rapier3D-120Hz%20CCD-F97316?style=flat-square" alt="Rapier3D" />
+  <img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+</p>
+
+<p>
+  <a href="README.md"><strong>English</strong></a> | <strong>简体中文</strong>
+</p>
+
+<p><a href="#启动工作台"><strong>安装</strong></a> · <a href="#第一次驾驶与采集"><strong>驾驶与采集</strong></a> · <a href="https://hsief.github.io/FMCW-simulator/tutorial/index.html"><strong>使用手册</strong></a> · <a href="https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0"><strong>v1.0.0 发布版</strong></a></p>
+
+</div>
 
 ## 从这里开始
 

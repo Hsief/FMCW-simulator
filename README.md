@@ -1,8 +1,42 @@
+<div align="center">
+
+<img src="docs/media/logo.svg" alt="FMCW-Sim Logo" width="108" height="108" />
+
+<br />
+
+<img src="docs/media/banner.svg" alt="FMCW-Sim Banner" width="100%" />
+
 # FMCW-Sim
+
+### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
 **An interactive FMCW LiDAR simulator and odometry research workbench.** Drive or fly a sensor platform, inspect range and signed radial velocity, record sequences, compare scanning patterns, and replay observations through reference or external estimators.
 
-**English** · [简体中文](README.zh-CN.md)
+<p>
+  <a href="https://hsief.github.io/FMCW-simulator/?lang=en">
+    <img src="https://img.shields.io/badge/%E2%96%B6%20LAUNCH%20SIMULATOR-Open%20Online%20Sandbox-06B6D4?style=for-the-badge&logo=webgl&logoColor=white" alt="Launch Online Simulator" height="36" />
+  </a>
+</p>
+
+<sub>Zero installation · Zero registration · Zero API keys · Automated GitHub Pages deployment</sub>
+
+<p>
+  <a href="https://github.com/Hsief/FMCW-simulator/stargazers"><img src="https://img.shields.io/github/stars/Hsief/FMCW-simulator?style=flat-square&color=22D3EE" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Hsief/FMCW-simulator/network/members"><img src="https://img.shields.io/github/forks/Hsief/FMCW-simulator?style=flat-square&color=38BDF8" alt="GitHub Forks" /></a>
+  <a href="https://github.com/Hsief/FMCW-simulator/issues"><img src="https://img.shields.io/github/issues/Hsief/FMCW-simulator?style=flat-square&color=F97316" alt="GitHub Issues" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Three.js-PBR-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+  <img src="https://img.shields.io/badge/Rapier3D-120Hz%20CCD-F97316?style=flat-square" alt="Rapier3D" />
+  <img src="https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+</p>
+
+<p>
+  <strong>English</strong> | <a href="README.zh-CN.md"><strong>简体中文</strong></a>
+</p>
+
+<p><a href="#run-the-workbench"><strong>Install</strong></a> · <a href="#your-first-drive-and-recording"><strong>First Drive</strong></a> · <a href="https://hsief.github.io/FMCW-simulator/tutorial/en/index.html"><strong>User Manual</strong></a> · <a href="https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0"><strong>Release v1.0.0</strong></a></p>
+
+</div>
 
 ## Start here
 
