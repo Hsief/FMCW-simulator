@@ -393,6 +393,8 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                   </div>
                 </div>
 
+                {selectedObject.motionPattern === 'timed_track' &&
+                  <p className="text-xs text-cyan-200">{locale==='zh'?'请在“我的场景”中编辑轨迹。':'Edit this path in My scenes.'}</p>}
                 {/* Position X/Y/Z */}
                 <div className="space-y-1">
                   <div className="text-[11px] text-slate-400">世界位置 (m)</div>
@@ -403,6 +405,7 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                         aria-label={`Position ${ax.toUpperCase()}`}
                         type="number"
                         step={0.5}
+                        disabled={selectedObject.motionPattern === 'timed_track'}
                         value={Number(selectedObject.position[ax].toFixed(2))}
                         onChange={(e) =>
                           onUpdateObject(selectedObject.id, {
@@ -445,7 +448,8 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                     <input
                       type="number"
                       step={5}
-                      value={Math.round((selectedObject.rotationEuler.z * 180) / Math.PI)}
+                      disabled={selectedObject.motionPattern === 'timed_track'}
+                        value={Math.round((selectedObject.rotationEuler.z * 180) / Math.PI)}
                       onChange={(e) =>
                         onUpdateObject(selectedObject.id, {
                           rotationEuler: { ...selectedObject.rotationEuler, z: (Number(e.target.value) * Math.PI) / 180 },
@@ -474,7 +478,8 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                     <span className="font-semibold text-amber-300">动态运动目标 (产生多普勒频移)</span>
                     <input
                       type="checkbox"
-                      checked={selectedObject.isDynamic}
+                      disabled={selectedObject.motionPattern === 'timed_track'}
+                        checked={selectedObject.isDynamic}
                       onChange={(e) =>
                         onUpdateObject(selectedObject.id, {
                           isDynamic: e.target.checked,
@@ -486,12 +491,14 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                   {selectedObject.isDynamic && (
                     <>
                       <select
+                        disabled={selectedObject.motionPattern === 'timed_track'}
                         value={selectedObject.motionPattern}
                         onChange={(e) =>
                           onUpdateObject(selectedObject.id, { motionPattern: e.target.value as MotionPattern })
                         }
                         className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                       >
+                        {selectedObject.timedTrack && <option value="timed_track">{locale === 'zh' ? '自定义轨迹' : 'Timed track'}</option>}
                         {selectedObject.urbanRoute && <option value="urban_route">{locale === 'zh' ? '城市预设轨迹' : 'Scripted urban route'}</option>}
                         <option value="constant_velocity">匀速直线</option>
                         <option value="ping_pong">往返巡逻 (Ping-Pong)</option>
@@ -505,7 +512,7 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                             <input
                               type="number"
                               step={0.5}
-                              disabled={selectedObject.motionPattern === 'urban_route'}
+                              disabled={selectedObject.motionPattern === 'urban_route' || selectedObject.motionPattern === 'timed_track'}
                               value={selectedObject.velocity[ax]}
                               onChange={(e) =>
                                 onUpdateObject(selectedObject.id, {

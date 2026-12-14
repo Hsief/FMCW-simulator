@@ -74,6 +74,15 @@ jobs:
             })().catch((err) => { console.error(err); process.exit(1); });
           "
           NODE_PATH="$RUNNER_TEMP/fmcw-playwright/node_modules" URBAN_CAPTURE="$RUNNER_TEMP/urban-traffic.png" node scripts/validate_urban.cjs
+          NODE_PATH="$RUNNER_TEMP/fmcw-playwright/node_modules" SCENE_CAPTURE="$RUNNER_TEMP/custom-scene.png" node scripts/validate_scene_library.cjs
+      - name: Retain custom scene editor capture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: custom-scene-editor
+          path: ${{ runner.temp }}/custom-scene.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Retain urban traffic WebGL capture
         if: always()
         uses: actions/upload-artifact@v4

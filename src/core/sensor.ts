@@ -631,8 +631,14 @@ export function simulateFmcwScan(params: {
   const staticObjs = sceneObjects.filter((o) => !o.isDynamic);
   const dynamicObjs = sceneObjects.filter((o) => o.isDynamic);
   const staticStates = staticObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
-  const dynamicStatesAtFrame =
-    physicsDynamicStates ??
+  // A physics frame can end between 120 Hz ticks. Sample authored tracks at
+  // the requested timestamp, including when a beam crosses a keyframe.
+  const scripted = new Map(dynamicObjs.filter(o => o.motionPattern === 'timed_track')
+    .map(o => [o.id, o]));
+  const dynamicStatesAtFrame = (scripted.size ? physicsDynamicStates?.map(state => {
+    const actor = scripted.get(state.id);
+    return actor ? evaluateObjectStateAtTime(actor, frameTimestamp) : state;
+  }) : physicsDynamicStates) ??
     dynamicObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
 
   // Bound scripted traffic for this scan, without dropping any truth states.
@@ -640,9 +646,10 @@ export function simulateFmcwScan(params: {
   // Enclose every rotation of the frame-start box in a sphere, then expand
   // by the maximum possible travel over one scan. Keep arbitrary edits.
   const corridor = terrainPreset === 'urbanTraffic' && dynamicObjs.every(
-    (o, i) => o.motionPattern === 'urban_route' && o.urbanRoute && o.id === dynamicStatesAtFrame[i]?.id
+    (o, i) => (o.motionPattern === 'timed_track' || (o.motionPattern === 'urban_route' && o.urbanRoute)) && o.id === dynamicStatesAtFrame[i]?.id
   ) && dynamicObjs.length === dynamicStatesAtFrame.length;
   const reach = corridor ? dynamicStatesAtFrame.map((state, i) => {
+    if (scripted.has(state.id)) return Infinity; // Arbitrary authored direction changes.
     const p = state.pose.position;
     const bounds = computeObjectWorldAabb(p, state.pose.quaternion, state.colliders,
       state.triMeshData, resolveMeshBvhForState(state));
@@ -687,6 +694,7 @@ export function simulateFmcwScan(params: {
       const state = dynamicStatesAtFrame[i];
       if (reach && Math.abs(state.pose.position.x - ego.pose.position.x) > reach[i]) continue;
       dynamicStates.push(dt === 0 ? state
+        : scripted.size && scripted.has(state.id) ? evaluateObjectStateAtTime(scripted.get(state.id)!, frameTimestamp + dt)
         : physicsDynamicStates ? extrapolatePhysicsObjectState(state, dt)
         : evaluateObjectStateAtTime(dynamicObjs[i], frameTimestamp + dt, terrainPreset, terrainAmpM));
     }
