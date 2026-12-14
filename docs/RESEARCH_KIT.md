@@ -1,5 +1,7 @@
 # Native experiment kit
 
+**Before a long run:** follow the [research workflow](EXPERIMENT_WORKFLOW.md) to check one archived return with standard Python, generate a small native dataset, and identify which files should go to the estimator. The checker and the native generator are separate steps. [中文科研流程](EXPERIMENT_WORKFLOW.zh-CN.md)
+
 The C++ command generates paired observations and references. The Python tools
 run fixed-orientation translation baselines and score them **after** estimation.
 These experiments test data contracts and estimators on synthetic trajectories.
