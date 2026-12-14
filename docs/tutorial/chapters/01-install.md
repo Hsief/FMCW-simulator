@@ -13,7 +13,7 @@
 | 为自己的主机安装上游算法 | `FMCW-Sim-Integrations.zip` 或完整源码 | Git、Python 3.11+ 和指定上游依赖；FMCW-LIO 另需 ROS1 Linux 环境 | 真实 DICP、Dynamic-ICP、FMCW-LIO 的适配、回放与地图输出 |
 | 修改代码或自建网站 | Git 源码 | Node.js 22.12+、Bun，或 npm；C++ 部分另装编译链 | 开发、测试、网页构建、原生编译 |
 
-发布资产从 [v1.1.0 Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0) 下载。文件名、源代码版本和完整性校验分别见 `README-RELEASE.txt`、`REVISION.txt`、`build.json` 与 `SHA256SUMS.txt`。上游依赖是可选安装项，未包含在浏览器执行环境中。
+发布资产从 [v1.0.0 Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) 下载。文件名、源代码版本和完整性校验分别见 `README-RELEASE.txt`、`REVISION.txt`、`build.json` 与 `SHA256SUMS.txt`。上游依赖是可选安装项，未包含在浏览器执行环境中。
 
 ### 1.2 Windows Release：从解压到打开网页
 
@@ -58,7 +58,7 @@ python3 start.py
 ```bash
 git clone https://github.com/Hsief/FMCW-simulator.git
 cd FMCW-simulator
-git checkout v1.1.0
+git checkout v1.0.0
 bun install --frozen-lockfile
 bun run assets:verify
 bun run dev

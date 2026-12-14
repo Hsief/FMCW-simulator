@@ -1,11 +1,11 @@
-# v1.1.0 — 2026-12-14
+# v1.0.0 — 2026-12-14
 
 - Add a dynamic urban traffic corridor with scripted vehicles and pedestrians.
 - Save named browser scenes, export and import projects, and edit actor trajectories.
 - Organize the bilingual documentation and provide reproducible mapping and multi-LiDAR examples.
 - Build the web application and offline packages from the same `main` revision.
 
-# v1.0.0 — 2026-12-14
+## Core platform and algorithm integrations
 
 - Consolidate the simulator, C++ physics core, release experiments and moving-platform Doppler figures on main.
 - Add genuine FMCW-LIO, Open3D Doppler-ICP and author Dynamic-ICP adapters with estimated trajectories and PLY maps.

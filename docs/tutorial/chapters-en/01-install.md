@@ -13,7 +13,7 @@
 | Install upstream algorithms on the local host | `FMCW-Sim-Integrations.zip` or the complete source tree | Git, Python 3.11+, and the specified upstream dependencies; FMCW-LIO additionally requires a Linux ROS1 environment | Adapters, replay, and map output for the actual DICP, Dynamic-ICP, and FMCW-LIO implementations |
 | Modify the code or host a website | Git source tree | Node.js 22.12+, Bun or npm; a separate compiler toolchain for C++ | Development, testing, web builds, and native compilation |
 
-Download release assets from the [v1.1.0 Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0). File names, source revisions, and integrity information are recorded in `README-RELEASE.txt`, `REVISION.txt`, `build.json`, and `SHA256SUMS.txt`. Upstream dependencies are optional installations. They are neither embedded in the browser nor packaged as a ROS environment running inside the web page.
+Download release assets from the [v1.0.0 Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0). File names, source revisions, and integrity information are recorded in `README-RELEASE.txt`, `REVISION.txt`, `build.json`, and `SHA256SUMS.txt`. Upstream dependencies are optional installations. They are neither embedded in the browser nor packaged as a ROS environment running inside the web page.
 
 ### 1.2 Windows Release: Extraction and Startup
 
@@ -58,7 +58,7 @@ The locked Vite version is 8.4.2 and requires Node `^20.19.0 || >=22.12.0`. Proj
 ```bash
 git clone https://github.com/Hsief/FMCW-simulator.git
 cd FMCW-simulator
-git checkout v1.1.0
+git checkout v1.0.0
 bun install --frozen-lockfile
 bun run assets:verify
 bun run dev

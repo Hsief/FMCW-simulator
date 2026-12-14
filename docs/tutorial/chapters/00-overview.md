@@ -35,7 +35,7 @@ FMCW-Sim 是一个 FMCW 激光雷达仿真与定位建图实验平台。平台�
 
 ## 版本与实现范围
 
-本手册对应统一的 **v1.1.0 / main**。更新后的站点入口是 [在线工作台](https://hsief.github.io/FMCW-simulator/)，软件与离线教程见 [Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0)。源代码 [GitHub 仓库](https://github.com/Hsief/FMCW-simulator) 保留实验协议、结果来源和许可说明。
+本手册对应统一的 **v1.0.0 / main**。更新后的站点入口是 [在线工作台](https://hsief.github.io/FMCW-simulator/)，软件与离线教程见 [Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0)。源代码 [GitHub 仓库](https://github.com/Hsief/FMCW-simulator) 保留实验协议、结果来源和许可说明。
 
 模拟器包含可配置物理与统计模型，商业风格预设是近似模型。真实传感器噪声、材料和系统误差仍需独立标定。软件回退截图可能与本机 WebGL 画面不同，功能是否依赖 WebGL 会在相应步骤说明。
 

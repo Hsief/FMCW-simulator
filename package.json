@@ -1,7 +1,7 @@
 {
   "name": "fmcw-sim",
   "private": false,
-  "version": "1.1.0",
+  "version": "1.0.0",
   "description": "Interactive 4D FMCW LiDAR Simulation Sandbox & SLAM Research Platform",
   "license": "MIT",
   "homepage": "https://hsief.github.io/FMCW-simulator/",

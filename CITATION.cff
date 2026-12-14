@@ -4,11 +4,11 @@ title: "FMCW-Sim"
 type: software
 authors:
   - name: "FMCW-Sim contributors"
-version: "1.1.0"
+version: "1.0.0"
 date-released: 2026-12-14
 license: MIT
 repository-code: "https://github.com/Hsief/FMCW-simulator"
-url: "https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0"
+url: "https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0"
 abstract: "Continuous-time Doppler LiDAR generation, interactive simulation and reproducible odometry experiments. See component notices for third-party assets."
 keywords:
   - Doppler LiDAR
