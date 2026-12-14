@@ -1,9 +1,6 @@
 # FMCW-Sim native measurement contract · P0/P1 v1
 
-Frozen against web baseline `0ad94f58c4c1cb66a24b14cb090a234593647ce2` on
-`feat/cpp-physics-core-p1`. This document defines the public semantics of
-`cpp_core/`. Changing a frame, sign, clock, or storage layout requires a new
-contract version and updated verification cases.
+This document defines the public semantics of `cpp_core/`. The initial contract was checked against browser baseline `0ad94f58c4c1cb66a24b14cb090a234593647ce2`. A change to a frame, sign, clock, or storage layout requires a new contract version and updated verification cases.
 
 ## P0 repository audit
 

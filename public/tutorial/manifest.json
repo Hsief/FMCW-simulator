@@ -1,6 +1,6 @@
 {
   "schema": "fmcwsim-tutorial-v1",
-  "version": "v1.0.0",
+  "version": "v1.1.0",
   "language": "zh-CN",
   "chapters": [
     {
@@ -10,7 +10,7 @@
       "sections": 4,
       "tables": 1,
       "codeBlocks": 0,
-      "sourceSha256": "8839f748a82020473e1f24849a34aea3589c78eacfba862032de72ad9b858524"
+      "sourceSha256": "5d5ba20822f8d7e9694e89869cc00a8def88a47429c4e0928ea93dffd7b93234"
     },
     {
       "id": "ch-install",
@@ -19,7 +19,7 @@
       "sections": 7,
       "tables": 2,
       "codeBlocks": 5,
-      "sourceSha256": "a8013a675ef97c83e37a10941e5dca5c2fe200b92781c3190365ff54efa0c722"
+      "sourceSha256": "3240d7923463372e2f03a80f0c835f59f3e692da31005236c5f775554da0405c"
     },
     {
       "id": "ch-start",
@@ -145,7 +145,7 @@
       "sections": 4,
       "tables": 1,
       "codeBlocks": 0,
-      "sourceSha256": "094525499907d7fdfcb29264164f875d69d041c757f588bf21748bb29e8456f9"
+      "sourceSha256": "5212a6a88a23fed9d5d52725821e7022190022ff5c554c72653db91b4e0d0241"
     }
   ],
   "tables": 56,

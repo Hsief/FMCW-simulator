@@ -23,9 +23,9 @@
 
 The interface images in this tutorial come from actual browser operation of the unified version. The driving and recording examples use the Bistro scene and mapping car; the save menu and Dataset Center show the same observation sequence of 17 frames and 30,675 points. The cloud browser uses software rendering fallback, so these images cannot establish the frame rate of local WebGL/GPU rendering. The sensor-design, Algorithm Hub and experiment-configuration images show actual controls rather than drawn interface mockups.
 
-The Bistro scene originates from Amazon Lumberyard (CC BY 4.0). The tutorial retains its [scene provenance, modifications and attribution](images/ATTRIBUTION.md). See the [MIT LICENSE](LICENSE.txt) for the project-code license.
+The Bistro scene originates from Amazon Lumberyard (CC BY 4.0). The tutorial retains its [scene provenance, modifications and attribution](../../../public/tutorial/images/ATTRIBUTION.md). See the [MIT LICENSE](../../../public/tutorial/LICENSE.txt) for the project-code license.
 
-The size and SHA-256 of each original JPEG are listed in the [screenshot and chapter manifest](manifest.json). Clicking to enlarge changes only the display size. The screenshots do not alter observed velocities, point counts or algorithm results.
+The size and SHA-256 of each original JPEG are listed in the [screenshot and chapter manifest](../../../public/tutorial/manifest.json). Clicking to enlarge changes only the display size. The screenshots do not alter observed velocities, point counts or algorithm results.
 
 ## Version maintenance and verification principles
 

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -18,6 +19,9 @@ TOOLS = ('main_smoke', 'fmcw_dataset', 'fmcw_parity', 'fmcw_optics',
 
 def package(args):
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    tag = (ROOT / "RELEASE_VERSION").read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise ValueError(f"Invalid release version: {tag}")
     suffix = '.exe' if args.platform == 'windows-x64' else ''
     if not (args.site / 'index.html').is_file():
         raise ValueError('Missing compiled web application')
@@ -42,7 +46,7 @@ def package(args):
         prefixes = ('integrations/', 'bridge/', 'research/', 'validation/', 'cpp_core/cli/')
         for name in tracked:
             keep = name.startswith(prefixes) or (
-                name.startswith('docs/') and Path(name).suffix in {'.md', '.csv', '.json', '.yaml'})
+                name.startswith('docs/') and Path(name).suffix in {'.md', '.csv', '.json', '.yaml', '.jpg', '.png', '.svg', '.py', '.ts', '.txt', '.ply', '.gz'})
             keep = keep or name in {'LICENSE', 'README.md', 'README.zh-CN.md',
                                    'CITATION.cff', 'CHANGELOG.md',
                                    'scripts/build_lio.sh', 'scripts/replay_lio.sh'}
@@ -62,7 +66,7 @@ def package(args):
         spec.loader.exec_module(preview)
         (stage / 'start.py').write_text(preview.START, encoding='utf-8')
         (stage / 'start.cmd').write_text(preview.WINDOWS, encoding='utf-8')
-        (stage / 'README-RELEASE.txt').write_text('''FMCW-Sim v1.0.0\n\n
+        (stage / 'README-RELEASE.txt').write_text(f'''FMCW-Sim {tag}\n\n
 Unpack the complete archive. Python 3.11+ is needed for the local web launcher.
 Windows: start.cmd. Linux/WSL: python3 start.py. The web address is printed.
 Windows native tools require the Microsoft Visual C++ x64 runtime.
@@ -81,11 +85,11 @@ The other two adapters save estimated TUM trajectories and accumulated PLY maps.
 These maps do not imply loop closure or globally consistent SLAM.
 
 Source: https://github.com/Hsief/FMCW-simulator/tree/main
-Release: https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0
+Release: https://github.com/Hsief/FMCW-simulator/releases/tag/{tag}
 Project code is MIT; third-party code and scene assets retain their own terms.
 ''', encoding='utf-8')
         (stage / 'build.json').write_text(json.dumps(dict(
-            version='1.0.0', revision=revision, platform=args.platform,
+            version=tag.removeprefix('v'), revision=revision, platform=args.platform,
             build_type='Release', web_base='./', upstream_dependencies_bundled=False), indent=2)+'\n')
         (stage / 'REVISION.txt').write_text(revision+'\n')
         files = sorted(p for p in stage.rglob('*') if p.is_file())

@@ -72,7 +72,7 @@ jobs:
           python scripts/package_release.py --platform "${{ matrix.platform }}" --build "${{ matrix.build_dir }}" --site dist --eigen "$RUNNER_TEMP/eigen" --output "release-assets/${{ matrix.asset }}"
           python -c "import shutil; shutil.unpack_archive('release-assets/${{ matrix.asset }}', 'unpacked')"
           unpacked/FMCW-Sim/bin/fmcw_dataset --out unpacked-smoke --scene street --frames 12 --rate 10 --columns 120 --level 0
-          python -c "import json,os; m=json.load(open('unpacked/FMCW-Sim/build.json')); assert m['revision']==os.environ['GITHUB_SHA']; assert m['build_type']=='Release'"
+          python -c "import json,os; m=json.load(open('unpacked/FMCW-Sim/build.json')); assert m['revision']==os.environ['GITHUB_SHA']; assert m['build_type']=='Release'; assert m['version']==open('RELEASE_VERSION').read().strip().removeprefix('v')"
           cp native-check.json "release-assets/native-check-${{ matrix.platform }}.json"
       - name: Package standalone browser application
         if: runner.os == 'Linux'
@@ -201,9 +201,16 @@ jobs:
         run: |
           set -euo pipefail
           tag=$(cat RELEASE_VERSION)
-          test "$tag" = v1.0.0
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          notes="docs/RELEASE-$tag.md"
+          test -s "$notes"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; immutable published assets are retained."
+            exit 0
+          fi
+          current=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "A newer main revision exists; this run will not publish an older commit."
             exit 0
           fi
           python -c "import shutil; shutil.make_archive('release-assets/FMCW-Sim-Algorithm-Evidence', 'zip', 'evidence')"
@@ -212,4 +219,4 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > release-assets/REVISION.txt
           printf 'commit=%s\nworkflow_run=https://github.com/%s/actions/runs/%s\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-assets/BUILD-SOURCES.txt
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
-          gh release create "$tag" release-assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FMCW-Sim v1.0.0 · Unified simulator and FMCW mapping integrations" --notes-file docs/RELEASE-v1.0.0.md --latest
+          gh release create "$tag" release-assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FMCW-Sim $tag" --notes-file "$notes" --latest

@@ -1,4 +1,6 @@
-# FMCW-Sim · Windows x64 原生实验包
+# Windows x64 原生 SDK 与示例包
+
+本页适用于含 `run_example.cmd` 的原生 SDK 示例包。使用当前统一发行包时，请先按[安装手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html)运行 `start.cmd`，或直接调用 `bin/fmcw_dataset.exe`。
 
 解压到可写目录，双击 `run_example.cmd`。每次运行会在 `runs` 下新建独立目录，
 原始数据保存在 `data`，结果保存在 `results/report.json`，运行日志在同级目录。
@@ -46,9 +48,9 @@ bin\fmcw_dataset.exe --out data01 --scene dynamic --frames 30 --level 1 --seed 4
 python -B research\kit.py run data01 results01 --ablation --tof-icp --lag 10
 ```
 
-详见 [科研工作流](docs/RESEARCH_KIT.md)、[坐标及时钟约定](docs/SPEC_CONTRACT.md)、
-[验证结果](docs/NATIVE_EXPERIMENTS.md)、[光学近似](docs/OPTICS.md)和
-[性能对照](docs/NATIVE_BENCH.md)。文档中的 `build/fmcw_dataset` 在本包对应
+详见 [科研工作流](https://github.com/Hsief/FMCW-simulator/blob/main/docs/RESEARCH_KIT.md)、[坐标及时钟约定](https://github.com/Hsief/FMCW-simulator/blob/main/docs/SPEC_CONTRACT.md)、
+[验证结果](https://github.com/Hsief/FMCW-simulator/blob/main/docs/NATIVE_EXPERIMENTS.md)、[光学近似](https://github.com/Hsief/FMCW-simulator/blob/main/docs/OPTICS.md)和
+[性能对照](https://github.com/Hsief/FMCW-simulator/blob/main/docs/NATIVE_BENCH.md)。文档中的 `build/fmcw_dataset` 在本包对应
 `bin\fmcw_dataset.exe`。网页应用另行提供。
 
 ## Native SDK

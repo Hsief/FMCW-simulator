@@ -36,7 +36,7 @@ A point's Doppler is the component of the target's velocity relative to the opti
 
 ## Version and implementation scope
 
-This manual corresponds to the unified **v1.0.0 / main** version. The updated site entry is the [online workbench](https://hsief.github.io/FMCW-simulator/); software and the offline tutorial are available from the [release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0). The [GitHub source repository](https://github.com/Hsief/FMCW-simulator) retains experimental protocols, result provenance and licensing information.
+This manual corresponds to the unified **v1.1.0 / main** version. The updated site entry is the [online workbench](https://hsief.github.io/FMCW-simulator/); software and the offline tutorial are available from the [release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0). The [GitHub source repository](https://github.com/Hsief/FMCW-simulator) retains experimental protocols, result provenance and licensing information.
 
 The simulator includes configurable physical and statistical models; commercial-style presets are approximations. Real sensor noise, materials and systematic errors still require independent calibration. Screenshots using software rendering fallback may differ from local WebGL output. Any feature that requires WebGL is identified in its corresponding procedure.
 

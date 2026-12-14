@@ -1,8 +1,6 @@
 # P1 verification · 2026-12-11
 
-Branch `feat/cpp-physics-core-p1` begins with [the P0 specification](SPEC_CONTRACT.md)
-at `59e16b8`. Base `main` was `0ad94f5`. This branch adds only native C++ and
-documentation. For all commands see [cpp_core/README.md](../cpp_core/README.md).
+This report records the native P1 run against baseline `0ad94f5`. Use the [measurement contract](SPEC_CONTRACT.md) for the conventions and the [native build guide](../cpp_core/README.md) for commands. The results below apply to the listed historical test system.
 
 Linux x86-64, Intel Xeon Platinum 8573C, 9 OpenMP threads available, GCC 14.2.0,
 CMake 3.31.10, Eigen 3.4.0, GoogleTest 1.15.2 from its pinned local source archive

@@ -1,16 +1,16 @@
-# FMCW-Sim 科研候选版 RC2 验收报告
+# FMCW-Sim 历史实验归档：原生观测、定位与网页
 
 2026 年 12 月 13 日 · [在线运行](https://hsief.github.io/FMCW-simulator/) · [候选版及完整源码](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2) · [主张与证据](paper/CLAIM_EVIDENCE_MATRIX.md)
 
 ## 结论
 
-本版可以交给其他研究组生成合成观测、接入里程计、复算公开结果，或研究特定的速度误差会怎样影响估计器。正式投稿仍需作者核签、当期模板检查和资源授权确认。建议按 Original Software Publication 送作者内审，保留 v1.0.0-rc.2 预发布状态。软件的实证贡献在于给算法研究者提供能核对回波、能控制变量、也能检出失败的实验环境。
+本页保存 2026 年 12 月 13 日 RC2 的可复查实验。数据用于核对观测生成、原生与网页实现、外部算法接入及评分条件，不作为当前版本的安装说明。当前使用入口见[文档首页](README.md)。
 
 最能说明平台用途的一组结果来自山路。相同输入开启官方多普勒模式后，带噪 1 s 平移相对误差由 21.3 降至 17.5 mm，全程三维 ATE 却由 7.619 增至 8.723 m。两条路径在俯视图上几乎重合。高程误差由 7.573 增至 8.445 m，解释了为什么短时指标和俯视图都不足以判断这次定位是否改善。所有估计只用第一帧对齐。
 
 ## 1　版本及改动
 
-[科学复核提交 7dbb241d61d5e6f6259d3a303602babcaf427948](https://github.com/Hsief/FMCW-simulator/tree/7dbb241d61d5e6f6259d3a303602babcaf427948) 固定了第二套评分实现。[分支最新提交](https://github.com/Hsief/FMCW-simulator/commits/release/softwarex-research-rc1/)与[发行标签](https://github.com/Hsief/FMCW-simulator/tree/v1.0.0-rc.2)分别记录归档操作和候选源码。运行包与论文分开构建，各自的 SHA、构建编号和原始归档摘要见发行附件 BUILD-SOURCES.tsv。main 保持 0ad94f58c4c1cb66a24b14cb090a234593647ce2，开发版保持 a4d77ded012bc49e3846a3e385d9e2322dbfecc1。候选分支未执行线上覆盖。
+[科学复核提交 7dbb241d](https://github.com/Hsief/FMCW-simulator/tree/7dbb241d61d5e6f6259d3a303602babcaf427948) 固定第二套评分实现。候选源码与构建摘要以 [RC2 发行归档](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2)及其 BUILD-SOURCES.tsv 为准。
 
 | 变更 | 来源和定位 |
 |---|---|
@@ -19,15 +19,8 @@
 | 可观测方向、IQ 与批量生成 | 517b8dd 的 [geometry](../benchmarks/geometry/)、[optics](../benchmarks/optics/) 和 [performance](../benchmarks/performance/) |
 | 原始点、时间及残差审计 | 748c6d6 的 [独立读取与重采样](../benchmarks/real_data/) 及打包许可检查 |
 | 浏览器与复现 | e47f7a4、b4c0692、2410fbd 的 [实拍图](paper/plates/)、[渲染采样](../benchmarks/web/) 和 [统一入口](../benchmarks/run.py) |
-| 论文、元数据和材料 | 21f8d7c、00ecef7 的 [文稿](../paper/)、[引用信息](../CITATION.cff)、[变更日志](../CHANGELOG.md) 和 [编译工作流](../.github/workflows/paper.yml) |
+| 论文、元数据和材料 | 21f8d7c、00ecef7 的 文稿、[引用信息](../CITATION.cff)、[变更日志](../CHANGELOG.md) 和 编译工作流 |
 
-### 论文贡献
-
-1. 从逐点发射、杆臂、首个可见刚体表面到径向速度、IMU 与选定回波的光学解码，研究者可以逐层核对生成过程。
-2. 把几何退化、速度方向覆盖与残差空间分配分开控制，用相同的观测输入比较估计器，并检验误差模型对下游任务的影响。
-3. 通过网页配置、原生批量生成、独立观测核验、隔离算法输入和双实现评分，使完整实验可检查。浏览器与 C++ 各自执行计算，通过文件与约定衔接。
-
-[相关工作](paper/RELATED_WORK.md)和[19 个对象、16 个维度的对照表](paper/FEATURE_COMPARISON.csv)按原始论文、文档和代码标注证据，未知项保留问号。已有激光仿真、光学传播和多普勒里程计构成工作基础。[贡献说明](paper/CONTRIBUTIONS.md)限定了本软件能回答的问题。
 
 ## 2　物理和光学验证
 
@@ -108,10 +101,9 @@
 | 原生、前端与接口 | [集成回归](https://github.com/Hsief/FMCW-simulator/actions/runs/49121231413)通过 C++ 32、网页 157、科研 Python 33、桥接 12、进程内 14、独立验证 49。包含原 P1 几何、平移与旋转杆臂、动态刚体、逐点时序、IMU 积分和线程确定性。Ubuntu 22.04 构建及 ROS 2 Humble 写入并读回通过 |
 | Windows | [独立包](https://github.com/Hsief/FMCW-simulator/actions/runs/49119464135)在 Windows 上解压、校验、重放并运行 IQ 测试通过 |
 | 真实算法 | [街道、隧道和山地](https://github.com/Hsief/FMCW-simulator/actions/runs/49118995788)及[整圈](https://github.com/Hsief/FMCW-simulator/actions/runs/49119079330)均完成，严重漂移保留 |
-| 网页 | [开发页与入口脚本](https://github.com/Hsief/FMCW-simulator/actions/runs/49122315973)返回 HTTP 200。候选分支按设计未部署 |
-| 论文 | [GitHub 构建](https://github.com/Hsief/FMCW-simulator/actions/runs/49122114538)与本地均得到 11 页、6 图、2 张元数据表和 11 条引用。复现包在隔离目录重跑七组检查并逐字节比较 13 份图表 PDF。无缺图、未定义引用或超框。三条会议文献触发 BibTeX 空页码提示，保留原 DOI |
+| 网页 | [历史入口检查](https://github.com/Hsief/FMCW-simulator/actions/runs/49122315973)记录了 HTTP 200 响应 |
 
-运行前的[线程配置冲突](https://github.com/Hsief/FMCW-simulator/actions/runs/49118819800)在估计前修正。另一次[非目标软件源访问失败](https://github.com/Hsief/FMCW-simulator/actions/runs/49119079367)通过限制 Ubuntu 索引刷新来源解决。[后续回归](https://github.com/Hsief/FMCW-simulator/actions/runs/49119464072)通过。浏览器录制和截图脚本先后遇到抽屉状态与紧凑布局选择器问题，修正脚本后重新执行。此前 14-34 的时钟拒绝记录仍保留。没有放宽试验判据。
+复现时保持原始输入、判据和异常记录。例如，14-34 采集因时钟检查被拒入比较。筛选标准和原始记录见[实测入口](p0/README.md)。
 
 ### 三条复现路径
 
@@ -119,26 +111,6 @@
 2. [下载候选源码](https://github.com/Hsief/FMCW-simulator/archive/refs/tags/v1.0.0-rc.2.zip)，在 Python 3.11 下安装 NumPy 1.26.4、SciPy 1.13.1 和 Matplotlib 3.9.2。运行 `python -B benchmarks/run.py --suite all --out ../review-run`。目录须为新目录。加入 --native 及原生可执行文件路径即可扩展到物理全量核验与可见性试验。公开复现检查汇总数据，完整实测重算使用[原始数据获取和命令](p0/README.md)。没有分发原始实测点、残差块或私有缓存。
 3. 算法输入用 observation-only-sample.zip。将 six-dof-sample.zip 和 FMCW-Sim-Tracks.zip 限定在评分端。算法连接见[无真值输入](../validation/BLIND.md)及[官方回放](OFFICIAL_LIO.md)。SHA256SUMS.txt 用于核对附件，构建来源见 BUILD-SOURCES.tsv。
 
-## 7　论文及投稿判断
+## 7　如何解读结果
 
-稿件与软件分开交付；仓库仅保留实验记录和[图表复现工具](../benchmarks/README.md)。运行 `python -B benchmarks/figures.py` 输出 architecture、workbench、optical、residuals、long、performance 六张主图和 street、tunnel、alpine 的六份分条件轨迹图及 lap 整圈图。每张均提供 PDF 与 400 dpi PNG。图 2 使用原始浏览器画面。图 4 和图 5 的数值分别来自汇总记录与全轨迹评分。轨迹展示降采样，评分保留全部有效位姿。
-
-| 验收层次 | 判断 |
-|---|---|
-| 已实现并验证 | 理想模型数值一致性，统计矩，指定光学边界，配对输入，公里级算法运行，真实采集残差重放，独立评分与公开包复现 |
-| 已实现但证据有限 | 误差生成的跨场景迁移，长程每路线单噪声种子，兼容构建网页长测，浏览器与原生之间的文件级互通，选定回波的离线光学模型 |
-| 尚未完成 | 独立硬件测距与动态靶真值，跨设备校准，实际接收机全链路，完整环线的成对 LIO 验证，长时间持续写盘，Zenodo 软件 DOI 及正式期刊提交 |
-
-### 模拟审稿及修订
-
-| 审查问题 | 已完成修订 | 仍需确认 |
-|---|---|---|
-| 创新性是否清楚 | 用逐点可核验性、受控分配和估计器响应组织全文，加入带出处的 16 维比较 | 随投稿时间更新新发表对照工作 |
-| 科研价值是否只靠单个成功案例 | 同时呈现隧道明显改善和山路长期退化 | 更多路线和种子才能估计总体收益 |
-| 软件质量是否便于复用 | 交付可运行示例、跨平台记录、观察端与评分端、全部失败表 | 发行包模型授权及传递依赖核查 |
-| 可信度是否依赖真值泄漏或选择窗口 | 固定协议、消息哈希、独立运动读取、逐条置换及完整评分 | 七次采集只覆盖两条路线，硬件外推须另测 |
-| 他人能否复现 | CPU 示例、隔离解压重跑、全速 TUM 与独立实现 | 原始 Boreas-RT 需按提供方条件另取 |
-
-[完整审稿问答](../paper/submission/REVIEW.md) · [投稿检查表](../paper/submission/CHECKLIST.md) · [声明模板](../paper/submission/DECLARATIONS.md) · [许可清单](paper/REDISTRIBUTION.md) · [期刊核对记录](paper/GUIDE.md)
-
-目前可发布科研候选版并进行作者内审。正式提交前，需要作者确认姓名、单位、通讯邮箱、贡献、资助、利益冲突、原创性及实际 AI 使用。模型包已有来源和哈希，需权利人确认 GLB、嵌入材料与预览图的授权范围，并完成依赖通知及对应源码检查。出版社当期指南和 OSP 专用模板未能完整读取，现稿使用 elsarticle 排版，尚需按投稿系统核对格式。未提交期刊、未合并 main，未创建正式 v1.0.0 或软件 DOI。
+本报告可用于核对固定配置下的结果及评分差异。实测数据按提供方条款另行取得；公开汇总不包含原始实测点。合成试验和条件残差回放不能替代设备标定，也不能单凭一个短窗误差判断全程漂移。[主张与证据](paper/CLAIM_EVIDENCE_MATRIX.md)索引各组数据、运行协议和适用条件。

@@ -1,6 +1,6 @@
 # 科研实验流程：从实验问题到可复现的数据
 
-[English](EXPERIMENT_WORKFLOW.md) · [中文 HTML 手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html) · [v1.0.0 发布页](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0)
+[English](EXPERIMENT_WORKFLOW.md) · [中文 HTML 手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html) · [v1.1.0 发布页](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0)
 
 FMCW-Sim 用于生成可控的激光雷达测试数据，服务于里程计、建图和感知研究。当需要改变某一项测量条件，并用独立参考数据检查结果时，可使用本平台。例如，保持雷达轨迹和逐束发射时序不变，只改变一束光最先照到的表面，观察测距与径向速度如何变化。
 
@@ -28,7 +28,7 @@ FMCW-Sim 用于生成可控的激光雷达测试数据，服务于里程计、�
 
 ## 2. 先手算，再检查随软件分发的数据
 
-获取 v1.0.0 源码。在包含 `docs` 的目录运行 `python docs/reliability/hand_check.py`（Windows 可用 `py -3`，Ubuntu 可用 `python3`）。不需要 C++ 程序、ROS 或第三方 Python 包。
+获取 v1.1.0 源码。在包含 `docs` 的目录运行 `python docs/reliability/hand_check.py`（Windows 可用 `py -3`，Ubuntu 可用 `python3`）。不需要 C++ 程序、ROS 或第三方 Python 包。
 
 两个场景共享同一张六束光发射表，雷达均向前以 5 m/s 平移。分别在 `docs/reliability/street/obs.csv` 与 `docs/reliability/dynamic/obs.csv` 找到 `frame=0, ray_id=1`。编号从零开始；漏测没有记录行，所以第二次发射不一定对应观测文件里的第二条记录。
 
@@ -41,7 +41,7 @@ FMCW-Sim 用于生成可控的激光雷达测试数据，服务于里程计、�
 
 ## 3. 生成自己的原生数据，区分观测和参考
 
-从[发布页](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0)下载对应系统的软件包。在解压后包含 `bin` 的目录运行下列命令，确保输出目录 `sample` 不存在：
+从[发布页](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0)下载对应系统的软件包。在解压后包含 `bin` 的目录运行下列命令，确保输出目录 `sample` 不存在：
 
 ```sh
 ./bin/fmcw_dataset --scene street --trajectory slalom --frames 30 --rate 10 --columns 180 --out sample

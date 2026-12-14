@@ -1,10 +1,10 @@
 # FMCW-Sim 科研验证报告
 
-2026 年 12 月 13 日 · [独立开发分支](https://github.com/Hsief/FMCW-simulator/tree/feat/next-gen-fmcw-simulator) · [提交记录](https://github.com/Hsief/FMCW-simulator/commits/feat/next-gen-fmcw-simulator) · [在线开发版](https://hsief.github.io/FMCW-simulator/next/) · [原生与网页构建](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680) · [官方算法回放](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101)
+2026 年 12 月 13 日 · [原生与网页构建](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680) · [官方算法回放](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101) · [当前文档](README.md)
 
 **关于数据能支持哪些结论，请先看[后续独立验算与实测对照](DATA_VALIDITY.zh-CN.md)。** 本页的算法结果用于演示实验流程，不能证明真实设备上的算法收益。
 
-**几何退化应用示例。** 同一条六自由度轨迹上，开启官方 FMCW-LIO 的多普勒模式后，轴向缺少地标的隧道中平移误差下降，旋转误差反而增大。街道上平移改善也不稳定。平台可以复现这些差异，并保留输入、失败和评价条件。现阶段适合写作与同行复查，尚不适合声明已完成设备标定或公开正式版。
+**几何退化应用示例。** 同一条六自由度轨迹上，开启官方 FMCW-LIO 的多普勒模式后，轴向缺少地标的隧道中平移误差下降，旋转误差反而增大。街道上平移改善也不稳定。平台可以复现这些差异，并保留输入、失败和评价条件。这些结果适用于同一输入、固定场景和既定评分条件，不代表实机标定精度。
 
 ## 1　同一估计器、同一输入，改变多普勒模式
 
@@ -62,15 +62,11 @@ Boreas-RT 六段采集各 300 帧，抽取 1,843,200 个回波，经不使用多
 | [大型场景数据生成](SITE_PERFORMANCE.md) | 云岭 337,008 个三角形，30 次短段测试。180 列组 1 线程 85.4 帧/s、8 线程 92.9 帧/s。同密度 15 次 CSV 一致。另以 60 列、半速整圈单进程生成 23,210 帧，输出 8.38 GB，耗时 70.78 s。38 分 41 秒是仿真时长。 |
 | [第三人称显示](CHASE_VIEW.md) | 回放已求解物理子步，跟车镜头与车体按同一显示时钟插值。RTX 5090 本地兼容构建的有效移动更新间隔 P95 从 122.3 降至 20.3 ms，代价约一个扫描周期的显示延迟。未更改记录时刻和原始观测。 |
 
-**已实现但未充分验证**　条件误差模型尚缺独立低速和强转动序列。两条山路只交换静态传感器网格，交互驾驶 IMU 与原生连续轨迹尚未全面等价。真实算法已完成前端里程计接入，仍缺多路线长距离的可靠跟踪与回环验证。光学模块仍为实验近似。连续生成整圈数据也不能替代浏览器和渲染器半小时以上的实际运行测试。
-
-**尚未实现**　从材质和发射条件预测完整的设备级误差，使用独立几何真值标定绝对距离与丢点，发布经许可审核的正式数据集、GitHub v1.0.0 和长期归档 DOI。当前保留开发分支，未合并主线。
-
 ## 5　如何复查
 
 GitHub Linux 在 eb3a0a1 上通过 32 项 C++、157 项前端、33 项科研工具、12 项桥接和 14 项进程内协议测试。原有 P1 断言继续保留。浏览器端到端验证和 ROS 2 Humble 数据包读回也通过。Windows x64 解压包独立通过 32 项原生与 33 项科研测试。理想街道的 ROS 1 输入消息体在 Windows 与 Linux 上 SHA-256 一致，均为 820b8465375b550bea1d7a9b1f1d3241407c86978d9fc3cd6068741d4c873d47。不同平台上所有浮点输出逐字节一致仍未得到验证。
 
-[Ubuntu 22.04 x86-64 包与 ROS 2 示例](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680/artifacts/16674862817) · [离线网页](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680/artifacts/16675260877) · [六自由度合成数据样例](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680/artifacts/16674942152) · [测试记录](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680/artifacts/16674119681) · [线上截图](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
+当前安装包从[正式发布页](https://github.com/Hsief/FMCW-simulator/releases/latest)下载；本页数据的历史构建见页首链接。
 
 1. 从 [原生构建说明](../cpp_core/README.md) 或 [Windows 使用说明](WINDOWS.md) 开始，先用 [静止起步样例](IMU_START.md) 核对测量条数，再运行 [官方回放](OFFICIAL_LIO.md)。估计和评分分开。官方算法复现需 Linux、Docker 和 ROS 1 依赖。
 2. 只有汇总数据时，可用 Python 3.11、NumPy、Matplotlib 执行下列命令重画图。实测提取和再拟合需要合法取得同一批原始序列。请遵循各数据源条款。
@@ -82,4 +78,4 @@ python docs/examples/plot_projection.py docs/real
 python docs/examples/summarize_lio.py docs/official
 ~~~
 
-下一轮最关键的验证是冻结当前协议，在独立的低速和强转动实测记录上复核弱方向效应，再在多条长距离路线重复官方开关对照。先定位几何基线出现大漂移的首个分叉点，再解释算法间差异。
+先依据协议核对输入哈希、评分区间和坐标系，再比较结果。将误差结论限定到本页记录的序列和参数。

@@ -1,10 +1,10 @@
-# Building and extending the integrated branch
+# Build, validate and extend FMCW-Sim
 
 ## Runtime boundary
 
 The Vite entry point is `src/main.tsx`. The React workbench calls the existing TypeScript scanner and the Rapier world. Physics controls are integrated at a nominal 120 Hz, with one fixed-step accumulator derived from the rounded absolute scan boundary. The C++ library evaluates a continuous body trajectory at each emission. The Python tools estimate using observation files, then join references for evaluation. All three paths work without a GPU. WebGL and the software fallback differ visually.
 
-The [measurement contract](SPEC_CONTRACT.md) defines FLU, ENU, the velocity sign, sensor mounting, and seconds on the trajectory clock. The nominal beam CSV is an explicit boundary. The browser continues to use its own clock and IMU semantics. A native library, JavaScript library and Python package do not share a single process or binary here. A WASM build would also need ownership rules for exact geometry, timestamp precision, memory growth and worker cancellation. Keep the current reference tests as a gate for any replacement.
+The [measurement contract](SPEC_CONTRACT.md) defines FLU, ENU, the velocity sign, sensor mounting, and seconds on the trajectory clock. The nominal beam CSV is an explicit boundary. The browser continues to use its own clock and IMU semantics. A native library, JavaScript library and Python package do not share a single process or binary here. Keep the current reference tests as a gate for any replacement.
 
 ## Build and test
 
@@ -51,6 +51,6 @@ for each run. This is a separate check from the single-frame CSV exchange.
 - **External estimates.** See [the observation-only example](../research/estimate.py), [post-run evaluator](../research/evaluate.py), [legacy web bridge](../bridge/README.md) and [adapter documentation](algorithm-integration.md). Web 40-byte packets, native 32-byte observations and fp64 labels are separate formats. Treat a 32-byte raw file as little-endian. A TUM trajectory is not a point cloud. Keep the pose and time grid exact when scoring a new algorithm.
 - **Validation.** Run [paired performance measurements](NATIVE_BENCH.md), [per-ray checks](PARITY.md), [carrier tests](CARRIERS.md) and [site probes](SITES.md). Retain negative cases in the logs. A test that passes only after changing signs or dropping boundary returns does not establish equivalence.
 
-## Limits and next work
+## Interpreting validation results
 
-Use deployment-specific hardware counters for GPU utilization. A WebGPU capability bit is not a measurement of GPU running time. The browser and native microbenchmarks isolate different workloads. Do not compare their throughput directly. Current long-sequence tests use a prescribed straight trajectory, without feedback from an estimator. Future work should validate turning and rotating targets on held-out measurements, add shared scene streaming, quantify plant and wire model errors, and calibrate optical residuals on disjoint sensor runs before making hardware claims.
+Use deployment-specific hardware counters for GPU utilization. A WebGPU capability bit is not a measurement of GPU running time. The browser and native microbenchmarks isolate different workloads. Do not compare their throughput directly. Current long-sequence tests use a prescribed straight trajectory, without feedback from an estimator.

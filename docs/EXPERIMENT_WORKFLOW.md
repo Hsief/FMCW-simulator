@@ -1,6 +1,6 @@
 # Research workflow: from a sensing question to a reproducible dataset
 
-[简体中文](EXPERIMENT_WORKFLOW.zh-CN.md) · [English HTML manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) · [v1.0.0 release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0)
+[简体中文](EXPERIMENT_WORKFLOW.zh-CN.md) · [English HTML manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) · [v1.1.0 release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0)
 
 FMCW-Sim generates controlled LiDAR test data for research on odometry, mapping and perception. Use it when you need to change a sensing condition and inspect the resulting observations against references kept outside the estimator. For example, hold the sensor trajectory and beam schedule fixed, change which surface is visible along one ray, and inspect how the reported range and radial velocity change.
 
@@ -28,7 +28,7 @@ To repeat an actor trajectory in a new acquisition, store it under [My scenes](h
 
 ## 2. Check one physical effect before interpreting a sequence
 
-Download the v1.0.0 source archive from the release page or check out its tag. From the directory containing `docs`, run `python docs/reliability/hand_check.py` (Windows can use `py -3`; Ubuntu can use `python3`). No compiled simulator or third-party Python package is required.
+Download the v1.1.0 source archive from the release page or check out its tag. From the directory containing `docs`, run `python docs/reliability/hand_check.py` (Windows can use `py -3`; Ubuntu can use `python3`). No compiled simulator or third-party Python package is required.
 
 The two datasets share a six-beam firing table and a LiDAR moving forward at 5 m/s. In `docs/reliability/street/obs.csv` and `docs/reliability/dynamic/obs.csv`, find `frame=0, ray_id=1`. This is the second emission, not necessarily the second output row: misses produce no observation row.
 
@@ -41,7 +41,7 @@ The horizontal beam direction is (0.96, 0.28, 0). The wall lies 7.24 m along the
 
 ## 3. Generate new native data and identify each output
 
-Extract the [platform-specific release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0). From the directory containing `bin`, choose a fresh output directory and run:
+Extract the [platform-specific release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.1.0). From the directory containing `bin`, choose a fresh output directory and run:
 
 ```sh
 ./bin/fmcw_dataset --scene street --trajectory slalom --frames 30 --rate 10 --columns 180 --out sample

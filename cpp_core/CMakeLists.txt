@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(fmcwsim VERSION 1.0.0 LANGUAGES CXX)
+project(fmcwsim VERSION 1.1.0 LANGUAGES CXX)
 include(CTest)
 option(FMCWSIM_OPENMP "Parallel per-ray evaluation when OpenMP is available" ON)
 option(FMCWSIM_SYSTEM_GTEST "Use an installed GoogleTest instead of FetchContent" OFF)

@@ -1,6 +1,6 @@
 # User Guide
 
-FMCW-Sim is organized into six dedicated workspaces accessible from the top navigation bar: **World**, **Sensors**, **Datasets**, **Digital Twin**, **Benchmarks**, and **Bridge**.
+Use **Play** to drive through a scene and record a sequence. Use **Research** to configure scanning, replay recordings and evaluate algorithms. This page explains the research modes and in-browser methods. The [illustrated manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) covers the controls.
 
 ## Experiment Modes (Modes A–E)
 
@@ -53,3 +53,7 @@ Switch between 7 modular in-browser algorithms at any time (all strictly obey ze
 5. **Dynamic Point Rejection** (Doppler-consistency static/dynamic segmentation prior to registration)
 6. **LiDAR-IMU Fusion (FMCW-LIO style)** (IMU pre-integration + 4D scan registration)
 7. **Submap + Loop Closure PGO** (pose-graph optimization with loop detection)
+
+## Continue with a recorded sequence
+
+Use the [experiment workflow](EXPERIMENT_WORKFLOW.md) to run a built-in method on the same observations or export a recording for a custom method. Reopen the complete `.fmcw4d.json` archive in Dataset Center. A scene project restores settings and actor tracks, not the recorded points. For setup or replay errors see [troubleshooting](troubleshooting.md).

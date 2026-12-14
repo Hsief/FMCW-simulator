@@ -22,9 +22,9 @@
 
 本教程中的界面图来自统一版本的真实浏览器操作。驾驶和录制示例使用 Bistro 场景、测绘车；保存菜单与数据中心展示同一次 17 帧、30,675 点的观测。云端浏览器使用软件显示回退，不能据此推断本机 WebGL/GPU 的帧率。传感器设计、算法中心与实验配置图展示实际控件，不是绘制的示意界面。
 
-Bistro 场景源于 Amazon Lumberyard（CC BY 4.0），教程中保留了[场景来源、修改与署名](images/ATTRIBUTION.md)。项目代码许可见[MIT LICENSE](LICENSE.txt)。
+Bistro 场景源于 Amazon Lumberyard（CC BY 4.0），教程中保留了[场景来源、修改与署名](../../../public/tutorial/images/ATTRIBUTION.md)。项目代码许可见[MIT LICENSE](../../../public/tutorial/LICENSE.txt)。
 
-每张原始 JPEG 的大小与 SHA-256 列在[截图与章节清单](manifest.json)。点击放大只改变显示尺寸。截图未修改观测速度、点数或算法结果。
+每张原始 JPEG 的大小与 SHA-256 列在[截图与章节清单](../../../public/tutorial/manifest.json)。点击放大只改变显示尺寸。截图未修改观测速度、点数或算法结果。
 
 ## 版本维护与核对原则
 
