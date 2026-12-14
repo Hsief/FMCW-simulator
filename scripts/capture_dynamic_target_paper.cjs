@@ -77,6 +77,10 @@ function profile(x){
    }
    // Enable Doppler colouring using the actual simulator; ToF profiles remain single-colour.
    await blind.click();await sleep(300);await blind.click();
+   // Project import pauses the run; resume before applying physical driving input.
+   const runButton=page.getByRole('button',{name:'Run',exact:true});
+   if(await runButton.count())await runButton.first().click();
+   await sleep(450);
    // Drive physically to obtain a nonzero optical-centre velocity and moving-target returns.
    await page.keyboard.down('w');
    await sleep(3200);
@@ -84,7 +88,9 @@ function profile(x){
    const match=speedText.match(/(\d+(?:\.\d+)?)/);
    movingMps=match?Number(match[1])/3.6:0;
    if(movingMps<.5)throw Error('Carrier not moving: speed '+speedText);
-   await page.getByRole('button',{name:'Pause',exact:true}).first().click();
+   const pauseButton=page.getByRole('button',{name:'Pause',exact:true});
+   if(await pauseButton.count())await pauseButton.first().click();
+   else console.log('Capture without pause: run control is already stopped');
    await page.keyboard.up('w');
    await sleep(900);
    const captureName=id+'-scene-plus-doppler.png';
