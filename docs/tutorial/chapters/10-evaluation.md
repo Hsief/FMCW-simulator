@@ -141,3 +141,12 @@
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## 结果验收与复现实验记录
+
+1. 对同数据多算法实验，先核对参与比较的各条结果具有相同 `dataHash`、参考质量与有效帧口径。噪声扫描故意改变观测，应分别保存其哈希。
+2. 在报告中列出场景、传感器/IMU 配置、载体路径、随机种子、帧数、行程、参考质量、对齐协议和失败数。报告分段 RPE 时，应同时报告距离阈值及有效段数。
+3. 报告 ATE 时给出对齐协议。设对齐后的估计位置及对应参考位置为式中的两个位置向量，N 为有效配对数。N 为零时不计算指标。以两帧位置误差 0.3 m、0.4 m 为例，ATE 约为 0.354 m。
+4. 如重跑，先确认归档的哈希和原运行一致，再比较 CSV 汇总。算法未完成、参考缺失，以及有效段不足须分别记录，不合并为零误差。
+
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="绝对轨迹误差，按对齐后的位置误差计算均方根"><mtext>ATE</mtext><mo>=</mo><msqrt><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msup><mrow><mo>‖</mo><msub><mi>p</mi><mi>est,i</mi></msub><mo>−</mo><msub><mi>p</mi><mi>ref,i</mi></msub><mo>‖</mo></mrow><mn>2</mn></msup></msqrt></math></div>

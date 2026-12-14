@@ -6,7 +6,7 @@
 
 正常符号下的真实径向速度按下式计算：
 
-$$v_r=\hat{\mathbf d}_W^{\mathsf T}\left(\mathbf v_{\mathrm{hit},W}-\mathbf v_{\mathrm{sensor},W}\right).$$
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="目标与传感器相对速度在射线方向上的投影"><msub><mi>v</mi><mi>r</mi></msub><mo>=</mo><msup><msub><mover accent="true"><mi mathvariant="bold">d</mi><mo>^</mo></mover><mi>W</mi></msub><mi mathvariant="sans-serif">T</mi></msup><mo>(</mo><msub><mi mathvariant="bold">v</mi><mtext>hit,W</mtext></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mtext>sensor,W</mtext></msub><mo>)</mo></math></div>
 
 其中视线单位向量从光心指向命中点。刚体目标的命中点速度包括线速度和角速度的杠杆臂项；传感器使用光心速度，而非只取车体质心速度。选择反向符号时输出整体乘 −1。这个数值只是一条视线投影，单个点无法给出目标任意方向的三维速度。
 
@@ -134,3 +134,6 @@ IMU 配置由模拟器实例持有，修改后请重置。轨迹模式实现噪�
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+
+当射线由光心指向静止墙面，而光心沿射线向前以 4 m/s 运动时，理想径向速度为 −4 m/s。相同速度若完全垂直于射线，则理想径向读数为零。应先核对数据的符号约定，再根据色标解释接近或远离。

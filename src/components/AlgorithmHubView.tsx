@@ -33,6 +33,66 @@ interface AlgorithmHubViewProps {
   onPushPluginToBridge: (plugin: AlgorithmPluginEntry) => Promise<string>;
 }
 
+const EN_PLUGIN_COPY: Readonly<Record<string, readonly [string, string, string?]>> = {
+  "builtin_p2p_icp": [
+    "Point-to-Point ICP (Kabsch SVD)",
+    "Geometry-only point-to-point ICP with a Kabsch SVD solution. Uses neither Doppler nor IMU."
+  ],
+  "builtin_p2pl_icp": [
+    "Point-to-Plane ICP (IRLS Gauss–Newton)",
+    "Huber-weighted point-to-plane ICP with voxel PCA normals and 6×6 information-matrix diagnostics."
+  ],
+  "builtin_doppler_ego": [
+    "Robust Doppler Ego-Velocity",
+    "Reference Cauchy IRLS velocity estimator. Gyroscope data can update attitude; otherwise attitude is fixed. Does not build a map."
+  ],
+  "builtin_geom_doppler_joint": [
+    "Joint Geometry + Doppler SLAM",
+    "Joint 6-DOF Gauss–Newton optimization of point-to-plane and FMCW radial velocity factors."
+  ],
+  "builtin_doppler_dynamic_reject": [
+    "Doppler Dynamic Rejection + Joint SLAM",
+    "Estimates instantaneous ego-velocity with Cauchy IRLS, rejects high-residual dynamic points, then deskews and registers static points."
+  ],
+  "builtin_lidar_imu_fusion": [
+    "Reference Doppler–IMU (Browser)",
+    "The project’s TypeScript reference fuses IMU, geometry and Doppler. It is not the official FMCW-LIO."
+  ],
+  "builtin_submap_loop_pgo": [
+    "Submap, Loop Detection + 6-DOF Pose Graph",
+    "Experimental reference Doppler–IMU frontend, keyframe submaps and loop pose-graph optimization."
+  ],
+  "ref_external_doppler": [
+    "Reference Doppler Translation (Python)",
+    "Runnable Cauchy IRLS example for fixed-orientation Doppler translation. No IMU fusion or mapping."
+  ],
+  "external_doppler_icp": [
+    "Doppler-ICP (Open3D 0.19)",
+    "Runs upstream Open3D Doppler-ICP locally. Produces an odometry trajectory and a PLY accumulated using estimated poses. No loop closure."
+  ],
+  "external_dynamic_icp": [
+    "Dynamic-ICP (JMUWRobotics · NumPy)",
+    "Uses the authors’ NumPy backend and Doppler observations. Produces a trajectory and an estimated-pose PLY map."
+  ],
+  "external_fmcw_lio": [
+    "FMCW-LIO (IMRL · Offline ROS 1)",
+    "Replays the full sequence through the pinned upstream ROS 1 implementation. Produces optical-centre TUM and estimated-pose PLY."
+  ],
+  "ext_fast_lio2": [
+    "FAST-LIO2 (C++ / ROS 2 External)",
+    "Reserved entry. The upstream FAST-LIO2 adapter is not implemented."
+  ],
+  "ext_kiss_icp_py": [
+    "KISS-ICP (Python Local Adapter)",
+    "Reserved entry. The upstream KISS-ICP adapter is not implemented."
+  ],
+  "ext_wasm_simd_reserved": [
+    "WASM SIMD / WebGPU ICP Accelerator",
+    "Reserved interface. No accelerator is built or deployed.",
+    "WASM-ICP [Reserved]"
+  ]
+};
+
 export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
   locale,
   plugins,
@@ -123,7 +183,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                   : 'border-slate-700 bg-slate-900 text-slate-400'
               }`}
             >
-              LOCAL BRIDGE: {bridgeConnected ? 'CONNECTED' : 'DISCONNECTED (浏览器内置算法可用)'}
+              LOCAL BRIDGE: {bridgeConnected ? 'CONNECTED' : (locale === "en" ? "DISCONNECTED (browser reference algorithms available)" : "DISCONNECTED (浏览器内置算法可用)")}
             </span>
             <button
               type="button"
@@ -131,7 +191,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
               className="flex items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500"
             >
               <Plus className="h-3.5 w-3.5" />
-              注册自定义算法插件
+              {(locale === "en" ? "Register custom algorithm adapter" : "注册自定义算法插件")}
             </button>
           </div>
         </div>
@@ -147,54 +207,54 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
           <div className="rounded border border-cyan-700/70 bg-[#0E131D] p-4 space-y-3">
             <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
               <Wrench className="h-3.5 w-3.5" />
-              新增外部算法适配器 (Python / C++ / ROS2 / Docker)
+              {(locale === "en" ? "New external adapter (Python / C++ / ROS 2 / Docker)" : "新增外部算法适配器 (Python / C++ / ROS2 / Docker)")}
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
               <label className="space-y-1">
-                <span className="text-slate-400">算法名称</span>
+                <span className="text-slate-400">{(locale === "en" ? "Algorithm name" : "算法名称")}</span>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder={locale === 'zh' ? '真实算法或项目名称' : 'Actual algorithm or project name'} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5" />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">简称 (图表标签)</span>
+                <span className="text-slate-400">{(locale === "en" ? "Short name (chart label)" : "简称 (图表标签)")}</span>
                 <input value={shortName} onChange={(e) => setShortName(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5" />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">运行后端</span>
+                <span className="text-slate-400">{(locale === "en" ? "Runtime backend" : "运行后端")}</span>
                 <select value={runtime} onChange={(e) => setRuntime(e.target.value as AlgorithmRuntimeKind)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5">
-                  <option value="python_local">Python 本地进程 (Local Bridge)</option>
-                  <option value="cpp_local">C++ 本地可执行程序 (Local Bridge)</option>
-                  <option value="ros_docker">ROS / Docker（需要用户提供 NDJSON 包装器）</option>
+                  <option value="python_local">{(locale === "en" ? "Local Python process (Local Bridge)" : "Python 本地进程 (Local Bridge)")}</option>
+                  <option value="cpp_local">{(locale === "en" ? "Local C++ executable (Local Bridge)" : "C++ 本地可执行程序 (Local Bridge)")}</option>
+                  <option value="ros_docker">{(locale === "en" ? "ROS / Docker (requires a user-supplied NDJSON wrapper)" : "ROS / Docker（需要用户提供 NDJSON 包装器）")}</option>
                 </select>
               </label>
               <label className="space-y-1 sm:col-span-2">
-                <span className="text-slate-400">NDJSON 适配器命令（路径相对 --exec-dir）</span>
+                <span className="text-slate-400">{(locale === "en" ? "NDJSON adapter command (paths relative to --exec-dir)" : "NDJSON 适配器命令（路径相对 --exec-dir）")}</span>
                 <input value={command} onChange={(e) => setCommand(e.target.value)} placeholder="python3 path/to/your_ndjson_adapter.py" className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">工作目录（相对 --exec-dir）</span>
+                <span className="text-slate-400">{(locale === "en" ? "Working directory (relative to --exec-dir)" : "工作目录（相对 --exec-dir）")}</span>
                 <input value={workingDir} onChange={(e) => setWorkingDir(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs">
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={usesDoppler} onChange={(e) => setUsesDoppler(e.target.checked)} />
-                <span>使用 FMCW Doppler 速度</span>
+                <span>{(locale === "en" ? "Use FMCW Doppler measurements" : "使用 FMCW Doppler 速度")}</span>
               </label>
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={usesImu} onChange={(e) => setUsesImu(e.target.checked)} />
-                <span>使用 IMU 惯导数据</span>
+                <span>{(locale === "en" ? "Use IMU measurements" : "使用 IMU 惯导数据")}</span>
               </label>
             </div>
             <label className="block space-y-1 text-xs">
-              <span className="text-slate-400">超参数 JSON</span>
+              <span className="text-slate-400">{(locale === "en" ? "Parameter JSON" : "超参数 JSON")}</span>
               <textarea rows={3} value={paramsJson} onChange={(e) => setParamsJson(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[11px]" />
             </label>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowAddForm(false)} className="rounded border border-slate-700 px-3 py-1.5 text-xs text-slate-300">
-                取消
+                {(locale === "en" ? "Cancel" : "取消")}
               </button>
               <button type="button" onClick={handleCreate} className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950">
-                保存并注册
+                {(locale === "en" ? "Save and register" : "保存并注册")}
               </button>
             </div>
           </div>
@@ -220,9 +280,9 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-100">{plugin.name}</h3>
+                      <h3 className="text-sm font-semibold text-slate-100">{(locale === 'en' && EN_PLUGIN_COPY[plugin.id]?.[0]) || plugin.name}</h3>
                       <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-slate-400">
-                        <span>{plugin.shortName}</span>
+                        <span>{(locale === 'en' && EN_PLUGIN_COPY[plugin.id]?.[2]) || plugin.shortName}</span>
                         <span>·</span>
                         <span>v{plugin.version}</span>
                         <span>·</span>
@@ -247,7 +307,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                     </span>
                   </div>
 
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">{plugin.description}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-400">{(locale === 'en' && EN_PLUGIN_COPY[plugin.id]?.[1]) || plugin.description}</p>
 
                   {/* Capability Declarations */}
                   <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
@@ -304,23 +364,23 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                       }`}
                     >
                       {isActive ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                      {isActive ? '当前已激活' : '在三维工作台激活'}
+                      {isActive ? (locale === "en" ? "Active" : "当前已激活") : (locale === "en" ? "Activate in Simulation" : "在三维工作台激活")}
                     </button>
                   ) : isBridgeAlgorithm(plugin) || offline ? (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" disabled={!onActivateExternal}
                         onClick={() => onActivateExternal?.(plugin)}
                         className="rounded bg-cyan-700 px-3 py-1 text-xs text-white disabled:opacity-40">
-                        {isActive ? '已选中外部适配器' : offline ? '查看离线运行与导入' : '选中并打开数据集运行'}
+                        {isActive ? (locale === "en" ? "External adapter selected" : "已选中外部适配器") : offline ? (locale === "en" ? "View offline replay and import" : "查看离线运行与导入") : (locale === "en" ? "Select and open replay" : "选中并打开数据集运行")}
                       </button>
                       {!offline && <button type="button" disabled={!bridgeConnected}
                         onClick={() => handleRegisterBridge(plugin)}
                         className="rounded border border-amber-600/70 px-2 py-1 text-xs text-amber-200 disabled:opacity-40">
-                        推送注册
+                        {(locale === "en" ? "Register" : "推送注册")}
                       </button>}
                     </div>
                   ) : (
-                    <span className="font-mono text-[11px] text-slate-500">预留接口 · 未实现</span>
+                    <span className="font-mono text-[11px] text-slate-500">{(locale === "en" ? "Reserved interface · not implemented" : "预留接口 · 未实现")}</span>
                   )}
 
                   {plugin.id.startsWith('custom_') && (
@@ -328,7 +388,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                       type="button"
                       onClick={() => onDeletePlugin(plugin.id)}
                       className="rounded p-1 text-slate-500 hover:bg-rose-950 hover:text-rose-400"
-                      title="删除自定义插件"
+                      title={(locale === "en" ? "Remove custom adapter" : "删除自定义插件")}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

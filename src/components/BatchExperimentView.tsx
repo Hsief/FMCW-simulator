@@ -40,6 +40,33 @@ interface BatchExperimentViewProps {
 
 const SERIES_COLORS = ['#22D3EE', '#F43F5E', '#10B981', '#F59E0B', '#A78BFA', '#38BDF8', '#FB7185'];
 
+const EN_TEMPLATE_COPY: Readonly<Record<string, readonly [string, string]>> = {
+  "multi_algo_compare": [
+    "Same-scene, locked-observation comparison",
+    "Generate a single hash-verified observation sequence and supply identical point clouds and IMU to every selected algorithm."
+  ],
+  "geometric_degeneracy": [
+    "Geometric degeneracy (3 km tunnel)",
+    "Compare geometry-only ICP with Doppler fusion using trajectory drift and the minimum eigenvalue of the 6×6 information matrix."
+  ],
+  "noise_sensitivity": [
+    "Range/Doppler noise and bias sweep",
+    "Vary range noise, Doppler noise and velocity bias to measure their effect on Reference Doppler–IMU."
+  ],
+  "dynamic_environment": [
+    "Dynamic urban traffic",
+    "Test how Doppler-based dynamic-point rejection affects mapping and ATE in dense moving traffic."
+  ],
+  "long_drift_loop": [
+    "Parking loop, drift and pose-graph correction",
+    "Measure long-sequence drift and loop adjustment by 6-DOF pose-graph optimization."
+  ],
+  "ablation_study": [
+    "Component ablation",
+    "Hold observations and seed fixed while disabling deskew, Doppler, dynamic rejection or IMU one component at a time."
+  ]
+};
+
 function fmt(v: number | null, d = 3, suffix = ''): string {
   if (v === null || !Number.isFinite(v)) return 'N/A';
   return `${v.toFixed(d)}${suffix}`;
@@ -260,7 +287,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
               {locale === 'zh' ? '科学实验与多算法锁定对比基准平台' : 'Scientific Experiments & Locked-Observation Benchmark Suite'}
             </h1>
             <p className="mt-1 text-xs text-slate-400">
-              Web Worker 后台异步执行；同场景对比严格锁定并哈希校验唯一传感器观测序列，支持 SE(3) Umeyama 对齐、多距离 RPE 与科研报表导出。
+              {(locale === "en" ? "Experiments run in a Web Worker. Same-scene comparisons reuse a single hash-verified observation sequence. The evaluator supports SE(3) Umeyama alignment, multi-distance RPE, and report export." : "Web Worker 后台异步执行；同场景对比严格锁定并哈希校验唯一传感器观测序列，支持 SE(3) Umeyama 对齐、多距离 RPE 与科研报表导出。")}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -272,7 +299,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                   className="flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs hover:border-cyan-500"
                 >
                   <Download className="h-3.5 w-3.5 text-cyan-400" />
-                  导出轨迹 SVG
+                  {(locale === "en" ? "Export trajectory SVG" : "导出轨迹 SVG")}
                 </button>
                 <button
                   type="button"
@@ -282,7 +309,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                   className="flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs hover:border-cyan-500"
                 >
                   <Download className="h-3.5 w-3.5 text-emerald-400" />
-                  导出 CSV 汇总表
+                  {(locale === "en" ? "Export summary CSV" : "导出 CSV 汇总表")}
                 </button>
               </>
             )}
@@ -293,7 +320,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 className="flex items-center gap-1.5 rounded bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white"
               >
                 <Square className="h-3.5 w-3.5" />
-                中止运行
+                {(locale === "en" ? "Stop run" : "中止运行")}
               </button>
             ) : (
               <button
@@ -302,7 +329,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 className="flex items-center gap-1.5 rounded bg-cyan-600 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500"
               >
                 <Play className="h-3.5 w-3.5" />
-                运行批量对比实验
+                {(locale === "en" ? "Run batch comparison" : "运行批量对比实验")}
               </button>
             )}
           </div>
@@ -311,7 +338,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
         {/* Configuration Grid */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="rounded border border-slate-800 bg-[#0E131D] p-4 lg:col-span-5 space-y-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">1. 选择科研实验模板</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">{(locale === "en" ? "1. Select an experiment template" : "1. 选择科研实验模板")}</h2>
             <div className="space-y-1.5">
               {EXPERIMENT_TEMPLATES.map((tpl) => (
                 <button
@@ -325,18 +352,18 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                       : 'border-slate-800 bg-slate-900/50 text-slate-300 hover:border-slate-700'
                   }`}
                 >
-                  <div className="text-xs font-semibold">{tpl.name}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">{tpl.description}</div>
+                  <div className="text-xs font-semibold">{(locale === 'en' && EN_TEMPLATE_COPY[tpl.id]?.[0]) || tpl.name}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">{(locale === 'en' && EN_TEMPLATE_COPY[tpl.id]?.[1]) || tpl.description}</div>
                 </button>
               ))}
             </div>
           </div>
 
           <div className="rounded border border-slate-800 bg-[#0E131D] p-4 lg:col-span-7 space-y-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">2. 实验控制变量与对齐协议</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">{(locale === "en" ? "2. Experiment variables and alignment" : "2. 实验控制变量与对齐协议")}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">基准场景</span>
+                <span className="text-[11px] text-slate-400">{(locale === "en" ? "Benchmark scene" : "基准场景")}</span>
                 <select
                   value={batchScene}
                   disabled={running}
@@ -351,7 +378,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">随机种子 (锁定观测)</span>
+                <span className="text-[11px] text-slate-400">{(locale === "en" ? "Random seed (locked observations)" : "随机种子 (锁定观测)")}</span>
                 <input
                   type="number"
                   disabled={running}
@@ -361,7 +388,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">序列帧数</span>
+                <span className="text-[11px] text-slate-400">{(locale === "en" ? "Sequence frames" : "序列帧数")}</span>
                 <input
                   type="number"
                   disabled={running}
@@ -374,23 +401,23 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">轨迹评价对齐方式</span>
+                <span className="text-[11px] text-slate-400">{(locale === "en" ? "Trajectory alignment" : "轨迹评价对齐方式")}</span>
                 <select
                   disabled={running}
                   value={alignmentMode}
                   onChange={(e) => setAlignmentMode(e.target.value as TrajectoryAlignmentMode)}
                   className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1.5"
                 >
-                  <option value="none">无对齐 (绝对坐标)</option>
-                  <option value="origin_align">起点对齐 (Origin)</option>
-                  <option value="se3_umeyama">SE(3) Umeyama 刚体对齐</option>
+                  <option value="none">{(locale === "en" ? "No alignment (absolute coordinates)" : "无对齐 (绝对坐标)")}</option>
+                  <option value="origin_align">{(locale === "en" ? "Origin alignment" : "起点对齐 (Origin)")}</option>
+                  <option value="se3_umeyama">{(locale === "en" ? "SE(3) Umeyama rigid alignment" : "SE(3) Umeyama 刚体对齐")}</option>
                 </select>
               </label>
             </div>
 
             {templateId === 'multi_algo_compare' && (
               <div className="space-y-1.5">
-                <span className="text-[11px] text-slate-400">参与同数据集公平对照的 SLAM 算法：</span>
+                <span className="text-[11px] text-slate-400">{(locale === "en" ? "SLAM algorithms evaluated on the same observations:" : "参与同数据集公平对照的 SLAM 算法：")}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {SLAM_ALGORITHM_LIST.map((a) => {
                     const checked = selectedAlgos.includes(a.id);
@@ -444,26 +471,26 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                 <span className="flex items-center gap-1 font-mono text-[11px] text-emerald-300">
                   <Lock className="h-3.5 w-3.5" />
                   {distinctInputs.size === 1 ? `锁定观测 · ${completed[0].dataHash}` :
-                    distinctInputs.size ? `${distinctInputs.size} 组不同观测，校验值见 CSV` : '暂无成功结果'}
+                    distinctInputs.size ? `${distinctInputs.size} 组不同观测，校验值见 CSV` : (locale === "en" ? "No successful runs yet" : "暂无成功结果")}
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left font-mono text-[11px] tabular-nums">
                   <thead className="border-b border-slate-800 text-slate-400">
                     <tr>
-                      <th className="py-2 pr-3 font-sans">实验项 / 算法</th>
+                      <th className="py-2 pr-3 font-sans">{(locale === "en" ? "Experiment / algorithm" : "实验项 / 算法")}</th>
                       <th className="py-2 px-2">ATE 3D (m)</th>
-                      <th className="py-2 px-2">ATE 水平 (m)</th>
-                      <th className="py-2 px-2">终点漂移</th>
-                      <th className="py-2 px-2">RPE 帧间 (m)</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "Horizontal ATE (m)" : "ATE 水平 (m)")}</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "End drift" : "终点漂移")}</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "Frame-to-frame RPE (m)" : "RPE 帧间 (m)")}</th>
                       <th className="py-2 px-2">RPE 10m</th>
-                      <th className="py-2 px-2">速度误差 (m/s)</th>
-                      <th className="py-2 px-2">航向漂移 (°)</th>
-                      <th className="py-2 px-2">Doppler 残差</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "Velocity error (m/s)" : "速度误差 (m/s)")}</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "Heading drift (°)" : "航向漂移 (°)")}</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "Doppler residual" : "Doppler 残差")}</th>
                       <th className="py-2 px-2">λ_min</th>
-                      <th className="py-2 px-2" title="由具备有效点级真值与预测掩码的所有帧汇总 TP/FP/FN 后计算。">动态 F1（微平均）</th>
-                      <th className="py-2 px-2">地图几何误差</th>
-                      <th className="py-2 pl-2">耗时 (ms)</th>
+                      <th className="py-2 px-2" title="由具备有效点级真值与预测掩码的所有帧汇总 TP/FP/FN 后计算。">{(locale === "en" ? "Dynamic F1 (micro-average)" : "动态 F1（微平均）")}</th>
+                      <th className="py-2 px-2">{(locale === "en" ? "Map geometry error" : "地图几何误差")}</th>
+                      <th className="py-2 pl-2">{(locale === "en" ? "Runtime (ms)" : "耗时 (ms)")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
@@ -471,7 +498,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                       if (r.status !== 'completed') return (
                         <tr key={r.specId} className="text-rose-300">
                           <td className="py-2">{r.label}</td>
-                          <td colSpan={12}>{r.status} · {r.errorMessage || '无可用评估结果'}</td>
+                          <td colSpan={12}>{r.status} · {r.errorMessage || (locale === "en" ? "No evaluation results" : "无可用评估结果")}</td>
                         </tr>
                       );
                       const s = r.summary;
@@ -496,7 +523,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
                           <td className="py-2 px-2">{s.meanDopplerResidual.toFixed(4)}</td>
                           <td className="py-2 px-2">{s.minEigenvalueMean.toFixed(2)}</td>
                           <td className="py-2 px-2">{fmt(s.dynamicF1, 3)}</td>
-                          <td className="py-2 px-2 text-slate-500">{s.mapGeomErrorM === null ? '未计算' : fmt(s.mapGeomErrorM, 3)}</td>
+                          <td className="py-2 px-2 text-slate-500">{s.mapGeomErrorM === null ? (locale === "en" ? "Not computed" : "未计算") : fmt(s.mapGeomErrorM, 3)}</td>
                           <td className="py-2 pl-2 text-slate-300">{s.meanRuntimeMs.toFixed(2)}</td>
                         </tr>
                       );
@@ -509,7 +536,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
             {/* Dual Comparison Plots */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="rounded border border-slate-800 bg-[#0E131D] p-4">
-                <h3 className="mb-2 text-xs font-semibold text-slate-300">俯视 XY 轨迹对比 (绿虚线 = 真值)</h3>
+                <h3 className="mb-2 text-xs font-semibold text-slate-300">{(locale === "en" ? "Top-down XY paths (dashed green: ground truth)" : "俯视 XY 轨迹对比 (绿虚线 = 真值)")}</h3>
                 <svg ref={trajSvgRef} viewBox="0 0 500 250" className="w-full rounded bg-[#070B12] border border-slate-800/80">
                   {completed.filter((r, i) => completed.findIndex(t => t.dataHash === r.dataHash) === i).map(r => (
                     <polyline
@@ -534,7 +561,7 @@ export const BatchExperimentView: React.FC<BatchExperimentViewProps> = ({
               </div>
 
               <div className="rounded border border-slate-800 bg-[#0E131D] p-4">
-                <h3 className="mb-2 text-xs font-semibold text-slate-300">逐帧 ATE 3D 误差演化曲线 (m)</h3>
+                <h3 className="mb-2 text-xs font-semibold text-slate-300">{(locale === "en" ? "Per-frame 3D ATE (m)" : "逐帧 ATE 3D 误差演化曲线 (m)")}</h3>
                 <svg viewBox="0 0 500 250" className="w-full rounded bg-[#070B12] border border-slate-800/80">
                   <line x1={32} y1={222} x2={480} y2={222} stroke="#1E293B" />
                   <line x1={32} y1={24} x2={32} y2={222} stroke="#1E293B" />

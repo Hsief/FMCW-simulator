@@ -12,3 +12,8 @@
 .search-results{scroll-margin-top:calc(var(--top) + 22px)}.chapter h1{scroll-margin-top:calc(var(--top) + 22px)}
 
 .language-switch{font-weight:700;border:1px solid var(--line);border-radius:6px;padding:4px 9px}.subnav .depth-3 a{padding-left:16px}.subnav .depth-2 a{font-weight:650}.chapter-toc{font-size:13px}.sidebar-footer{font-size:13px}.page-footer{font-size:13px}.chapter pre code{font-size:13px}.chapter td code{font-size:12px}.chapter code{font-size:13px}
+
+/* Native MathML is rendered offline, without a script or a font service. */
+.equation { margin: 1.15rem 0; padding: .65rem .9rem; overflow-x: auto; }
+.equation math { font-size: 1.12em; color: inherit; }
+@media print { .equation { break-inside: avoid; overflow: visible; } }

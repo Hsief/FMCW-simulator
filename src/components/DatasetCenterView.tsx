@@ -354,7 +354,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
               onClick={() => handleLoadBuiltIn('fmcw_lio_sample')}
               className="rounded border border-cyan-500/60 bg-cyan-950/60 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/70"
             >
-              {loadingSample === 'fmcw_lio_sample' ? '生成中...' : '生成合成地库演示 (45帧)'}
+              {loadingSample === 'fmcw_lio_sample' ? (locale === "en" ? "Generating…" : "生成中...") : (locale === "en" ? "Generate synthetic garage demo (45 frames)" : "生成合成地库演示 (45帧)")}
             </button>
             <button
               type="button"
@@ -362,11 +362,11 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
               onClick={() => handleLoadBuiltIn('boreas_rt_sample')}
               className="rounded border border-indigo-500/60 bg-indigo-950/60 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-900/70"
             >
-              {loadingSample === 'boreas_rt_sample' ? '生成中...' : '生成合成都市演示 (45帧)'}
+              {loadingSample === 'boreas_rt_sample' ? (locale === "en" ? "Generating…" : "生成中...") : (locale === "en" ? "Generate synthetic urban demo (45 frames)" : "生成合成都市演示 (45帧)")}
             </button>
             <label className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-500">
               <FileUp className="h-3.5 w-3.5 text-cyan-400" />
-              <span>{busy === 'import' ? '正在解析与校验...' : '导入完整序列 / 点云 / IMU / TUM'}</span>
+              <span>{busy === 'import' ? (locale === "en" ? "Parsing and validating…" : "正在解析与校验...") : (locale === "en" ? "Import sequence / point cloud / IMU / TUM" : "导入完整序列 / 点云 / IMU / TUM")}</span>
               <input type="file" accept=".json,.fmcwbin,.pcd,.ply,.csv,.bin,.txt,.tum" disabled={busy !== null} onChange={handleFileUpload} className="hidden" />
             </label>
           </div>
@@ -386,37 +386,37 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
           <div className="space-y-4 lg:col-span-4">
             <div className="space-y-2 rounded border border-slate-800 bg-[#0E131D] p-4 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-semibold text-slate-200">当前网站的浏览器存储</h2>
-                <span className="text-[10px] text-slate-500">IndexedDB · 本机</span>
+                <h2 className="font-semibold text-slate-200">{(locale === "en" ? "Browser storage for this site" : "当前网站的浏览器存储")}</h2>
+                <span className="text-[10px] text-slate-500">{(locale === "en" ? "IndexedDB · local" : "IndexedDB · 本机")}</span>
               </div>
               <div className="font-mono text-[11px] text-slate-300">
                 {capacity?.usage != null && capacity?.quota != null
                   ? `已用约 ${(capacity.usage / 1048576).toFixed(1)} MiB / 配额约 ${(capacity.quota / 1073741824).toFixed(2)} GiB`
-                  : '浏览器未提供可用的存储空间估算'}
+                  : (locale === "en" ? "Browser storage estimate unavailable" : "浏览器未提供可用的存储空间估算")}
               </div>
               {capacity?.usage != null && capacity?.quota != null && capacity.quota > 0 && (
-                <progress className="h-1.5 w-full accent-cyan-400" value={capacity.usage} max={capacity.quota} aria-label="网站存储使用量" />
+                <progress className="h-1.5 w-full accent-cyan-400" value={capacity.usage} max={capacity.quota} aria-label={(locale === "en" ? "Site storage usage" : "网站存储使用量")} />
               )}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400">{capacity?.persistent === true ? '长期保留已获批准' : capacity?.persistent === false ? '普通存储，可能被浏览器回收' : '长期保留状态不可用'}</span>
+                <span className="text-[11px] text-slate-400">{capacity?.persistent === true ? (locale === "en" ? "Persistent storage granted" : "长期保留已获批准") : capacity?.persistent === false ? (locale === "en" ? "Best-effort storage; browser may clear it" : "普通存储，可能被浏览器回收") : (locale === "en" ? "Persistence status unavailable" : "长期保留状态不可用")}</span>
                 {capacity?.persistent !== true && (
                   <button type="button" disabled={busy !== null || capacity?.canRequest !== true} onClick={() => void requestRetention()} className="rounded border border-cyan-800 px-2 py-1 text-[11px] text-cyan-300 disabled:opacity-50">
-                    {capacity?.canRequest === false ? '当前浏览器不支持长期保留' : '申请长期保留'}
+                    {capacity?.canRequest === false ? (locale === "en" ? "Persistent storage unsupported" : "当前浏览器不支持长期保留") : (locale === "en" ? "Request persistent storage" : "申请长期保留")}
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500">配额包括此网站的全部存储，并非剩余磁盘空间。清理网站数据仍会移除记录。</p>
+              <p className="text-[11px] text-slate-500">{(locale === "en" ? "The quota covers all data for this site, not free disk space. Clearing site data removes local records." : "配额包括此网站的全部存储，并非剩余磁盘空间。清理网站数据仍会移除记录。")}</p>
             </div>
             <div className="rounded border border-slate-800 bg-[#0E131D] p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  已加载数据集 ({datasets.length})
+                  {locale === 'en' ? 'Loaded datasets' : '已加载数据集'} ({datasets.length})
                 </h2>
                 <span className="font-mono text-[10px] text-slate-500">READ-ONLY LOCKED</span>
               </div>
               {datasets.length === 0 ? (
                 <div className="rounded border border-dashed border-slate-800 p-5 text-center text-xs text-slate-500">
-                  尚未加载数据。可生成合成演示、导入完整序列，或打开下方已保存的数据集。
+                  {(locale === "en" ? "No data loaded. Generate a synthetic demo, import a full sequence, or open a locally saved dataset below." : "尚未加载数据。可生成合成演示、导入完整序列，或打开下方已保存的数据集。")}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -438,11 +438,11 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                           <span className="font-mono text-[10px] text-cyan-400">{ds.sourceFormat}</span>
                         </div>
                         <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-slate-400">
-                          <span>帧数: {ds.frameCount}</span>
-                          <span>总点数: {ds.totalPoints.toLocaleString()}</span>
+                          <span>{locale === 'en' ? 'Frames' : '帧数'}: {ds.frameCount}</span>
+                          <span>{locale === 'en' ? 'Points' : '总点数'}: {ds.totalPoints.toLocaleString()}</span>
                           <span>Doppler: {ds.integrity.hasDoppler ? 'YES' : 'NO'}</span>
                           <span>来源: {ds.provenance === 'synthetic' || ['fmcw_lio_sample', 'boreas_rt_sample'].includes(ds.sourceFormat) ? '合成演示' : ds.provenance === 'derived' ? '派生数据' : ds.provenance === 'recorded_simulation' || ds.sourceFormat === 'recorded_drive' ? '仿真录制' : '用户导入'}</span>
-                          <span>{persistedDatasets.some((stored) => stored.id === ds.id && stored.dataHash === ds.dataHash) ? '已保存到此浏览器' : '内存版本 · 请保存或下载'}</span>
+                          <span>{persistedDatasets.some((stored) => stored.id === ds.id && stored.dataHash === ds.dataHash) ? (locale === "en" ? "Saved in this browser" : "已保存到此浏览器") : (locale === "en" ? "In memory · save or download to retain" : "内存版本 · 请保存或下载")}</span>
                           <span className="break-all">Hash: {ds.dataHash}</span>
                         </div>
                       </button>
@@ -452,15 +452,15 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
               )}
               {persistedDatasets.length > 0 && (
                 <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
-                  <h3 className="text-xs font-semibold text-slate-300">此浏览器已保存 ({persistedDatasets.length})</h3>
-                  <p className="text-[11px] text-slate-500">这里只读取目录；打开数据集时才加载点云。清理网站数据或更换浏览器不会保留这些记录。</p>
+                  <h3 className="text-xs font-semibold text-slate-300">{locale === 'en' ? 'Saved in this browser' : '此浏览器已保存'} ({persistedDatasets.length})</h3>
+                  <p className="text-[11px] text-slate-500">{(locale === "en" ? "Only the index is read here. Point clouds load when the dataset is opened. Records do not transfer to another browser or survive clearing site data." : "这里只读取目录；打开数据集时才加载点云。清理网站数据或更换浏览器不会保留这些记录。")}</p>
                   {persistedDatasets.map((stored) => (
                     <div key={stored.id} className="rounded border border-slate-800 p-2 text-xs">
                       <div className="truncate text-slate-200">{stored.name}</div>
                       <div className="mt-1 text-[10px] text-slate-400">{stored.frameCount} 帧 · {stored.totalPoints.toLocaleString()} 点 · {(stored.bytes / 1048576).toFixed(1)} MiB · {stored.id === recordingDatasetId ? '正在录制：此处显示已落盘帧' : stored.status === 'recording' ? '未结束录制：已落盘部分可恢复' : '完整保存'}</div>
                       <div className="mt-2 flex gap-2">
-                        {onLoadPersistedDataset && <button type="button" disabled={busy !== null || stored.frameCount === 0 || stored.id === recordingDatasetId} onClick={() => void runStorageAction('load', () => onLoadPersistedDataset(stored.id))} className="rounded border border-cyan-800 px-2 py-1 text-cyan-300 disabled:opacity-50">打开 / 恢复</button>}
-                        {onDeleteDataset && <button type="button" disabled={busy !== null || stored.id === recordingDatasetId} onClick={() => void runStorageAction('delete', () => onDeleteDataset(stored.id))} className="rounded border border-rose-900 px-2 py-1 text-rose-300 disabled:opacity-50">删除本地记录</button>}
+                        {onLoadPersistedDataset && <button type="button" disabled={busy !== null || stored.frameCount === 0 || stored.id === recordingDatasetId} onClick={() => void runStorageAction('load', () => onLoadPersistedDataset(stored.id))} className="rounded border border-cyan-800 px-2 py-1 text-cyan-300 disabled:opacity-50">{(locale === "en" ? "Open / restore" : "打开 / 恢复")}</button>}
+                        {onDeleteDataset && <button type="button" disabled={busy !== null || stored.id === recordingDatasetId} onClick={() => void runStorageAction('delete', () => onDeleteDataset(stored.id))} className="rounded border border-rose-900 px-2 py-1 text-rose-300 disabled:opacity-50">{(locale === "en" ? "Delete local record" : "删除本地记录")}</button>}
                       </div>
                     </div>
                   ))}
@@ -472,47 +472,47 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
             <div className="rounded border border-slate-800 bg-[#0E131D] p-4">
               <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
                 <Sliders className="h-3.5 w-3.5 text-cyan-400" />
-                字段映射与坐标系转换 (CSV / BIN)
+                {(locale === "en" ? "Field mapping and coordinate conversion (CSV / BIN)" : "字段映射与坐标系转换 (CSV / BIN)")}
               </h2>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-400">坐标系转换</span>
+                  <span className="text-[11px] text-slate-400">{(locale === "en" ? "Coordinate conversion" : "坐标系转换")}</span>
                   <select
                     value={csvMap.coordinateTransform}
                     onChange={(e) => setCsvMap({ ...csvMap, coordinateTransform: e.target.value as CsvColumnMapping['coordinateTransform'] })}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs"
                   >
-                    <option value="ros_rep103">ROS REP-103 (原样)</option>
+                    <option value="ros_rep103">{(locale === "en" ? "ROS REP-103 (unchanged)" : "ROS REP-103 (原样)")}</option>
                     <option value="kitti_cam_to_ros">KITTI Cam → ROS</option>
-                    <option value="z_up_flip_y">右手系 Y 翻转</option>
+                    <option value="z_up_flip_y">{(locale === "en" ? "Right-handed Y flip" : "右手系 Y 翻转")}</option>
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-400">时间戳单位</span>
+                  <span className="text-[11px] text-slate-400">{(locale === "en" ? "Timestamp unit" : "时间戳单位")}</span>
                   <select
                     value={csvMap.timeUnitScale}
                     onChange={(e) => setCsvMap({ ...csvMap, timeUnitScale: Number(e.target.value) })}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs"
                   >
-                    <option value={1}>秒 (s)</option>
-                    <option value={1e-3}>毫秒 (ms)</option>
-                    <option value={1e-6}>微秒 (us)</option>
-                    <option value={1e-9}>纳秒 (ns)</option>
+                    <option value={1}>{(locale === "en" ? "Seconds (s)" : "秒 (s)")}</option>
+                    <option value={1e-3}>{(locale === "en" ? "Milliseconds (ms)" : "毫秒 (ms)")}</option>
+                    <option value={1e-6}>{(locale === "en" ? "Microseconds (µs)" : "微秒 (us)")}</option>
+                    <option value={1e-9}>{(locale === "en" ? "Nanoseconds (ns)" : "纳秒 (ns)")}</option>
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-400">Doppler 符号翻转</span>
+                  <span className="text-[11px] text-slate-400">{(locale === "en" ? "Doppler sign" : "Doppler 符号翻转")}</span>
                   <select
                     value={csvMap.dopplerSignFlip}
                     onChange={(e) => setCsvMap({ ...csvMap, dopplerSignFlip: Number(e.target.value) })}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs"
                   >
-                    <option value={1}>+1 (负值=接近)</option>
-                    <option value={-1}>-1 (符号翻转)</option>
+                    <option value={1}>{(locale === "en" ? "+1 (negative = approaching)" : "+1 (负值=接近)")}</option>
+                    <option value={-1}>{(locale === "en" ? "−1 (invert sign)" : "-1 (符号翻转)")}</option>
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-400">BIN 每点 Float32 数</span>
+                  <span className="text-[11px] text-slate-400">{(locale === "en" ? "Float32 values per BIN point" : "BIN 每点 Float32 数")}</span>
                   <select
                     value={binFloats}
                     onChange={(e) => setBinFloats(Number(e.target.value) as 4 | 5 | 6)}
@@ -525,7 +525,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                 </label>
               </div>
               <p className="mt-2.5 text-[11px] text-slate-500">
-                完整录制请选择 .fmcw4d.json。原生 .fmcwbin 自动识别文件头；每点 Float32 数只适用于无文件头的通用 BIN。ROS bag 需本地转换。
+                {(locale === "en" ? "Select .fmcw4d.json for a full recording. Native .fmcwbin headers are detected automatically. Float32 count applies only to headerless BIN files. Convert ROS bags locally." : "完整录制请选择 .fmcw4d.json。原生 .fmcwbin 自动识别文件头；每点 Float32 数只适用于无文件头的通用 BIN。ROS bag 需本地转换。")}
               </p>
             </div>
           </div>
@@ -540,7 +540,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                     <div>
                       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
                         <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                        字段完整性审计 — {activeDs.name}
+                        {locale === 'en' ? 'Observation field integrity' : '字段完整性审计'} — {activeDs.name}
                       </h2>
                       <p className="font-mono text-[11px] text-slate-400">
                         <span className="break-all">Hash: {activeDs.dataHash}</span> · GT 状态: {activeDs.integrity.gtQuality} · {activeDs.integrity.dopplerSignHint}
@@ -552,14 +552,14 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       className="flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      启动模式 A：观测序列回放
+                      {(locale === "en" ? "Start Mode A: replay observations" : "启动模式 A：观测序列回放")}
                     </button>
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" disabled={busy !== null} onClick={() => void exportActiveDataset()} className="flex items-center gap-1 rounded border border-cyan-700 px-3 py-1.5 text-xs text-cyan-200 disabled:opacity-50"><Download className="h-3.5 w-3.5" />下载完整序列 ({activeDs.frameCount} 帧)</button>
-                    {onPersistDataset && <button type="button" disabled={busy !== null || activeDs.id === recordingDatasetId} onClick={() => void runStorageAction('save', () => onPersistDataset(activeDs))} className="flex items-center gap-1 rounded border border-emerald-800 px-3 py-1.5 text-xs text-emerald-300 disabled:opacity-50"><Save className="h-3.5 w-3.5" />保存到此浏览器</button>}
-                    {onDeleteDataset && <button type="button" disabled={busy !== null || activeDs.id === recordingDatasetId} onClick={() => void runStorageAction('delete', () => onDeleteDataset(activeDs.id))} className="flex items-center gap-1 rounded border border-rose-900 px-3 py-1.5 text-xs text-rose-300 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />删除数据集</button>}
+                    <button type="button" disabled={busy !== null} onClick={() => void exportActiveDataset()} className="flex items-center gap-1 rounded border border-cyan-700 px-3 py-1.5 text-xs text-cyan-200 disabled:opacity-50"><Download className="h-3.5 w-3.5" />{locale === 'en' ? 'Download full sequence' : '下载完整序列'} ({activeDs.frameCount} {locale === 'en' ? 'frames' : '帧'})</button>
+                    {onPersistDataset && <button type="button" disabled={busy !== null || activeDs.id === recordingDatasetId} onClick={() => void runStorageAction('save', () => onPersistDataset(activeDs))} className="flex items-center gap-1 rounded border border-emerald-800 px-3 py-1.5 text-xs text-emerald-300 disabled:opacity-50"><Save className="h-3.5 w-3.5" />{(locale === "en" ? "Save in this browser" : "保存到此浏览器")}</button>}
+                    {onDeleteDataset && <button type="button" disabled={busy !== null || activeDs.id === recordingDatasetId} onClick={() => void runStorageAction('delete', () => onDeleteDataset(activeDs.id))} className="flex items-center gap-1 rounded border border-rose-900 px-3 py-1.5 text-xs text-rose-300 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />{(locale === "en" ? "Remove dataset" : "删除数据集")}</button>}
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7 font-mono text-[11px]">
@@ -603,10 +603,10 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-                        模式 B · 真实数据非破坏性扰动（生成版本化派生数据集）
+                        {(locale === "en" ? "Mode B · Non-destructive perturbation (new dataset revision)" : "模式 B · 真实数据非破坏性扰动（生成版本化派生数据集）")}
                       </h3>
                       <p className="text-[11px] text-slate-400">
-                        原数据集保持只读锁定；注入可控测距/多普勒噪声、速度零偏、时间同步偏移、点云丢失、IMU 漂移与传感器失锁窗口。
+                        {(locale === "en" ? "The source is read-only. Inject controlled range/Doppler noise, velocity bias, timing offset, point dropout, IMU drift, or a sensor outage." : "原数据集保持只读锁定；注入可控测距/多普勒噪声、速度零偏、时间同步偏移、点云丢失、IMU 漂移与传感器失锁窗口。")}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -615,20 +615,20 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                         onClick={handleGeneratePerturbation}
                         className="rounded border border-amber-500/70 bg-amber-950/60 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-900/70"
                       >
-                        生成扰动副本
+                        {(locale === "en" ? "Create perturbed copy" : "生成扰动副本")}
                       </button>
                       <button
                         type="button"
                         onClick={() => onLaunchExperimentMode('real_perturbation', activeDs.id)}
                         className="rounded bg-amber-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-500"
                       >
-                        启动模式 B
+                        {(locale === "en" ? "Start Mode B" : "启动模式 B")}
                       </button>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">附加测距噪声 σ (m)</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Added range noise σ (m)" : "附加测距噪声 σ (m)")}</span>
                       <input
                         type="number"
                         step={0.01}
@@ -638,7 +638,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">附加 Doppler 噪声 (m/s)</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Added Doppler noise (m/s)" : "附加 Doppler 噪声 (m/s)")}</span>
                       <input
                         type="number"
                         step={0.02}
@@ -648,7 +648,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">Doppler 零偏 (m/s)</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Doppler bias (m/s)" : "Doppler 零偏 (m/s)")}</span>
                       <input
                         type="number"
                         step={0.05}
@@ -658,7 +658,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">额外点云缺失率</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Added dropout fraction" : "额外点云缺失率")}</span>
                       <input
                         type="number"
                         step={0.05}
@@ -670,7 +670,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">时间偏移 Δt (s)</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Time offset Δt (s)" : "时间偏移 Δt (s)")}</span>
                       <input
                         type="number"
                         step={0.005}
@@ -680,7 +680,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">失锁起始帧 (-1关)</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Outage start frame (−1 disables)" : "失锁起始帧 (-1关)")}</span>
                       <input
                         type="number"
                         value={pertCfg.blackoutStartFrame}
@@ -689,7 +689,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">失锁结束帧</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Outage end frame" : "失锁结束帧")}</span>
                       <input
                         type="number"
                         value={pertCfg.blackoutEndFrame}
@@ -698,7 +698,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-slate-400">版本标签</span>
+                      <span className="text-[11px] text-slate-400">{(locale === "en" ? "Revision label" : "版本标签")}</span>
                       <input
                         type="text"
                         value={pertCfg.versionTag}
@@ -715,15 +715,15 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                     <div>
                       <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-300">
                         <Layers className="h-3.5 w-3.5" />
-                        模式 C / D · 真实点云 PCA Surfel 重建、新传感器重扫描与虚实融合
+                        {(locale === "en" ? "Modes C / D · PCA surfel reconstruction, new scan and mixed reality" : "模式 C / D · 真实点云 PCA Surfel 重建、新传感器重扫描与虚实融合")}
                       </h3>
                       <p className="text-[11px] text-slate-400">
-                        通过局部体素协方差 PCA 拟合可射线求交的 Surfel 面元，严格区分真实观测区 / 稀疏推估区 / 地面补全区，并在模式 D 中叠加虚拟动态车流与真实遮挡。
+                        {(locale === "en" ? "Ray-intersectable surfels are fit using local voxel covariance PCA. Observed, inferred and completed regions are kept separate. Mode D adds simulated moving traffic with occlusion." : "通过局部体素协方差 PCA 拟合可射线求交的 Surfel 面元，严格区分真实观测区 / 稀疏推估区 / 地面补全区，并在模式 D 中叠加虚拟动态车流与真实遮挡。")}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
                       <label className="flex items-center gap-1.5 text-xs text-slate-300">
-                        <span>体素(m):</span>
+                        <span>{(locale === "en" ? "Voxel size (m):" : "体素(m):")}</span>
                         <input
                           type="number"
                           step={0.1}
@@ -740,7 +740,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                         className="flex items-center gap-1.5 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
-                        执行 Surfel 重建
+                        {(locale === "en" ? "Reconstruct surfels" : "执行 Surfel 重建")}
                       </button>
                     </div>
                   </div>
@@ -749,19 +749,19 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                     <div className="mt-4 rounded border border-cyan-900/70 bg-slate-950/70 p-3">
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 font-mono text-xs">
                         <div>
-                          <div className="text-[10px] text-slate-400">总重建面元</div>
+                          <div className="text-[10px] text-slate-400">{(locale === "en" ? "Total surfels" : "总重建面元")}</div>
                           <div className="text-base font-bold text-slate-100">{reconstructedWorld.totalSurfels}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-cyan-400">■ 真实观测区 (observed)</div>
+                          <div className="text-[10px] text-cyan-400">{(locale === "en" ? "■ Observed" : "■ 真实观测区 (observed)")}</div>
                           <div className="text-base font-bold text-cyan-300">{reconstructedWorld.observedCount}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-amber-400">■ 稀疏推估区 (inferred)</div>
+                          <div className="text-[10px] text-amber-400">{(locale === "en" ? "■ Inferred" : "■ 稀疏推估区 (inferred)")}</div>
                           <div className="text-base font-bold text-amber-300">{reconstructedWorld.inferredCount}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-violet-400">■ 地面补全区 (completed)</div>
+                          <div className="text-[10px] text-violet-400">{(locale === "en" ? "■ Completed ground" : "■ 地面补全区 (completed)")}</div>
                           <div className="text-base font-bold text-violet-300">{reconstructedWorld.completedCount}</div>
                         </div>
                       </div>
@@ -771,14 +771,14 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
                           onClick={() => onLaunchExperimentMode('reconstruct_rescan', activeDs.id)}
                           className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-500"
                         >
-                          进入模式 C：重建环境重扫描
+                          {(locale === "en" ? "Enter Mode C: rescan reconstructed scene" : "进入模式 C：重建环境重扫描")}
                         </button>
                         <button
                           type="button"
                           onClick={() => onLaunchExperimentMode('mixed_reality', activeDs.id)}
                           className="rounded bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500"
                         >
-                          进入模式 D：虚实融合 (叠加虚拟动态目标 + 遮挡)
+                          {(locale === "en" ? "Enter Mode D: add moving actors and occlusion" : "进入模式 D：虚实融合 (叠加虚拟动态目标 + 遮挡)")}
                         </button>
                       </div>
                     </div>
@@ -787,7 +787,7 @@ export const DatasetCenterView: React.FC<DatasetCenterViewProps> = ({
               </>
             ) : (
               <div className="flex h-64 items-center justify-center rounded border border-slate-800 bg-[#0E131D] text-sm text-slate-400">
-                请先在上方点击加载内置样本数据集，或导入本地点云文件。
+                {(locale === "en" ? "Load a built-in sample or import a local point cloud first." : "请先在上方点击加载内置样本数据集，或导入本地点云文件。")}
               </div>
             )}
           </div>

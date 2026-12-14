@@ -181,3 +181,14 @@ JSON 导入会将扫描频率限制为 1–60 Hz，通道限制为 1–128、水
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## 扫描配置的核对顺序
+
+1. 先设置调频连续波（FMCW）或飞行时间（ToF）测量体制，再选择扫描机制。比较几何覆盖时固定载体位姿、场景和量程；比较径向速度时仅使用包含 Doppler 字段的记录。
+2. 在设计器核对**每帧射线数、扫描频率与视场覆盖**。例如，每帧 1,920 条射线、10 Hz 对应约 19,200 条发射射线每秒。因未命中、遮挡、量程限制或丢点，实际返回点数可低于发射数。
+3. 将设置应用到三维仿真。修改后从新帧开始验证；不要将旧序列的显示参数解释为新采集的传感器参数。保存配置并注明单位、视场、帧率和测量体制。
+4. 导入自定义扫描表时核对逐行发射时刻和射线方向，先运行一帧预览，再录制完整序列。下面的发射时刻由帧起点与帧内偏移组成；时间同步偏差应另行记录。
+
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="每秒发射射线数等于每帧射线数乘扫描频率"><msub><mi>R</mi><mi>rays</mi></msub><mo>=</mo><msub><mi>N</mi><mi>rays</mi></msub><msub><mi>f</mi><mi>scan</mi></msub></math></div>
+
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="发射时刻等于帧起点加帧内时间偏移"><msub><mi>t</mi><mi>i</mi></msub><mo>=</mo><msub><mi>t</mi><mi>frame</mi></msub><mo>+</mo><msub><mi>Δt</mi><mi>i</mi></msub></math></div>

@@ -111,3 +111,14 @@
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## 录制前后核对表
+
+| 阶段 | 应核对 | 未通过时的处理 |
+|---|---|---|
+| 开始前 | 场景、载体、传感器体制、记录目的；测试一次暂停与恢复 | 如果将进行算法对比，先保存传感器配置，并为每个条件新建独立录制。 |
+| 录制中 | 帧数持续增加，仿真时间前进；若测试载体运动，位姿和车速亦应变化 | 若时间或帧数不变，恢复仿真并重新验证。速度着色本身不能证明载体正在运动。 |
+| 停止后 | 等待保存提示；确认完整序列导出项的帧数 | 打开下载列表确认文件已写入。单帧 PCD/CSV、地图和工程快照均不能替代完整输入。 |
+| 重新打开 | 在数据集中心导入成品，核对帧数、点数、时间顺序及 Doppler、IMU、参考状态 | 若缺少参考，保留该事实。不要补零或将估计轨迹作为真值。 |
+
+建议在验证完成前保留原始录制与原始配置。转移到其他设备时优先复制完整归档，而不是仅导出可视化截图。

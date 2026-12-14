@@ -134,3 +134,10 @@ build/p1/main_smoke --threads max
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## 首次启动的验收步骤
+
+1. 在项目根目录执行本章所列启动命令，通过终端打印的地址打开工作台。不要直接双击模拟器根目录的 `index.html`。仅离线使用手册可通过文件直接打开。
+2. 首次进入 Bistro 时，等待街区加载完成。若加载持续缓慢，选择轻量城市场景；切换后再开始录制，不混用两个场景的数据。
+3. 确认画面、载体与当前帧点云均已出现。在线体验无需安装 C++ 或 ROS；只有生成原生数据或接入相应上游算法时才安装其依赖。
+4. 下载发布版后应保留压缩包中的目录结构，并核对 `REVISION.txt` 和 `SHA256SUMS.txt`。若本机已有旧版，解压到新目录，不覆盖既有记录或配置。浏览器存储按站点来源隔离，切换域名或端口前请先导出要保留的记录。

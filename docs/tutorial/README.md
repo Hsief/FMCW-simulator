@@ -11,6 +11,8 @@ python -m pip install Markdown==3.7
 python scripts/build_tutorial.py
 ```
 
+Display equations use native MathML; generated pages are checked for raw LaTeX outside code blocks. Check the equations with JavaScript disabled and verify print layout when adding new material.
+
 The web build copies `public/tutorial/` without additional dependencies. Release includes `FMCW-Sim-Tutorial.zip` for standalone reading. No external font/CDN, analytics, remote script or API is required.
 
 When changing a control, update its unit, default, UI range, execution constraint and activation condition together. Keep observation, truth and estimate distinct. Source evidence should remain available to audit claims. Screenshots illustrate the interface; benchmark claims require their separate experiment records. Manuscripts are delivered independently and are not tutorial/project assets.

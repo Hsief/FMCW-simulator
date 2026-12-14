@@ -16,10 +16,10 @@
       "id": "ch-install",
       "title": "Installation and Startup",
       "source": "01-install.md",
-      "sections": 6,
+      "sections": 7,
       "tables": 2,
       "codeBlocks": 5,
-      "sourceSha256": "1df854b139cde7ce00df84100c220553c726ac19b7094b925f6e52011158a71d"
+      "sourceSha256": "084b7e63a80bd0afd2d94512cef16ef5f9fe98b5f9e2be5b0829edd3b63dc941"
     },
     {
       "id": "ch-start",
@@ -52,10 +52,10 @@
       "id": "ch-sensors",
       "title": "Sensors and Scan Design",
       "source": "05-sensors.md",
-      "sections": 9,
+      "sections": 10,
       "tables": 6,
       "codeBlocks": 1,
-      "sourceSha256": "fdfeceb9edfcccf6f11411ddd797a83e7922e6324f770220a8a0aa4e0cfe1504"
+      "sourceSha256": "ef3cd006375d7dd1a1a0c07a65d5e42264ca4a0b26b65a53f2ffdde7c756de02"
     },
     {
       "id": "ch-parameters",
@@ -64,16 +64,16 @@
       "sections": 7,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "eb08dc4afc302ddca81aec27d4ac8275d46b29397cd3b1bde98c67a6025eb905"
+      "sourceSha256": "0290ddcb5194cd2f624cd5fa530630a35105a3a5362adad46883fdec9fef6435"
     },
     {
       "id": "ch-recording",
       "title": "Recording, Storage and Recovery",
       "source": "07-recording.md",
-      "sections": 8,
-      "tables": 2,
+      "sections": 9,
+      "tables": 3,
       "codeBlocks": 0,
-      "sourceSha256": "c3fd6ce2e353ecbc5feb9c818e4dd3e50f3581d4ff9b668be3b2e4766a59b3d4"
+      "sourceSha256": "ca1dfe0a4ff0a654b51db1bc240fcc3674a1649dfe23d475d11d289abb161256"
     },
     {
       "id": "ch-datasets",
@@ -97,10 +97,10 @@
       "id": "ch-evaluation",
       "title": "Evaluation and Batch Experiments",
       "source": "10-evaluation.md",
-      "sections": 13,
+      "sections": 14,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "b7e5bd69de25d03dbf10b457d4731f49ab658413973e90ee6dc26101df9a7bdc"
+      "sourceSha256": "f4287f411a4de9359b6e775715678965eb13b7de8d46e5845f386b5a26182040"
     },
     {
       "id": "ch-export",
@@ -148,7 +148,7 @@
       "sourceSha256": "5ce2e91112521aa9c98d2c1cec6d726bd987686fe460697ebe73d9e3289f618b"
     }
   ],
-  "tables": 55,
+  "tables": 56,
   "codeBlocks": 20,
   "screenshots": [
     {

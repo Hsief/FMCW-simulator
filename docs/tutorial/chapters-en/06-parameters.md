@@ -6,7 +6,7 @@
 
 Under the normal sign convention, true radial velocity is computed as follows:
 
-$$v_r=\hat{\mathbf d}_W^{\mathsf T}\left(\mathbf v_{\mathrm{hit},W}-\mathbf v_{\mathrm{sensor},W}\right).$$
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Radial velocity from relative target and sensor velocity projected onto the ray"><msub><mi>v</mi><mi>r</mi></msub><mo>=</mo><msup><msub><mover accent="true"><mi mathvariant="bold">d</mi><mo>^</mo></mover><mi>W</mi></msub><mi mathvariant="sans-serif">T</mi></msup><mo>(</mo><msub><mi mathvariant="bold">v</mi><mtext>hit,W</mtext></msub><mo>−</mo><msub><mi mathvariant="bold">v</mi><mtext>sensor,W</mtext></msub><mo>)</mo></math></div>
 
 The line-of-sight unit vector points from the optical center to the hit point. For a rigid target, hit-point velocity includes both linear velocity and the angular-velocity lever-arm term. The sensor uses optical-center velocity, rather than only the vehicle center-of-mass velocity. Selecting the reversed convention multiplies the entire output by −1. This quantity is a projection onto a single line of sight; a single point cannot determine the target's velocity in all three spatial directions.
 
@@ -134,3 +134,6 @@ After modifications, select Reset and rerun with the same seed. Other implemente
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+
+With the beam directed from the sensor toward a stationary wall and an optical-centre velocity of 4 m/s along the beam, the ideal return is −4 m/s. The same motion perpendicular to the beam yields zero in this ideal model. Check the measurement convention rather than assigning a direction from colour alone.

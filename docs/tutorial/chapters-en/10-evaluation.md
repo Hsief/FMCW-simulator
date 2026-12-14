@@ -141,3 +141,12 @@ In the designer, fix the same FOV, channel count × azimuth samples, and Hz; ena
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## Acceptance and reproducibility record
+
+1. For a shared-input comparison, verify that the runs use the same `dataHash`, reference quality and valid-frame criterion. A noise sweep changes observations intentionally; retain a separate hash for each input.
+2. Record the scene, sensor and IMU configuration, path, seed, frame count, travel distance, reference quality, alignment protocol and failure count. For segment RPE, include the distance threshold and number of valid segments.
+3. State the alignment protocol with every ATE result. In the equation, the position vectors are the aligned estimates and matching references, and N is the valid-pair count. ATE is undefined for N = 0. With two position errors of 0.3 m and 0.4 m, ATE is approximately 0.354 m.
+4. Before comparing a repeated run's CSV, verify its input hash against the original. Record incomplete runs, missing references, and insufficient segments separately; none implies zero error.
+
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Absolute trajectory error, position RMSE after alignment"><mtext>ATE</mtext><mo>=</mo><msqrt><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msup><mrow><mo>‖</mo><msub><mi>p</mi><mi>est,i</mi></msub><mo>−</mo><msub><mi>p</mi><mi>ref,i</mi></msub><mo>‖</mo></mrow><mn>2</mn></msup></msqrt></math></div>

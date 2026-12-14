@@ -181,3 +181,14 @@ On the right, `Chirp Slope`, `Range Beat f_R`, and `Doppler Shift f_D` are theor
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## Scan-configuration verification
+
+1. Select FMCW or time-of-flight (ToF), then choose the scanning mechanism. Hold carrier pose, scene, and range fixed when comparing coverage. Use only sequences with the Doppler field when comparing radial velocity.
+2. Inspect **rays per frame, scan rate, and field-of-view coverage**. For example, 1,920 rays per frame at 10 Hz schedules approximately 19,200 emissions per second. Misses, occlusion, range limits and dropout can reduce the number of returned points.
+3. Apply the configuration to the 3D simulation. Start verification at a new frame. Do not treat display settings on an older recording as its original acquisition parameters. Save the sensor configuration and record the units, field of view, rate and modality.
+4. When importing a custom schedule, verify each emission offset and ray direction. Preview one frame before recording a full sequence. The emission time below is the frame start plus the in-scan offset; document any synchronization offset separately.
+
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Scheduled rays per second equal rays per frame times scan frequency"><msub><mi>R</mi><mi>rays</mi></msub><mo>=</mo><msub><mi>N</mi><mi>rays</mi></msub><msub><mi>f</mi><mi>scan</mi></msub></math></div>
+
+<div class="equation"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" aria-label="Emission time equals frame start plus in-scan offset"><msub><mi>t</mi><mi>i</mi></msub><mo>=</mo><msub><mi>t</mi><mi>frame</mi></msub><mo>+</mo><msub><mi>Δt</mi><mi>i</mi></msub></math></div>

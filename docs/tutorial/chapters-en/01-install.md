@@ -135,3 +135,10 @@ For an offline build, specify `-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/path/to/goo
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## First-launch acceptance check
+
+1. Run the launcher from the extracted application directory and open the address it prints. Do not open the simulator's root `index.html` directly. The standalone offline manual may be opened as a file.
+2. Wait for the Bistro blocks to finish loading. If loading remains slow, select the lightweight city scene and start a new recording after the switch. Do not mix frames from separate scenes.
+3. Confirm that the viewport, carrier, and current scan have appeared. C++ and ROS are not prerequisites for the online workbench; install them only for native generation or the corresponding upstream integration.
+4. Preserve the release archive's directory layout and check `REVISION.txt` and `SHA256SUMS.txt`. Extract upgrades into a new directory so existing recordings and settings are not overwritten. Browser storage is scoped to the site origin. Export any records to retain before switching hosts or ports.

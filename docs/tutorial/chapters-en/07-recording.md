@@ -113,3 +113,14 @@ Check whether the browser permits copying after selecting the command. If no usa
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+## Recording acceptance checklist
+
+| Stage | Check | If the check fails |
+|---|---|---|
+| Before recording | Scene, carrier, sensor modality and objective; verify pause and resume | For comparisons, save the sensor configuration and start a separate recording per condition. |
+| During recording | Frame counter and simulation time advance; when testing motion, pose and speed change | Resume the simulation and verify again. Display colour alone does not prove carrier motion. |
+| After stopping | Wait for the save status, then check the full-sequence count | Confirm the file exists in the browser's downloads. A single-frame PCD/CSV, map, or project snapshot is not an equivalent input. |
+| Reopening | Import the archive in Datasets and verify counts, timestamp order, Doppler, IMU and reference status | If a reference is missing, report it as unavailable. Do not substitute zeros or the estimated trajectory. |
+
+Retain the original recording and configuration until these checks pass. Transfer the complete archive, not only screenshots, when moving the experiment to another computer.

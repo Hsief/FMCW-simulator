@@ -1154,7 +1154,7 @@ export default function App() {
     setLastRecordingDataset(dataset);
     setDatasets((prev) => [dataset, ...prev.filter((d) => d.id !== dataset.id)]);
     setActiveDatasetId(dataset.id);
-    setStorageNotice(`正在保存完整录制，共 ${dataset.frameCount} 帧…`);
+    setStorageNotice(locale === 'en' ? `Saving the complete recording (${dataset.frameCount} frames)…` : `正在保存完整录制，共 ${dataset.frameCount} 帧…`);
     try {
       const meta = await finalizeRecording(dataset);
       const completed = { ...dataset, dataHash: meta.dataHash };
@@ -1162,7 +1162,7 @@ export default function App() {
       setDatasets((prev) => [completed, ...prev.filter((d) => d.id !== completed.id)]);
       await refreshStoredDatasets();
       recordingCommittedFramesRef.current = dataset.frameCount;
-      setStorageNotice(`已完整保存 ${dataset.frameCount} 帧、${dataset.totalPoints.toLocaleString()} 点。可在数据中心恢复，或导出文件。`);
+      setStorageNotice(locale === 'en' ? `Saved ${dataset.frameCount} frames and ${dataset.totalPoints.toLocaleString()} points. Reopen in Datasets or export a file.` : `已完整保存 ${dataset.frameCount} 帧、${dataset.totalPoints.toLocaleString()} 点。可在数据中心恢复，或导出文件。`);
       appendLog('info', `录制已保存：${dataset.frameCount} 帧，SHA-256 完整性校验已生成。`);
     } catch (err) {
       setStorageNotice(`本地保存失败，完整数据仍可导出：${err instanceof Error ? err.message : String(err)}`);
@@ -1176,7 +1176,7 @@ export default function App() {
       setRecordingSaving(false);
     }
   }, [recordingSaving, scenePreset, seed, lidarConfig, imuConfig, egoConfig, experimentMode, activeDataset,
-    handleToggleDrivingMode, buildRecordingSnapshot, refreshStoredDatasets, appendLog]);
+    handleToggleDrivingMode, buildRecordingSnapshot, refreshStoredDatasets, appendLog, locale]);
 
   const getExportDataset = useCallback((): ManagedDataset => {
     const captured = isRecordingDriveRef.current ? buildRecordingSnapshot() : null;

@@ -27,6 +27,9 @@ def build(language="zh-CN"):
             raise ValueError(f"Unfinished tutorial chapter: {spec['file']}")
         raw = re.sub(r"^# .+\n", "", raw, count=1)
         body = markdown.markdown(raw, extensions=["tables", "fenced_code", "sane_lists"], output_format="html")
+        prose = re.sub(r"<(?:pre|code)\b[^>]*>.*?</(?:pre|code)>", "", body, flags=re.S)
+        if "$$" in prose or re.search(r"\\[\[(]|\\(?:frac|mathbf|left|right)\b", prose):
+            raise ValueError(f"Raw LaTeX visible in {spec['file']}; use native MathML.")
         if english:
             body = body.replace('src="images/', 'src="../images/').replace('href="images/', 'href="../images/').replace('href="manifest.json"', 'href="../manifest.json"').replace('href="LICENSE.txt"', 'href="../LICENSE.txt"')
         counts = {2: 0, 3: 0, 4: 0}
