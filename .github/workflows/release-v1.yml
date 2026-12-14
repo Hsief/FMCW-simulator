@@ -206,6 +206,7 @@ jobs:
             exit 0
           fi
           python -c "import shutil; shutil.make_archive('release-assets/FMCW-Sim-Algorithm-Evidence', 'zip', 'evidence')"
+          python -c "import shutil; shutil.make_archive('release-assets/FMCW-Sim-Tutorial', 'zip', 'public/tutorial')"
           git archive --format=zip -o release-assets/FMCW-Sim-Integrations.zip HEAD integrations bridge research scripts/build_lio.sh scripts/replay_lio.sh docs/SPEC_CONTRACT.md LICENSE
           printf '%s\n' "$GITHUB_SHA" > release-assets/REVISION.txt
           printf 'commit=%s\nworkflow_run=https://github.com/%s/actions/runs/%s\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-assets/BUILD-SOURCES.txt

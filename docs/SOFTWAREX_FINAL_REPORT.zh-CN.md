@@ -1,6 +1,6 @@
 # FMCW-Sim 科研候选版 RC2 验收报告
 
-2026 年 12 月 13 日 · [在线运行](https://hsief.github.io/FMCW-simulator/next/) · [候选版及完整源码](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2) · [英文稿与中文对照](../paper/README.md) · [主张与证据](paper/CLAIM_EVIDENCE_MATRIX.md)
+2026 年 12 月 13 日 · [在线运行](https://hsief.github.io/FMCW-simulator/) · [候选版及完整源码](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2) · [主张与证据](paper/CLAIM_EVIDENCE_MATRIX.md)
 
 ## 结论
 
@@ -115,13 +115,13 @@
 
 ### 三条复现路径
 
-1. [在线运行](https://hsief.github.io/FMCW-simulator/next/)或在 Windows 解压后依次运行 1_CHECK.cmd、2_REPLAY.cmd、3_WEB.cmd，依赖见[安装说明](VERIFIED_KIT.zh-CN.md)。Ubuntu 22.04 x86-64 包也可用于相应 WSL 环境。
+1. [在线运行](https://hsief.github.io/FMCW-simulator/)或在 Windows 解压后依次运行 1_CHECK.cmd、2_REPLAY.cmd、3_WEB.cmd，依赖见[安装说明](VERIFIED_KIT.zh-CN.md)。Ubuntu 22.04 x86-64 包也可用于相应 WSL 环境。
 2. [下载候选源码](https://github.com/Hsief/FMCW-simulator/archive/refs/tags/v1.0.0-rc.2.zip)，在 Python 3.11 下安装 NumPy 1.26.4、SciPy 1.13.1 和 Matplotlib 3.9.2。运行 `python -B benchmarks/run.py --suite all --out ../review-run`。目录须为新目录。加入 --native 及原生可执行文件路径即可扩展到物理全量核验与可见性试验。公开复现检查汇总数据，完整实测重算使用[原始数据获取和命令](p0/README.md)。没有分发原始实测点、残差块或私有缓存。
 3. 算法输入用 observation-only-sample.zip。将 six-dof-sample.zip 和 FMCW-Sim-Tracks.zip 限定在评分端。算法连接见[无真值输入](../validation/BLIND.md)及[官方回放](OFFICIAL_LIO.md)。SHA256SUMS.txt 用于核对附件，构建来源见 BUILD-SOURCES.tsv。
 
 ## 7　论文及投稿判断
 
-[论文和图表说明](../paper/README.md)包含双语源稿及重编译命令。运行 `python -B paper/figures.py` 输出 architecture、workbench、optical、residuals、long、performance 六张主图和 street、tunnel、alpine 的六份分条件轨迹图及 lap 整圈图。每张均提供 PDF 与 400 dpi PNG。图 2 使用原始浏览器画面。图 4 和图 5 的数值分别来自汇总记录与全轨迹评分。轨迹展示降采样，评分保留全部有效位姿。
+稿件与软件分开交付；仓库仅保留实验记录和[图表复现工具](../benchmarks/README.md)。运行 `python -B benchmarks/figures.py` 输出 architecture、workbench、optical、residuals、long、performance 六张主图和 street、tunnel、alpine 的六份分条件轨迹图及 lap 整圈图。每张均提供 PDF 与 400 dpi PNG。图 2 使用原始浏览器画面。图 4 和图 5 的数值分别来自汇总记录与全轨迹评分。轨迹展示降采样，评分保留全部有效位姿。
 
 | 验收层次 | 判断 |
 |---|---|

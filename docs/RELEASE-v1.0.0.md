@@ -1,6 +1,6 @@
 # FMCW-Sim v1.0.0
 
-[Open the simulator](https://hsief.github.io/FMCW-simulator/) · [Source on main](https://github.com/Hsief/FMCW-simulator/tree/main) · [Algorithm instructions](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/README.md) · [Interactive user manual](https://hsief.github.io/FMCW-simulator/tutorial/)
+[Open the simulator](https://hsief.github.io/FMCW-simulator/) · [Source on main](https://github.com/Hsief/FMCW-simulator/tree/main) · [Algorithm instructions](https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/integrations/README.md) · [English manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) · [中文手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html)
 
 ## Unified version
 
@@ -21,6 +21,7 @@ The integrations produce estimated TUM trajectories and accumulated PLY maps. Th
 | `FMCW-Sim-Windows-x64.zip` | Windows x64 Release executables, compiled web app and adapter sources |
 | `FMCW-Sim-Ubuntu22-x86_64.tar.gz` | Ubuntu 22.04+/WSL x86_64 Release executables, compiled web app and adapter sources |
 | `FMCW-Sim-Web.zip` | Standalone compiled web app; launch using Python without Node.js |
+| `FMCW-Sim-Tutorial.zip` | Complete Chinese and English illustrated HTML user manuals; extract and open `index.html` directly |
 | `FMCW-Sim-Integrations.zip` | Pinned upstream installation, adapters, bridge and native data converters |
 | `FMCW-Sim-Algorithm-Evidence.zip` | Actual upstream replay outputs, estimated maps and checks from this build |
 | `REVISION.txt`, `BUILD-SOURCES.txt`, `SHA256SUMS.txt` | Exact source revision, CI run and asset integrity |
@@ -28,5 +29,9 @@ The integrations produce estimated TUM trajectories and accumulated PLY maps. Th
 Extract the entire package. Windows: run `start.cmd`. Linux/WSL: `python3 start.py`. The generator is under `bin/`. Windows requires the Visual C++ x64 runtime; Linux targets the standard Ubuntu 22.04 runtime with `libgomp1` and `libstdc++6`. Python 3.11+ is needed for launchers and evaluation. The external algorithms have additional dependencies documented in `integrations/README.md`; the ROS algorithm runs on Linux/Docker.
 
 All compiled assets in this release are built from the commit in `REVISION.txt`. The release workflow requires successful native tests and real upstream replay jobs before publication. The small integration sequences verify execution and data isolation; they are not a new large-scale accuracy comparison.
+
+## Illustrated user manual
+
+The complete [English manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) and [Chinese manual](https://hsief.github.io/FMCW-simulator/tutorial/index.html) cover installation, first drive and controls, the research workbench, scenes and carriers, every sensor/scan/noise/IMU control, recording and recovery, dataset modes A–E, three upstream algorithms, evaluation, exports and native tools, project editing, moving-platform capture and troubleshooting. Both versions include a chapter-preserving language switch, search, chapter menus, copyable commands, parameter tables, real screenshots, image enlargement and print styling. The tutorial works offline without third-party scripts. Manuscript deliverables are supplied separately and are not included in this project or these release assets.
 
 Project code is MIT licensed. Upstream algorithms, dependencies and scene assets retain their own licenses and notices. No calibrated digital twin of a particular commercial sensor is claimed.

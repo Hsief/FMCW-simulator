@@ -1,0 +1,195 @@
+{
+  "schema": "fmcwsim-tutorial-v1",
+  "version": "v1.0.0",
+  "language": "en",
+  "chapters": [
+    {
+      "id": "ch-overview",
+      "title": "FMCW-Sim User Manual",
+      "source": "00-overview.md",
+      "sections": 4,
+      "tables": 1,
+      "codeBlocks": 0,
+      "sourceSha256": "2cdf51229248366722c4c2ea20a3705fc95804496bd5502eb21d59e727bfbdb7"
+    },
+    {
+      "id": "ch-install",
+      "title": "Installation and Startup",
+      "source": "01-install.md",
+      "sections": 6,
+      "tables": 2,
+      "codeBlocks": 5,
+      "sourceSha256": "1df854b139cde7ce00df84100c220553c726ac19b7094b925f6e52011158a71d"
+    },
+    {
+      "id": "ch-start",
+      "title": "Driving and Play Mode",
+      "source": "02-start.md",
+      "sections": 7,
+      "tables": 4,
+      "codeBlocks": 0,
+      "sourceSha256": "76af65b76ff82b794806eab7d47f73eebe179d9bee0303fcd8ed3d656d9642db"
+    },
+    {
+      "id": "ch-research",
+      "title": "Research Workbench",
+      "source": "03-research.md",
+      "sections": 7,
+      "tables": 4,
+      "codeBlocks": 0,
+      "sourceSha256": "4fedfbdee26f4e287d829d4faaba9e262e3d770bea51693a5e8a66b355decd3c"
+    },
+    {
+      "id": "ch-world",
+      "title": "Scenes and Carriers",
+      "source": "04-world.md",
+      "sections": 6,
+      "tables": 4,
+      "codeBlocks": 0,
+      "sourceSha256": "77129f17245596c0d685598377a051974f0c51a359383a6a3adaa11547574aca"
+    },
+    {
+      "id": "ch-sensors",
+      "title": "Sensors and Scan Design",
+      "source": "05-sensors.md",
+      "sections": 9,
+      "tables": 6,
+      "codeBlocks": 1,
+      "sourceSha256": "fdfeceb9edfcccf6f11411ddd797a83e7922e6324f770220a8a0aa4e0cfe1504"
+    },
+    {
+      "id": "ch-parameters",
+      "title": "Measurement, IMU and Solver Parameters",
+      "source": "06-parameters.md",
+      "sections": 7,
+      "tables": 4,
+      "codeBlocks": 0,
+      "sourceSha256": "eb08dc4afc302ddca81aec27d4ac8275d46b29397cd3b1bde98c67a6025eb905"
+    },
+    {
+      "id": "ch-recording",
+      "title": "Recording, Storage and Recovery",
+      "source": "07-recording.md",
+      "sections": 8,
+      "tables": 2,
+      "codeBlocks": 0,
+      "sourceSha256": "c3fd6ce2e353ecbc5feb9c818e4dd3e50f3581d4ff9b668be3b2e4766a59b3d4"
+    },
+    {
+      "id": "ch-datasets",
+      "title": "Dataset Import and Modes A–D",
+      "source": "08-datasets.md",
+      "sections": 6,
+      "tables": 3,
+      "codeBlocks": 0,
+      "sourceSha256": "34cd485ff336bbb677499b09a6e2e917b92f766d008336c5c014e575ce092423"
+    },
+    {
+      "id": "ch-algorithms",
+      "title": "Upstream and Custom Algorithms",
+      "source": "09-algorithms.md",
+      "sections": 8,
+      "tables": 3,
+      "codeBlocks": 12,
+      "sourceSha256": "aeac49a804fe7f251d61b26cca9ff77dc873d1fdb0f83697a440d63286ae4e30"
+    },
+    {
+      "id": "ch-evaluation",
+      "title": "Evaluation and Batch Experiments",
+      "source": "10-evaluation.md",
+      "sections": 13,
+      "tables": 4,
+      "codeBlocks": 0,
+      "sourceSha256": "b7e5bd69de25d03dbf10b457d4731f49ab658413973e90ee6dc26101df9a7bdc"
+    },
+    {
+      "id": "ch-export",
+      "title": "Data Export and Native Tools",
+      "source": "11-export.md",
+      "sections": 4,
+      "tables": 2,
+      "codeBlocks": 2,
+      "sourceSha256": "6a7de7fcbbe02f82a573ea10a1678c29a7ee066de3fd8e47f68ddcda7557a464"
+    },
+    {
+      "id": "ch-advanced",
+      "title": "Projects, Editing and Advanced Tools",
+      "source": "12-advanced.md",
+      "sections": 16,
+      "tables": 11,
+      "codeBlocks": 0,
+      "sourceSha256": "effb60e41c1812e6a8450536260c99c92c5aa81ba379346ad113858051ad1103"
+    },
+    {
+      "id": "ch-motion",
+      "title": "Moving-Platform Capture",
+      "source": "13-motion.md",
+      "sections": 4,
+      "tables": 1,
+      "codeBlocks": 0,
+      "sourceSha256": "dbc09800b866dce595666bd0ec3cdf4fb984092c0a1856d59676324091c5566e"
+    },
+    {
+      "id": "ch-faq",
+      "title": "Troubleshooting",
+      "source": "14-faq.md",
+      "sections": 3,
+      "tables": 3,
+      "codeBlocks": 0,
+      "sourceSha256": "1b7b9d5c27bcb51ad5cfc67f678b0d18551e785e58cbcfd41ca55923dade8c86"
+    },
+    {
+      "id": "ch-reference",
+      "title": "Function Index and References",
+      "source": "15-reference.md",
+      "sections": 4,
+      "tables": 1,
+      "codeBlocks": 0,
+      "sourceSha256": "5ce2e91112521aa9c98d2c1cec6d726bd987686fe460697ebe73d9e3289f618b"
+    }
+  ],
+  "tables": 55,
+  "codeBlocks": 20,
+  "screenshots": [
+    {
+      "file": "images/bridge-runner.jpg",
+      "bytes": 159071,
+      "sha256": "d5892095d4473a457688973c5ff0beada6486593351919894844ba4051467217"
+    },
+    {
+      "file": "images/dataset-center.jpg",
+      "bytes": 158993,
+      "sha256": "2f6570c15e0ccf53414384185ef4be02d1d04a8564b2dc6d0ca90670f5b9657b"
+    },
+    {
+      "file": "images/driving-recording.jpg",
+      "bytes": 241364,
+      "sha256": "7876ae8c401004f0e3d17d96000f40fb9dfc7980cfd2506821006c39cedc0b1f"
+    },
+    {
+      "file": "images/experiment-center.jpg",
+      "bytes": 92532,
+      "sha256": "53e6a9a6b0b3f5c7e316b9a6326a131ac1b1a2ee0b3e170820b2a65a87995260"
+    },
+    {
+      "file": "images/research-workbench.jpg",
+      "bytes": 264675,
+      "sha256": "cdfce6e5998d97599fc1fddf26bb0abfe6420aaaa679f9593989aa52e85279e9"
+    },
+    {
+      "file": "images/save-recording.jpg",
+      "bytes": 245724,
+      "sha256": "310f806f13ebc5bacb7ce205a4a3a63a786491294e87fb438ba642b091539673"
+    },
+    {
+      "file": "images/sensor-designer.jpg",
+      "bytes": 158972,
+      "sha256": "df8b8c807b2ed09fad45deaa94287607a71eb3937175f5986047e16cd356f63f"
+    },
+    {
+      "file": "images/upstream-algorithms.jpg",
+      "bytes": 156605,
+      "sha256": "27754718fb9356e71933cb4849d98307ea6cbcfc1c550ae9df7faf87fb3c0b49"
+    }
+  ]
+}

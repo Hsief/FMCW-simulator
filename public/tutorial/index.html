@@ -1,0 +1,3761 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="FMCW-Sim 完整图文教程：安装、驾驶、科研模式、传感器参数、数据集、开源建图算法和实验评估。"><meta name="color-scheme" content="light"><title>FMCW-Sim 完整教程</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head>
+<body><a class="skip-link" href="#guide-content">跳到正文</a>
+<header class="topbar"><button class="button menu-button" id="menu-toggle" type="button" aria-label="打开章节目录" aria-controls="chapter-sidebar" aria-expanded="false">目录</button><a class="brand" href="#ch-overview"><span class="brand-mark">4D</span><span>FMCW-Sim<small>使用手册</small></span></a><div class="search"><label for="guide-search" class="visually-hidden">搜索功能、参数、命令或按键</label><input id="guide-search" type="search" placeholder="搜索功能、参数、命令或按键…" autocomplete="off" aria-controls="search-results"><kbd>/</kbd></div><div class="top-links"><a id="language-switch" class="language-switch" href="en/index.html" lang="en">English</a><a href="https://hsief.github.io/FMCW-simulator/" target="_blank" rel="noopener">打开模拟器 ↗</a><a class="github-link" href="https://github.com/Hsief/FMCW-simulator" target="_blank" rel="noopener">GitHub</a><button type="button" class="button print-button" id="print-guide">打印手册</button></div></header>
+<button class="mobile-shade" type="button" aria-label="收起章节目录"></button><aside class="sidebar" id="chapter-sidebar"><p class="sidebar-label">完整教程 / USER GUIDE</p><nav aria-label="章节目录"><ol class="chapter-nav"><li><a class="chapter-link" href="#ch-overview"><span class="number">00</span><span>FMCW-Sim 使用手册</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-overview-s1">工作流程选择</a></li><li class="depth-2"><a href="#ch-overview-s2">数据类别与术语</a></li><li class="depth-2"><a href="#ch-overview-s3">手册导航与检索</a></li><li class="depth-2"><a href="#ch-overview-s4">版本与实现范围</a></li></ul></li><li><a class="chapter-link" href="#ch-install"><span class="number">01</span><span>安装与启动</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-install-s1">选择安装方式</a></li><li class="depth-3"><a href="#ch-install-s1-1">在线体验、Release 与源码的区别</a></li><li class="depth-3"><a href="#ch-install-s1-2">Windows Release：从解压到打开网页</a></li><li class="depth-3"><a href="#ch-install-s1-3">Ubuntu 与 WSL</a></li><li class="depth-3"><a href="#ch-install-s1-4">源码安装：与 CI 一致的 Bun 路径</a></li><li class="depth-3"><a href="#ch-install-s1-5">原生 C++ 编译</a></li></ul></li><li><a class="chapter-link" href="#ch-start"><span class="number">02</span><span>入门驾驶与体验模式</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-start-s1">初始驾驶与 Doppler 显示</a></li><li class="depth-3"><a href="#ch-start-s1-1">驾驶与录制操作流程</a></li><li class="depth-3"><a href="#ch-start-s1-2">键盘与手柄控制</a></li><li class="depth-3"><a href="#ch-start-s1-3">顶部和底部按钮一览</a></li><li class="depth-2"><a href="#ch-start-s2">自动巡航、山路与挑战</a></li><li class="depth-3"><a href="#ch-start-s2-1">自定义路线：画点 → 定速 → 巡航</a></li><li class="depth-3"><a href="#ch-start-s2-2">六项挑战的真实判定条件</a></li></ul></li><li><a class="chapter-link" href="#ch-research"><span class="number">03</span><span>科研工作台</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-research-s1">科研模式的入口和工作流程</a></li><li class="depth-3"><a href="#ch-research-s1-1">五种实验模式：来源、真值与解释边界</a></li><li class="depth-3"><a href="#ch-research-s1-2">运行、时间轴、日志与重置</a></li><li class="depth-2"><a href="#ch-research-s2">视口、图层与点云配色</a></li><li class="depth-3"><a href="#ch-research-s2-1">主图和图层按钮</a></li><li class="depth-3"><a href="#ch-research-s2-2">Doppler 色标和其他颜色模式</a></li><li class="depth-3"><a href="#ch-research-s2-3">双雷达比较与设计器 A/B 不是同一个功能</a></li></ul></li><li><a class="chapter-link" href="#ch-world"><span class="number">04</span><span>场景与载体</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-world-s1">场景、载体、环境与世界编辑</a></li><li class="depth-3"><a href="#ch-world-s1-1">21 个场景预设</a></li><li class="depth-3"><a href="#ch-world-s1-2">六个设备模型与自定义底盘</a></li><li class="depth-3"><a href="#ch-world-s1-3">世界尺寸、随机种子与后端菜单</a></li><li class="depth-3"><a href="#ch-world-s1-4">场景编辑入口</a></li><li class="depth-3"><a href="#ch-world-s1-5">日夜、天气与画质</a></li></ul></li><li><a class="chapter-link" href="#ch-sensors"><span class="number">05</span><span>传感器与扫描设计</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-sensors-s1">LiDAR 传感器设计器</a></li><li class="depth-3"><a href="#ch-sensors-s1-1">标准操作顺序和默认传感器</a></li><li class="depth-3"><a href="#ch-sensors-s1-2">全部 14 个预设</a></li><li class="depth-3"><a href="#ch-sensors-s1-3">几何和采样参数：逐项说明</a></li><li class="depth-3"><a href="#ch-sensors-s1-4">全部 11 种扫描机制</a></li><li class="depth-3"><a href="#ch-sensors-s1-5">预览、覆盖率与 A/B 操作</a></li><li class="depth-3"><a href="#ch-sensors-s1-6">自定义 CSV：输入一张可解释的发射表</a></li><li class="depth-3"><a href="#ch-sensors-s1-7">JSON 配置中可用、当前无独立输入框的 LiDAR 项</a></li><li class="depth-2"><a href="#ch-sensors-s2">单回波 FMCW 信号实验</a></li></ul></li><li><a class="chapter-link" href="#ch-parameters"><span class="number">06</span><span>误差、IMU 与求解器参数</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-parameters-s1">观测模型、误差、运动畸变与 IMU</a></li><li class="depth-3"><a href="#ch-parameters-s1-1">物理含义：为什么静态环境也有 Doppler</a></li><li class="depth-3"><a href="#ch-parameters-s1-2">左侧「多传感器」的全部 LiDAR 控件</a></li><li class="depth-3"><a href="#ch-parameters-s1-3">运动畸变与 Deskew 要分开设置</a></li><li class="depth-3"><a href="#ch-parameters-s1-4">IMU 控件、默认值和真实实现范围</a></li><li class="depth-2"><a href="#ch-parameters-s2">右侧「算法与参数」与「对象属性」</a></li><li class="depth-3"><a href="#ch-parameters-s2-1">内置算法和求解器参数</a></li></ul></li><li><a class="chapter-link" href="#ch-recording"><span class="number">07</span><span>录制、保存与恢复</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-recording-s1">采集、保存、恢复与工程分享</a></li><li class="depth-3"><a href="#ch-recording-s1-1">一次完整录制的生命周期</a></li><li class="depth-3"><a href="#ch-recording-s1-2">保存菜单中的每种文件</a></li><li class="depth-3"><a href="#ch-recording-s1-3">浏览器存储与恢复</a></li><li class="depth-3"><a href="#ch-recording-s1-4">工程快照与分享链接</a></li><li class="depth-2"><a href="#ch-recording-s2">保存方式与数据范围</a></li><li class="depth-3"><a href="#ch-recording-s2-1">保存并恢复工程</a></li><li class="depth-3"><a href="#ch-recording-s2-2">分享链接的范围</a></li></ul></li><li><a class="chapter-link" href="#ch-datasets"><span class="number">08</span><span>数据导入与模式 A–D</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-datasets-s1">导入数据、字段映射、扰动与重建</a></li><li class="depth-3"><a href="#ch-datasets-s1-1">选择正确的导入文件</a></li><li class="depth-3"><a href="#ch-datasets-s1-2">字段映射与坐标转换</a></li><li class="depth-3"><a href="#ch-datasets-s1-3">关联 IMU 与参考轨迹</a></li><li class="depth-3"><a href="#ch-datasets-s1-4">模式 B：生成扰动副本再启动</a></li><li class="depth-3"><a href="#ch-datasets-s1-5">模式 C / D：先重建，再重扫描</a></li></ul></li><li><a class="chapter-link" href="#ch-algorithms"><span class="number">09</span><span>开源算法与自定义接入</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-algorithms-s1">运行三种真实开源 FMCW LiDAR 算法</a></li><li class="depth-3"><a href="#ch-algorithms-s1-1">先选择路线：网页桥接还是离线文件</a></li><li class="depth-3"><a href="#ch-algorithms-s1-2">安装并检查两个 Python 上游</a></li><li class="depth-3"><a href="#ch-algorithms-s1-3">离线运行：完整归档到 TUM + PLY</a></li><li class="depth-3"><a href="#ch-algorithms-s1-4">网页连接本地算法服务</a></li><li class="depth-3"><a href="#ch-algorithms-s1-5">把外部估计放回工作台</a></li><li class="depth-3"><a href="#ch-algorithms-s1-6">FMCW-LIO：真实 ROS1 整段离线回放</a></li><li class="depth-3"><a href="#ch-algorithms-s1-7">为自己的算法注册适配器</a></li></ul></li><li><a class="chapter-link" href="#ch-evaluation"><span class="number">10</span><span>评价指标与批量实验</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-evaluation-s1">实时评价指标与适用条件</a></li><li class="depth-3"><a href="#ch-evaluation-s1-1">参考质量与统计窗口</a></li><li class="depth-3"><a href="#ch-evaluation-s1-2">轨迹精度和速度指标</a></li><li class="depth-3"><a href="#ch-evaluation-s1-3">Doppler 残差、动态检测与地图</a></li><li class="depth-3"><a href="#ch-evaluation-s1-4">可观测性、耗时和内存</a></li><li class="depth-2"><a href="#ch-evaluation-s2">批量实验与可复现对照</a></li><li class="depth-3"><a href="#ch-evaluation-s2-1">一次完整的操作</a></li><li class="depth-3"><a href="#ch-evaluation-s2-2">六个模板实际改了什么</a></li><li class="depth-3"><a href="#ch-evaluation-s2-3">对齐方式的选择</a></li><li class="depth-2"><a href="#ch-evaluation-s3">研究操作示例与故障定位</a></li><li class="depth-3"><a href="#ch-evaluation-s3-1">平台运动与径向速度观测实验</a></li><li class="depth-3"><a href="#ch-evaluation-s3-2">隔离测距噪声、测速噪声和系统偏置</a></li><li class="depth-3"><a href="#ch-evaluation-s3-3">相同采样预算下的扫描机制比较</a></li></ul></li><li><a class="chapter-link" href="#ch-export"><span class="number">11</span><span>标准导出与原生工具</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-export-s1">标准导出、坐标和文件用途</a></li><li class="depth-2"><a href="#ch-export-s2">原生生成器与网页扫描表互通</a></li><li class="depth-3"><a href="#ch-export-s2-1">原生 CLI 的常用参数</a></li><li class="depth-3"><a href="#ch-export-s2-2">Alt+K 快速操作的三个页签</a></li></ul></li><li><a class="chapter-link" href="#ch-advanced"><span class="number">12</span><span>工程、编辑与进阶操作</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-advanced-s1">科研工作台布局调整</a></li><li class="depth-3"><a href="#ch-advanced-s1-1">Alt+K：暂停后在同一帧检查</a></li><li class="depth-2"><a href="#ch-advanced-s2">编辑自定义对象与动态目标</a></li><li class="depth-3"><a href="#ch-advanced-s2-1">放置并修改一个目标</a></li><li class="depth-3"><a href="#ch-advanced-s2-2">运动菜单与运行后端的区别</a></li><li class="depth-3"><a href="#ch-advanced-s2-3">资产库与外部模型</a></li><li class="depth-3"><a href="#ch-advanced-s2-4">对象属性 Inspector</a></li><li class="depth-2"><a href="#ch-advanced-s3">同帧视图检查与截图</a></li><li class="depth-2"><a href="#ch-advanced-s4">区分运行、历史回看与运动重放</a></li><li class="depth-3"><a href="#ch-advanced-s4-1">科研时间轴</a></li><li class="depth-3"><a href="#ch-advanced-s4-2">三种“回放”不能互换</a></li><li class="depth-2"><a href="#ch-advanced-s5">双雷达实时小窗</a></li><li class="depth-2"><a href="#ch-advanced-s6">性能信息、资源来源与帮助</a></li><li class="depth-3"><a href="#ch-advanced-s6-1">性能面板字段定义</a></li><li class="depth-3"><a href="#ch-advanced-s6-2">资源和许可要跟随各自内容</a></li><li class="depth-3"><a href="#ch-advanced-s6-3">文档页与功能状态</a></li></ul></li><li><a class="chapter-link" href="#ch-motion"><span class="number">13</span><span>运动平台与同帧截图</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-motion-s1">动平台与真实 Doppler：专用同帧捕获</a></li><li class="depth-3"><a href="#ch-motion-s1-1">完成一次采集</a></li><li class="depth-3"><a href="#ch-motion-s1-2">选取捕获中的另一帧</a></li><li class="depth-3"><a href="#ch-motion-s1-3">颜色和噪声范围</a></li></ul></li><li><a class="chapter-link" href="#ch-faq"><span class="number">14</span><span>常见问题与排查</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-faq-s1">故障排查与可解释的结果</a></li><li class="depth-2"><a href="#ch-faq-s2">常见问题与处理方法</a></li><li class="depth-3"><a href="#ch-faq-s2-1">常见现象与正确排查</a></li></ul></li><li><a class="chapter-link" href="#ch-reference"><span class="number">15</span><span>功能索引与来源</span></a><ul class="subnav"><li class="depth-2"><a href="#ch-reference-s1">功能索引</a></li><li class="depth-2"><a href="#ch-reference-s2">教程截图来源</a></li><li class="depth-2"><a href="#ch-reference-s3">版本维护与核对原则</a></li><li class="depth-2"><a href="#ch-reference-s4">源码依据与手册核对说明</a></li></ul></li></ol></nav><div class="sidebar-footer">适用版本 <strong>v1.0.0</strong><br><a href="https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0">下载软件与离线教程 ↗</a></div></aside>
+<main class="layout" id="guide-content" tabindex="-1"><div class="reader"><noscript><p class="noscript">JavaScript 已关闭：下方显示全部章节。浏览器的查找与打印仍可使用；启用 JavaScript 可使用章节菜单、全文搜索与图片放大。</p></noscript><section class="search-results" id="search-results" hidden aria-label="搜索结果"><h1>搜索手册</h1><p id="search-summary" role="status" aria-live="polite"></p><button class="button" id="clear-search" type="button">返回当前章节</button><ol class="result-list" id="result-list"></ol></section><article class="chapter" id="ch-overview" data-title="FMCW-Sim 使用手册" aria-labelledby="ch-overview-title"><p class="chapter-kicker">使用手册 · FMCW-Sim v1.0.0</p><h1 id="ch-overview-title">FMCW-Sim 使用手册</h1><p class="lead">版本 v1.0.0：安装、交互操作、参数配置、数据管理、算法接入与实验评价。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-overview-s1">工作流程选择</a><a href="#ch-overview-s2">数据类别与术语</a><a href="#ch-overview-s3">手册导航与检索</a><a href="#ch-overview-s4">版本与实现范围</a></nav><div class="tag-row"><span class="tag">21 个场景</span><span class="tag">14 个传感器预设</span><span class="tag">11 种扫描机制</span><span class="tag">3 个上游算法</span><span class="tag">图文操作 / 离线可读</span></div>
+
+<p>FMCW-Sim 是一个 FMCW 激光雷达仿真与定位建图实验平台。平台支持汽车、无人机等载体的交互驾驶，在三维场景中产生带逐点时间和径向速度的点云；支持设计扫描方式、配置误差和 IMU、录制完整序列，并将同一份观测输入不同算法。</p>
+<p>本手册依据当前版本的界面和实现编写。第二章提供“驾驶 → 点云显示 → 采集 → 保存”的完整操作流程，其余章节提供各模块的功能与参数说明。界面处于不同模式时，按钮名称和显示位置会变化；操作步骤都注明了入口与生效条件。</p>
+<div class="cards"><a class="card" href="#ch-install"><strong>安装与配置</strong><span>在线体验、Windows / Ubuntu Release、源码开发与 C++ 编译。</span></a><a class="card" href="#ch-start"><strong>驾驶入门</strong><span>驾驶按键、真实 Doppler、路线巡航、盲驾与六项挑战。</span></a><a class="card" href="#ch-algorithms"><strong>算法运行</strong><span>导出完整序列，运行 DICP、Dynamic-ICP 或官方 FMCW-LIO。</span></a></div>
+
+<h2 id="ch-overview-s1">工作流程选择</h2>
+<table>
+<thead>
+<tr>
+<th>使用目的</th>
+<th>操作路径</th>
+<th>输出文件或记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>运动平台 Doppler 观测</td>
+<td>入门操作 → 点云/盲驾，或同帧捕获</td>
+<td>带速度和色标的截图、原始速度数据</td>
+</tr>
+<tr>
+<td>得到可复用的驾驶数据</td>
+<td>录制与保存 → 数据集中心</td>
+<td>完整 <code>.fmcw4d.json</code>，而不是仅保存工程</td>
+</tr>
+<tr>
+<td>比较扫描模式与参数</td>
+<td>传感器设计 → 科研工作台 → 实验评估</td>
+<td>完整配置、输入哈希、有效帧数、轨迹与汇总</td>
+</tr>
+<tr>
+<td>测试开源建图算法</td>
+<td>完整序列 → 算法接入 → 轨迹导入</td>
+<td>实际估计 TUM、PLY、运行清单</td>
+</tr>
+<tr>
+<td>使用真实数据</td>
+<td>数据集导入 → 字段核验 → 模式 A/B</td>
+<td>原始记录、派生版本、参考质量和处理参数</td>
+</tr>
+<tr>
+<td>搭建自定义世界</td>
+<td>场景与载体 → 场景编辑 → 工程快照</td>
+<td>配置和原始模型文件；注意模型恢复边界</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch-overview-s2">数据类别与术语</h2>
+<p><strong>观测</strong>是算法能够接收的点云、Doppler、逐点时间和 IMU；<strong>参考/真值</strong>用于仿真核验或评分；<strong>估计</strong>是算法从观测计算的位姿和地图。外部适配器不会把仿真真值当作估计结果。内置合成实验的共同初始位姿先验会在实验章节明确说明。</p>
+<p>点的 Doppler 是目标相对于光心、沿该点视线的速度分量，不是车速仪表，也不是整点的三维运动速度。移动平台扫描静态建筑时会产生非零 Doppler；只旋转观看相机不会改变平台速度。</p>
+<h2 id="ch-overview-s3">手册导航与检索</h2>
+<ul>
+<li>左侧菜单选择章节，再点该章的小目录直接定位功能。每页底部可前后翻章。</li>
+<li>顶部搜索支持中文标签、英文名称、参数 ID、扩展名和命令；多个词用空格分隔。按 <code>/</code> 聚焦搜索，<code>Esc</code> 返回阅读。</li>
+<li>命令块右上角可复制；先按自己的环境改文件路径。Bash 与 PowerShell 的续行符不同。</li>
+<li>所有截图都来自实际应用操作，点击可以放大。它们展示功能位置，不作为新算法精度或 GPU 性能证明。</li>
+<li><strong>打印手册</strong>会打印全部章节；离线 ZIP 解压后直接打开 <code>index.html</code>。这份教程无需网络依赖。模拟器本体仍须通过本地 HTTP 服务启动。</li>
+</ul>
+<h2 id="ch-overview-s4">版本与实现范围</h2>
+<p>本手册对应统一的 <strong>v1.0.0 / main</strong>。更新后的站点入口是 <a href="https://hsief.github.io/FMCW-simulator/">在线工作台</a>，软件与离线教程见 <a href="https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0">Release</a>。源代码 <a href="https://github.com/Hsief/FMCW-simulator">GitHub 仓库</a> 保留实验协议、结果来源和许可说明。</p>
+<p>模拟器包含可配置物理与统计模型，商业风格预设是近似模型。真实传感器噪声、材料和系统误差仍需独立标定。软件回退截图可能与本机 WebGL 画面不同，功能是否依赖 WebGL 会在相应步骤说明。</p>
+<figure class="screenshot"><button type="button" aria-label="放大：真实驾驶与录制示例：载体经过物理运动后暂停，画面保留 2.2 m/s 速度、17 帧录制和带符号 Doppler 点云。"><img src="images/driving-recording.jpg" alt="真实驾驶与录制示例：载体经过物理运动后暂停，画面保留 2.2 m/s 速度、17 帧录制和带符号 Doppler 点云。" loading="lazy" width="1363" height="936"></button><figcaption>真实驾驶与录制示例：载体经过物理运动后暂停，画面保留 2.2 m/s 速度、17 帧录制和带符号 Doppler 点云。 </figcaption></figure></article>
+<article class="chapter" id="ch-install" data-title="安装与启动" aria-labelledby="ch-install-title"><p class="chapter-kicker">第 1 章 · FMCW-Sim v1.0.0</p><h1 id="ch-install-title">安装与启动</h1><p class="lead">选择在线体验、已编译 Release 或源码安装；命令按 Windows、Ubuntu 和 WSL 分开说明。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-install-s1">选择安装方式</a><a href="#ch-install-s1-1">在线体验、Release 与源码的区别</a><a href="#ch-install-s1-2">Windows Release：从解压到打开网页</a><a href="#ch-install-s1-3">Ubuntu 与 WSL</a><a href="#ch-install-s1-4">源码安装：与 CI 一致的 Bun 路径</a><a href="#ch-install-s1-5">原生 C++ 编译</a></nav><h2 id="ch-install-s1">选择安装方式</h2>
+<h3 id="ch-install-s1-1">在线体验、Release 与源码的区别</h3>
+<table>
+<thead>
+<tr>
+<th>使用目的</th>
+<th>入口或文件</th>
+<th>要安装什么</th>
+<th>能完成什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>立即驾驶、设计传感器、录制短序列</td>
+<td><a href="https://hsief.github.io/FMCW-simulator/">在线工作台</a></td>
+<td>支持 WebGL2 的现代浏览器</td>
+<td>浏览器物理仿真、内置参考算法、数据集导入导出；不需要账号或 API Key</td>
+</tr>
+<tr>
+<td>Windows 本地网页与原生生成器</td>
+<td><code>FMCW-Sim-Windows-x64.zip</code></td>
+<td>Python 3.11+；原生程序另需 Microsoft Visual C++ x64 运行库</td>
+<td>已编译网页、Windows x64 原生可执行程序、桥接与适配器源码</td>
+</tr>
+<tr>
+<td>Ubuntu / WSL 本地网页与原生生成器</td>
+<td><code>FMCW-Sim-Ubuntu22-x86_64.tar.gz</code></td>
+<td>Ubuntu 22.04+ x86_64、Python 3.11+、<code>libgomp1</code>、<code>libstdc++6</code></td>
+<td>与统一 Release 对应的 Linux 原生工具和网页</td>
+</tr>
+<tr>
+<td>仅部署离线网页</td>
+<td><code>FMCW-Sim-Web.zip</code></td>
+<td>Python；统一手册建议 3.11+</td>
+<td>编译完成的前端与内置算法；不含上游算法运行环境</td>
+</tr>
+<tr>
+<td>为自己的主机安装上游算法</td>
+<td><code>FMCW-Sim-Integrations.zip</code> 或完整源码</td>
+<td>Git、Python 3.11+ 和指定上游依赖；FMCW-LIO 另需 ROS1 Linux 环境</td>
+<td>真实 DICP、Dynamic-ICP、FMCW-LIO 的适配、回放与地图输出</td>
+</tr>
+<tr>
+<td>修改代码或自建网站</td>
+<td>Git 源码</td>
+<td>Node.js 22.12+、Bun，或 npm；C++ 部分另装编译链</td>
+<td>开发、测试、网页构建、原生编译</td>
+</tr>
+</tbody>
+</table>
+<p>发布资产从 <a href="https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0">v1.0.0 Release</a> 下载。文件名、源代码版本和完整性校验分别见 <code>README-RELEASE.txt</code>、<code>REVISION.txt</code>、<code>build.json</code> 与 <code>SHA256SUMS.txt</code>。上游依赖是可选安装项，未包含在浏览器执行环境中。</p>
+<h3 id="ch-install-s1-2">Windows Release：从解压到打开网页</h3>
+<ol>
+<li>将整个 ZIP 解压到可写目录，例如 <code>D:\FMCW-Sim</code>。不得在压缩包预览窗口内运行，也不得只复制 <code>index.html</code>。</li>
+<li>安装 Python 3.11 或更新版本，确认 PowerShell 执行 <code>py -3 --version</code> 或 <code>python --version</code> 能找到它。</li>
+<li>双击 <code>start.cmd</code>。启动器优先使用 <code>py -3</code>，否则使用 <code>python</code>。</li>
+<li>保持终端窗口打开。浏览器会尝试自动打开 <code>http://127.0.0.1:3000/</code>；也可以手动输入这个地址。</li>
+<li>在终端按 <code>Ctrl+C</code> 结束本地网页服务。关掉浏览器标签不会自动停止服务。</li>
+</ol>
+<p>启动器只提供 <code>site/</code> 静态网页，绑定 <code>127.0.0.1:3000</code>。如果提示端口占用，先结束已有的本地服务，再重试。不得通过 <code>file://</code> 双击 <code>site/index.html</code>，否则 JavaScript 模块、WASM 和资产可能无法正常加载。</p>
+<p>运行原生工具时，在解压目录打开 PowerShell：</p>
+<pre><code class="language-powershell">.\bin\main_smoke.exe --threads 1
+.\bin\fmcw_dataset.exe --scene street --trajectory slalom --frames 30 --rate 10 --columns 180 --out sample01
+</code></pre>
+<p><code>sample01</code> 必须不存在；更换输出目录名称便可保留多次独立实验。原生测量生成器不需要 Node.js。缺少 VC++ 运行库时，Windows 可提示 DLL 缺失；这是原生程序启动环境问题，与网页中是否能看到车辆无关。</p>
+<h3 id="ch-install-s1-3">Ubuntu 与 WSL</h3>
+<p>解压 Linux Release，在它的目录中运行：</p>
+<pre><code class="language-bash">python3 start.py
+</code></pre>
+<p>原生程序示例：</p>
+<pre><code class="language-bash">./bin/main_smoke --threads 1
+./bin/fmcw_dataset --scene dynamic --frames 30 --rate 10 --columns 180 --level 1 --seed 42 --out sample01
+</code></pre>
+<p>若缺少系统运行库，在 Ubuntu 安装 <code>libgomp1</code> 与 <code>libstdc++6</code>。WSL 中运行 Linux <code>.tar.gz</code> 里的二进制；Windows <code>.zip</code> 中的 <code>.exe</code> 则是 Windows 程序。Windows 浏览器访问 WSL 的 localhost 是否可用，取决于本机 WSL 网络设置；连接失败时可把网页与桥接都运行在同一个环境，或者采用离线文件流程，离线流程不依赖网页桥接连接。</p>
+<h3 id="ch-install-s1-4">源码安装：与 CI 一致的 Bun 路径</h3>
+<p>锁定的 Vite 为 8.4.2，要求 Node <code>^20.19.0 || &gt;=22.12.0</code>；本项目 CI 使用 Node 22。建议直接选择 Node 22.12+，不得沿用旧文档的 Node 18 要求。Bun 锁文件为 <code>bun.lock</code>；复现当前依赖时使用 <code>--frozen-lockfile</code>。</p>
+<pre><code class="language-bash">git clone https://github.com/Hsief/FMCW-simulator.git
+cd FMCW-simulator
+git checkout v1.0.0
+bun install --frozen-lockfile
+bun run assets:verify
+bun run dev
+</code></pre>
+<p>打开 <code>http://localhost:3000/</code>。开发命令由 <code>package.json</code> 指定 <code>--port=3000 --host=0.0.0.0</code>；它与 Release 启动器的仅本机绑定不同。需要局限在本机时，可直接运行 <code>bunx vite --port 3000 --host 127.0.0.1</code>。</p>
+<p>npm 也可运行同一组脚本：<code>npm install</code>、<code>npm run dev</code>、<code>npm run build</code>。但项目提交的是 Bun 锁文件，npm 的重新解析结果不保证与已验证锁定依赖完全相同。此处没有要求或提供 OpenAI API Key。</p>
+<p>常用开发命令：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>作用</th>
+<th>何时使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bun run dev</code></td>
+<td>Vite 开发服务器，端口 3000</td>
+<td>修改前端、交互调试</td>
+</tr>
+<tr>
+<td><code>bun run lint</code> / <code>bun run typecheck</code></td>
+<td>TypeScript 静态检查</td>
+<td>修改 TS/TSX 后</td>
+</tr>
+<tr>
+<td><code>bun run test</code></td>
+<td>准备模型，再运行 <code>src/core/*.test.ts</code></td>
+<td>检查核心逻辑</td>
+</tr>
+<tr>
+<td><code>bun run assets:verify</code></td>
+<td>校验资产清单</td>
+<td>下载源码后检查资产是否完整</td>
+</tr>
+<tr>
+<td><code>bun run assets:fetch</code></td>
+<td>下载缺少的清单资产</td>
+<td>资产校验明确报告缺失时</td>
+</tr>
+<tr>
+<td><code>bun run build</code></td>
+<td>生成可相对路径部署的 <code>dist/</code></td>
+<td>本地离线包或普通静态站点</td>
+</tr>
+<tr>
+<td><code>bun run preview --port 4173 --host 127.0.0.1</code></td>
+<td>预览已生成的 <code>dist/</code></td>
+<td>检查生产构建</td>
+</tr>
+<tr>
+<td><code>VITE_BASE_PATH=/FMCW-simulator/ bun run build</code></td>
+<td>构建 GitHub Pages 子路径站点</td>
+<td>部署到项目同名子路径</td>
+</tr>
+</tbody>
+</table>
+<p>Windows PowerShell 设置 Pages 基址时用 <code>$env:VITE_BASE_PATH='/FMCW-simulator/'</code>，再执行 <code>bun run build</code>。普通本地 Release 构建使用相对基址 <code>./</code>，无需设置这个变量。</p>
+<h3 id="ch-install-s1-5">原生 C++ 编译</h3>
+<p>需要 CMake 3.20+、C++17 编译器、Eigen 3.4+ 的 CMake 配置；完整并行测试还需要 OpenMP。GoogleTest 1.15.2 由 FetchContent 按固定 SHA-256 下载。Ubuntu 可安装 <code>build-essential cmake ninja-build libeigen3-dev</code>，然后：</p>
+<pre><code class="language-bash">cmake -S cpp_core -B build/p1 -DCMAKE_BUILD_TYPE=Release
+cmake --build build/p1 --parallel
+ctest --test-dir build/p1 --output-on-failure
+build/p1/main_smoke --threads 1
+build/p1/main_smoke --threads max
+</code></pre>
+<p>无网络构建可以指定 <code>-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/path/to/googletest-1.15.2</code>；已安装 GTest 1.12+ 时可用 <code>-DFMCWSIM_SYSTEM_GTEST=ON</code>。只需要串行库时使用 <code>-DFMCWSIM_OPENMP=OFF -DBUILD_TESTING=OFF</code>。串行构建不能据此声称验证了并行确定性。Windows 用对应的 Visual Studio CMake 构建链，构建时加 <code>--config Release</code>；安装位置需要匹配 Eigen3 配置。</p></article>
+<article class="chapter" id="ch-start" data-title="入门驾驶与体验模式" aria-labelledby="ch-start-title"><p class="chapter-kicker">第 2 章 · FMCW-Sim v1.0.0</p><h1 id="ch-start-title">入门驾驶与体验模式</h1><p class="lead">平台运动控制、键盘与手柄、相机、点云显示、路线巡航和挑战功能。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-start-s1">初始驾驶与 Doppler 显示</a><a href="#ch-start-s1-1">驾驶与录制操作流程</a><a href="#ch-start-s1-2">键盘与手柄控制</a><a href="#ch-start-s1-3">顶部和底部按钮一览</a><a href="#ch-start-s2">自动巡航、山路与挑战</a><a href="#ch-start-s2-1">自定义路线：画点 → 定速 → 巡航</a><a href="#ch-start-s2-2">六项挑战的真实判定条件</a></nav><h2 id="ch-start-s1">初始驾驶与 Doppler 显示</h2>
+<h3 id="ch-start-s1-1">驾驶与录制操作流程</h3>
+<ol>
+<li>打开工作台，等待 Bistro 模型加载完成。载入失败页有 <strong>重新加载</strong> 和 <strong>打开轻量城市场景</strong>；后一项会切到 <code>large_city</code>。</li>
+<li>确认左下角显示 <strong>暂停</strong>，表示仿真正在运行；如果显示 <strong>运行</strong>，点击一次。页面运行不代表车辆自动有速度：没有巡航、键盘或手柄输入时，车辆可以静止。</li>
+<li>点击画面空白处，让焦点离开输入框。短按 <code>W</code> 观察车速从零变大，按 <code>A/D</code> 转向，松开后用 <code>Space</code> 制动。先确认位置和速度改变，再观察速度着色。</li>
+<li>点击左下 <strong>点云</strong> 显示测量点；Bistro 体验模式初始主要展示三维场景，点云可能默认关闭。点击 <strong>盲驾</strong> 会隐藏真实网格并开启 Doppler 点云；再次点击恢复三维场景。</li>
+<li>点击顶部 <strong>采集</strong>，驾驶几秒，再点击 <strong>停止 (帧数)</strong>。停止采集会暂停仿真，并保存完整序列。</li>
+<li>点击 <strong>保存</strong>，选择 <strong>保存完整 4D 序列数据集 (.fmcw4d.json · N帧)</strong>。在浏览器下载列表确认文件完成，而不只看网页上的下载提示。</li>
+<li>点击 <strong>打开科研数据集中心管理已录数据</strong>，检查帧数、点数、Doppler/IMU 字段和本地保存状态。点击 <strong>启动模式 A：观测序列回放</strong> 可以重放原观测。</li>
+</ol>
+<p>该流程采集的是本次运动中的传感器观测和仿真参考状态。速度颜色由每个点的有符号径向速度产生；平台速度仪表与点的 Doppler 不是同一个量。静止背景对移动平台也会产生非零径向速度，视线横向的点可能接近零。</p>
+<h3 id="ch-start-s1-2">键盘与手柄控制</h3>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th>当前实现的作用</th>
+<th>条件与细节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>W</code> / <code>↑</code></td>
+<td>油门、向前运动输入</td>
+<td>需要物理驾驶已启用且仿真运行</td>
+</tr>
+<tr>
+<td><code>S</code> / <code>↓</code></td>
+<td>制动或倒车</td>
+<td>当前前向速度大于 0.6 m/s 时制动；不大于 0.6 m/s 时给倒车输入</td>
+</tr>
+<tr>
+<td><code>A</code> / <code>←</code></td>
+<td>左转向输入</td>
+<td>与 <code>D</code> 同时按下会相互抵消</td>
+</tr>
+<tr>
+<td><code>D</code> / <code>→</code></td>
+<td>右转向输入</td>
+<td>无人机使用其控制器将转向输入转为姿态/偏航控制，并非独立“横滚快捷键”</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>手刹/制动输入</td>
+<td>驾驶期间阻止浏览器页面滚动</td>
+</tr>
+<tr>
+<td><code>E</code></td>
+<td>上升输入</td>
+<td>主要用于无人机</td>
+</tr>
+<tr>
+<td><code>Q</code></td>
+<td>下降输入</td>
+<td>主要用于无人机</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>循环相机</td>
+<td>第三人称 → 第一人称 → 雷达视角 → 俯视 → 全景，再返回第三人称</td>
+</tr>
+<tr>
+<td><code>R</code></td>
+<td>重置载体到该场景默认起点</td>
+<td>清空碰撞计数并停止路线巡航；录制期间不执行。不是“回到最近一次点击的传送点”</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>退出科研模式中的驾驶</td>
+<td>同时暂停仿真；体验模式不会用此键退出整个应用</td>
+</tr>
+<tr>
+<td><code>Alt+K</code></td>
+<td>打开/关闭 <strong>快速操作</strong></td>
+<td>打开时自动暂停；关闭后需点击 <strong>运行</strong> 继续</td>
+</tr>
+<tr>
+<td><code>Shift</code></td>
+<td>无独立加速功能</td>
+<td>当前驾驶输入没有读取 Shift；不应将旧说明中的 boost 当作现有功能</td>
+</tr>
+</tbody>
+</table>
+<p>焦点位于输入框、文本框、下拉框、可编辑文本或打开的对话框时，驾驶快捷键被屏蔽；按住 Alt/Ctrl/Meta 也不会成为驾驶输入。窗口失焦或标签隐藏时会清除按键状态，避免恢复页面时持续施加未释放的油门输入。</p>
+<p>HTML5 手柄使用第一个可用设备：左摇杆横轴转向，RT 为油门，LT 为制动/倒车，A 或 B 键为手刹，右摇杆竖轴控制上升/下降。横轴死区 0.12，扳机阈值 0.08，右摇杆竖轴阈值 0.15。浏览器通常需要先在手柄上按一次实体按钮才能看到设备。键盘与手柄输入合并，当前手动输入会暂时覆盖自动巡航；松开后巡航可继续，不等同于点击“停止巡航”。</p>
+<h3 id="ch-start-s1-3">顶部和底部按钮一览</h3>
+<table>
+<thead>
+<tr>
+<th>按钮/区域</th>
+<th>用法与结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>体验 / 科研</strong></td>
+<td>体验为全屏驾驶；科研提供工作台、传感器、数据集、算法和导出。切换模式时若正在录制，会先结束并保存该次录制</td>
+</tr>
+<tr>
+<td>场景下拉框</td>
+<td>按“山路 · 立体环线 / XL · 大场景 / 紧凑场景 / 开放世界”分组；选择后重建场景、清除当前路线/挑战并重置运行状态</td>
+</tr>
+<tr>
+<td><strong>载体模型</strong></td>
+<td>选择测绘车、六旋翼无人机、移动机器人、手持扫描仪、四足机器人、测绘背包或自定义四足底盘</td>
+</tr>
+<tr>
+<td>视角下拉框/快捷条</td>
+<td><strong>第一人称、第三人称、雷达视角、自由视角、俯视</strong>；下拉框还有 <strong>全景</strong>。<code>C</code> 的循环不含 <code>free_fly</code>，自由视角要从菜单选</td>
+</tr>
+<tr>
+<td><strong>盲驾</strong></td>
+<td>切换真实场景显隐，开启实时点云并使用 Doppler 色；进入时点大小设为 0.42，退出设为 0.28</td>
+</tr>
+<tr>
+<td><strong>双雷达</strong></td>
+<td>打开/关闭两雷达比较窗口，参数详见传感器章节</td>
+</tr>
+<tr>
+<td><strong>设路线 / 路线 (N) / 巡航 (i/N)</strong></td>
+<td>打开路线规划窗，按钮文字随航点数与巡航状态变化</td>
+</tr>
+<tr>
+<td><strong>挑战</strong></td>
+<td>打开六项挑战列表；每项用 <strong>开始挑战</strong> 启动</td>
+</tr>
+<tr>
+<td><strong>采集 / 停止 (N)</strong></td>
+<td>开始全量录制、停止并归档；保存进行中暂时不可点击</td>
+</tr>
+<tr>
+<td><strong>保存</strong></td>
+<td>打开数据保存菜单，包括完整序列、单帧、地图、轨迹、IMU、项目快照</td>
+</tr>
+<tr>
+<td><strong>白天 / 黄昏 / 夜间</strong></td>
+<td>依次循环环境时段，主要影响视觉光照</td>
+</tr>
+<tr>
+<td><strong>分享</strong></td>
+<td>复制配置分享链接，或导入/导出工程 JSON</td>
+</tr>
+<tr>
+<td><strong>FPS / PERF</strong></td>
+<td>查看实际渲染率、物理/扫描/SLAM 耗时、BVH、资产加载与可用时的 JS 堆占用</td>
+</tr>
+<tr>
+<td><strong>EN / 中文</strong></td>
+<td>切换界面语言</td>
+</tr>
+<tr>
+<td>底部 <strong>运行 / 暂停</strong></td>
+<td>开始或停止时间推进，不会自动改变已经保留的点云</td>
+</tr>
+<tr>
+<td>底部 <strong>重置</strong></td>
+<td>与 <code>R</code> 对应的载体重置</td>
+</tr>
+<tr>
+<td>底部 <strong>点云 / 建图 / 射线 / 多普勒 / 碰撞体</strong></td>
+<td>分别切换实时点、累积地图、扫描射线、Doppler 向量、物理碰撞调试层</td>
+</tr>
+</tbody>
+</table>
+<p>速度卡显示三维速度模长的 km/h 与 m/s、光心高度 Z 和当前回波数。24 格 <code>DOPPLER SPECTRUM</code> 是 ±18 m/s 的直方统计；它和点云图例的固定 ±6 m/s 色域不同，不应将二者的范围视为同一个设置。<code>WEBGPU Ready (Reserved)</code> 是能力预留提示，不表示当前扫描已由 GPU 计算。</p>
+<figure class="screenshot"><button type="button" aria-label="放大：体验模式：先确认平台速度与位置变化，再检查 Doppler。此图为真实运动后的暂停帧。"><img src="images/driving-recording.jpg" alt="体验模式：先确认平台速度与位置变化，再检查 Doppler。此图为真实运动后的暂停帧。" loading="lazy" width="1363" height="936"></button><figcaption>体验模式：先确认平台速度与位置变化，再检查 Doppler。此图为真实运动后的暂停帧。 </figcaption></figure>
+<h2 id="ch-start-s2">自动巡航、山路与挑战</h2>
+<h3 id="ch-start-s2-1">自定义路线：画点 → 定速 → 巡航</h3>
+<ol>
+<li>在体验模式点击 <strong>设路线</strong>。</li>
+<li>可直接点击二维地图添加航点，也可点 <strong>在 3D 画面点选</strong>，再点击三维地面。三维点选期间顶部显示已放置点数，并提供 <strong>撤销</strong>、<strong>完成点选</strong>。</li>
+<li>点击 <strong>撤销</strong> 删除最后一个点，<strong>清空</strong> 删除全部航点并停止巡航。地图显示已过点、当前目标点、路线长度和待命/到达状态。</li>
+<li>也可使用一键预设。山路是 <strong>山路起伏环线</strong>；XL 提供 <strong>长距离直行</strong>、适用时的 <strong>北侧大环线</strong>；紧凑场景为 <strong>主通道直行</strong>；其他场景按类型提供 <strong>直线巡航 (240m)</strong>、<strong>变道绕行</strong>、<strong>街区闭环</strong>、<strong>大道折线巡航</strong>、<strong>S型曲线测试</strong>。</li>
+<li>设定 <strong>目标速度</strong>，决定是否勾选 <strong>闭环循环巡航</strong>。至少有一个点时，才能点击 <strong>开始沿路线物理自动驾驶 (Rapier3D)</strong>。</li>
+<li>巡航使用真实油门、制动与转向力，需自行选择无障碍路线；画出的直线不是道路规划或自动避障保证。途中可采集数据。按 WASD 可暂时接管，点击 <strong>停止巡航</strong> 才会关闭巡航状态；非闭环路线到达终点会自动驻停。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>路线参数/按钮</th>
+<th>默认与范围</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标速度</td>
+<td>加载场景时取场景/载体速度；Bistro 初始 3 m/s</td>
+<td>滑杆下限 0.5 m/s；车/无人机上限 24 m/s，其他载体上限为该载体默认速度；步长 0.1</td>
+</tr>
+<tr>
+<td>闭环循环巡航</td>
+<td>初始关闭；载入闭环模板时开启</td>
+<td>末航点返回首航点</td>
+</tr>
+<tr>
+<td><strong>全场 / 跟随</strong></td>
+<td>XL/山路默认全场</td>
+<td>全场适合选长路线，跟随适合细调；靠近蓝色通路线时可吸附</td>
+</tr>
+<tr>
+<td>无人机航点高度</td>
+<td>普通场景初始 14 m；室内/山路根据净空设定</td>
+<td>普通场景 6–40 m，步长 2；有顶棚/山路下限 0.8 m，步长 0.1；车库上限 2.2 m，其他有顶棚场景上限 5 m</td>
+</tr>
+<tr>
+<td>自选点离地高度</td>
+<td>山路无人机使用</td>
+<td>基于选中地面的真实高度加离地高度，而非把所有山路航点放在同一世界 Z</td>
+</tr>
+</tbody>
+</table>
+<p>山路界面的高程图可点击跳到对应坡段。跳转会重置轨迹与时间，以免把瞬间位移视为里程计或 IMU 激励；录制时禁止跳转。URL 的 <code>?scene=alpine_pass&amp;cruise=1</code> 或 <code>?scene=ridge_loop&amp;cruise=1</code> 可进入山路预设巡航。</p>
+<h3 id="ch-start-s2-2">六项挑战的真实判定条件</h3>
+<p>进入 <strong>挑战 → 开始挑战</strong> 会设置指定场景、载体、起点和图层。已开始的横幅显示进度、里程、覆盖格数、碰撞、时间和有参考时的 ATE。可用 <strong>重开 / 再试一次</strong> 重启，用 <code>×</code> 退出挑战。</p>
+<table>
+<thead>
+<tr>
+<th>挑战</th>
+<th>场景 / 载体</th>
+<th>实际目标与时限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>纯点云盲驾</td>
+<td><code>large_city</code> / 车</td>
+<td>120 s 内累计行驶 150 m，碰撞不超过 3 次；初始隐藏环境网格</td>
+</tr>
+<tr>
+<td>SLAM 闭环定位挑战</td>
+<td><code>large_city</code> / 车</td>
+<td>180 s 内依次经过 <code>(115,-4)</code>、<code>(115,115)</code>、<code>(0,115)</code> 三个检查点；每点接受距离为 22 m，然后返回起点 20 m 内</td>
+</tr>
+<tr>
+<td>退化隧道穿越</td>
+<td><code>tunnel</code> / 车</td>
+<td>120 s 内沿起点 +X 方向推进 240 m，碰撞不超过 5 次；判定使用前进量，不是来回累积里程</td>
+</tr>
+<tr>
+<td>无人机空域探索</td>
+<td><code>large_city</code> / 无人机</td>
+<td>150 s 内扫描到 30 个不同的 20×20 m XY 网格；初始高度 22 m</td>
+</tr>
+<tr>
+<td>限时环境建图挑战</td>
+<td><code>large_city</code> / 车</td>
+<td>90 s，目标 45 个 12×12 m XY 网格。当前代码到时若已扫描至少一个格，也结束为 completed；是否达到 45 格需结合进度读数判断</td>
+</tr>
+<tr>
+<td>多传感器配置对比挑战</td>
+<td><code>large_city</code> / 车</td>
+<td>150 s 内累计 100 m；可切换 <code>mech_360_32</code>、<code>solid_state_fmcw</code>、<code>livox_avia_style</code>，保存真实点数/覆盖/碰撞/ATE 记录</td>
+</tr>
+</tbody>
+</table>
+<p>覆盖是已扫描到的离散 XY 网格数，代码对回波做抽样统计，并不是完整表面积或三维可见体积百分比。碰撞数来自显著物理接触事件，不是唯一事故次数；持续顶墙可累计多个事件。挑战的“闭环”描述驾驶路线，不代表选中的算法一定做了回环检测或全局优化。切换挑战传感器会重新开始当前传感器计量阶段，不能将这一功能代替严格固定输入的批量消融。</p></article>
+<article class="chapter" id="ch-research" data-title="科研工作台" aria-labelledby="ch-research-title"><p class="chapter-kicker">第 3 章 · FMCW-Sim v1.0.0</p><h1 id="ch-research-title">科研工作台</h1><p class="lead">工作区导航、模式 A–E、运行控制、时间轴、点云与地图显示。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-research-s1">科研模式的入口和工作流程</a><a href="#ch-research-s1-1">五种实验模式：来源、真值与解释边界</a><a href="#ch-research-s1-2">运行、时间轴、日志与重置</a><a href="#ch-research-s2">视口、图层与点云配色</a><a href="#ch-research-s2-1">主图和图层按钮</a><a href="#ch-research-s2-2">Doppler 色标和其他颜色模式</a><a href="#ch-research-s2-3">双雷达比较与设计器 A/B 不是同一个功能</a></nav><figure class="screenshot"><button type="button" aria-label="放大：科研工作台：左侧配置世界和传感器，中间检查观测，右侧查看评价，底部回看帧与曲线。"><img src="images/research-workbench.jpg" alt="科研工作台：左侧配置世界和传感器，中间检查观测，右侧查看评价，底部回看帧与曲线。" loading="lazy" width="1363" height="936"></button><figcaption>科研工作台：左侧配置世界和传感器，中间检查观测，右侧查看评价，底部回看帧与曲线。 </figcaption></figure>
+<h2 id="ch-research-s1">科研模式的入口和工作流程</h2>
+<p>从体验模式切换到科研模式后，先停下驾驶，确认左上实验模式，再设置场景、传感器和算法。需要直接打开科研界面时，可以在应用 URL 查询参数中加入 <code>mode=research</code>；已有查询参数时使用 <code>&amp;mode=research</code>。工具栏中可切回「体验模式」。</p>
+<p>科研顶部导航实际包含「仿真工作台」「传感器设计」「数据集」「算法中心」「实验评估」「桥接导出」「文档」。离开工作台进入其他页面会暂停仿真；正在录制时会先结束并保存录制。工作台左右面板可以用顶部两个面板图标收起或展开。窄窗口下，打开一侧可能收起另一侧；缺少面板不代表功能消失。面板边缘可拖动调宽，底部时间轴可调高，双击边缘恢复初始大小。</p>
+<p>第一次可复现的小实验建议按以下顺序执行：</p>
+<ol>
+<li>在「世界与场景」选择实验场景和随机种子，保留一个明确的种子值，例如默认 <code>2026</code>。</li>
+<li>在「传感器设计」选择 FMCW 模态、扫描机制和点数，点击「应用并返回三维仿真」。这个按钮会重置仿真并立即生成 F0。</li>
+<li>在右侧「算法与参数」选择内置算法，设置参数后点击「重置」。算法切换本身会重置；只改参数不会自动创建新求解器实例。</li>
+<li>先「单步」两三帧，确认载体移动、点云有回波、Doppler 色标和 IMU 流符合预期，再点「运行仿真」。</li>
+<li>通过「实时评价」查看误差、退化与耗时，通过时间轴回看某帧。要公平比较多算法，请使用「实验评估」的锁定观测批量实验。</li>
+</ol>
+<p><strong>配置何时生效。</strong> 工作台的 LiDAR 表单更新当前配置，后续新扫描会读取它；IMU 模拟器和 SLAM 求解器在重置时按配置创建。不得一边运行一边改频率或噪声后，把整条轨迹视为单一条件的结果。改完传感器、IMU 或求解器设置后重置，是本版最明确的实验起点。传感器设计器的几何控件直接更新共享 LiDAR 配置；「应用并返回」负责回到工作台并重置，并不是一个独立的草稿提交机制。</p>
+<h3 id="ch-research-s1-1">五种实验模式：来源、真值与解释边界</h3>
+<table>
+<thead>
+<tr>
+<th>界面名称</th>
+<th>字段值</th>
+<th>输入和实际行为</th>
+<th>适用范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模式 E · 全合成仿真</td>
+<td><code>synthetic_sim</code></td>
+<td>在当前合成/加载的三维场景中，从轨迹或物理驾驶状态生成 LiDAR 和 IMU；默认模式。</td>
+<td>对模拟器内部运动和点标签可提供 <code>exact_gt</code>；精确的是该仿真模型内的真值。</td>
+</tr>
+<tr>
+<td>模式 A · 真实数据回放</td>
+<td><code>real_replay</code></td>
+<td>使用当前数据集每帧的原始点和 IMU；不重新向当前三维场景发射这些点。没有数据时转到数据集页提示导入。</td>
+<td>参考轨迹质量由数据集决定。未提供真实参考时 ATE/RPE 为 N/A。</td>
+</tr>
+<tr>
+<td>模式 B · 真实数据扰动</td>
+<td><code>real_perturbation</code></td>
+<td>回放数据集中心已生成的扰动版本；工作台回放代码与 A 相同。</td>
+<td>先在数据集中心生成扰动副本；切换为 B 不会自动修改原始观测。</td>
+</tr>
+<tr>
+<td>模式 C · 重建与重扫描</td>
+<td><code>reconstruct_rescan</code></td>
+<td>以已重建 surfel 世界为扫描几何，当前轨迹重新发射射线；不叠加常规静态场景对象。</td>
+<td>输出是从重建表面产生的新合成观测。新轨迹可有精确仿真真值，但不能将其视为原实测世界几何无误差。</td>
+</tr>
+<tr>
+<td>模式 D · 虚实融合</td>
+<td><code>mixed_reality</code></td>
+<td>在重建 surfel 世界中加入当前自定义对象里的动态对象，重新生成观测。</td>
+<td>静态基础来自重建，运动对象是合成；用于研究动态干扰。它不是把两份原始点云简单拼起来。</td>
+</tr>
+</tbody>
+</table>
+<p>C/D 需要先成功重建世界；没有 surfel 时可能没有有效静态回波。原始数据中的孔洞、遮挡和重建误差不会因为「重扫描」自动消失。A/B 改 LiDAR 采样参数不会重新生成导入点；每帧 <code>dt</code> 仍采用相邻数据帧时间差。C/D 使用的是新模拟轨迹而非自动复刻导入数据轨迹。</p>
+<p>工作台和批量内置算法在初始化时接收初始位姿。全合成批量比较明确给各算法<strong>同一个精确初始位姿先验</strong>，随后 <code>processFrame()</code> 只接收扫描、IMU、时间和标定，不接收后续真实位姿、真实速度或动态标签。这是“真值隔离”要同时报告的边界；不能将实验描述为完全未知初始位姿的定位任务。</p>
+<h3 id="ch-research-s1-2">运行、时间轴、日志与重置</h3>
+<table>
+<thead>
+<tr>
+<th>控件</th>
+<th>具体操作</th>
+<th>实际作用和注意事项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>运行仿真 / 暂停；底部运行 / 暂停</td>
+<td>启停同一个运行状态</td>
+<td>暂停停止推进新仿真帧；保留当前历史。</td>
+</tr>
+<tr>
+<td>单步 / 底部向前一步图标</td>
+<td>建议先暂停，再点击一次</td>
+<td>生成/处理下一帧；不是把历史帧索引加一。</td>
+</tr>
+<tr>
+<td>顶部重置</td>
+<td>重新开始实验</td>
+<td>顶部处理器会退出驾驶再重置；底部重置直接调用重置函数。</td>
+</tr>
+<tr>
+<td>播放倍速</td>
+<td><code>0.25× / 0.5× / 1× / 2× / 4× / 8×</code>，默认 1×</td>
+<td>改调度速度，不改扫描物理 <code>dt=1/scanRateHz</code>；重场景可能无法达到标称墙钟倍速。</td>
+</tr>
+<tr>
+<td><code>F i/n</code> 时间轴</td>
+<td>拖到已计算的帧</td>
+<td>自动暂停，改变显示帧；<strong>不回滚求解器、随机数或物理状态</strong>，继续运行接着计算最新状态。</td>
+</tr>
+<tr>
+<td>实验曲线</td>
+<td>切到底部四个小图</td>
+<td>显示 ATE 3D 位置误差、平均 Doppler 残差、6×6 最小特征值、单帧求解耗时。</td>
+</tr>
+<tr>
+<td>控制台</td>
+<td>查看消息</td>
+<td>包括初始化、运行、指标、警告、错误、回环事件；可见列表保留最近 60 条。</td>
+</tr>
+<tr>
+<td>折叠/展开底部面板</td>
+<td>点击右端箭头</td>
+<td>收起曲线和日志，保留运行与时间轴横条。</td>
+</tr>
+</tbody>
+</table>
+<p>F0 在重置时立即计算，因此即使尚未按运行也会出现点云。F0 没有之前一个扫描周期的 IMU，首帧 RPE 也没有前一帧配对；应从后续帧观察惯导融合的稳定状态。实时物理驾驶的画面历史采用最多 <strong>361 帧</strong>的滚动窗口；非驾驶合成与数据回放的 <code>recordedFrames</code> 持续追加。右侧摘要对当前保留的整个记录数组统计，并不因为拖动时间轴而只统计到所选帧。残差直方图和部分单帧值则跟随选中帧。完整录制保存与这个画面窗口是不同路径，见录制章节。</p>
+<h2 id="ch-research-s2">视口、图层与点云配色</h2>
+<h3 id="ch-research-s2-1">主图和图层按钮</h3>
+<p>完整 WebGL 研究视口顶部提供如下控件。若电脑没有可用 WebGL2，程序会使用软件画布，工具栏较少；见本节最后的说明。</p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>字段 / 默认</th>
+<th>操作与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Camera Mode</td>
+<td><code>cameraMode='god'</code></td>
+<td>上帝视角 <code>god</code>、第三人称 <code>third_person</code>、第一人称 <code>first_person</code>、雷达视角 <code>lidar_view</code>、俯视地图 <code>top_down</code>、自由漫游 <code>free_fly</code>。它改变观看相机，不改变传感器安装位姿。</td>
+</tr>
+<tr>
+<td>Scene Display Mode</td>
+<td><code>sceneMode='solid'</code></td>
+<td>PBR <code>solid</code>、X-Ray <code>translucent</code>、Wire <code>wireframe</code>、Off <code>hidden</code>；Off 用于隔离点云显示，场景仍参与物理测量。</td>
+</tr>
+<tr>
+<td>Visual Quality Tier</td>
+<td><code>qualityTier='high'</code></td>
+<td>低/中/高/极致；调整视觉像素比、阴影等，不减少 LiDAR 物理射线。</td>
+</tr>
+<tr>
+<td>Point Color Mode</td>
+<td><code>colorMode='doppler'</code></td>
+<td>Doppler、高度 Z、距离 R、强度 I、时间 Δt、残差。每种颜色含义不同，截图应保留模式说明。</td>
+</tr>
+<tr>
+<td>点云</td>
+<td><code>showLiveScan=true</code></td>
+<td>当前帧扫描点。</td>
+</tr>
+<tr>
+<td>地图</td>
+<td><code>showAccumulatedMap=true</code></td>
+<td>当前内置算法返回的累积地图，不等于已实现地图几何评分。</td>
+</tr>
+<tr>
+<td>射线</td>
+<td><code>showScanRays=false</code></td>
+<td>抽样射线路径用于观察发射/命中，显示线数不是总发射光束数。</td>
+</tr>
+<tr>
+<td>多普勒</td>
+<td><code>showDopplerField=false</code></td>
+<td>径向速度线段。绘制对部分点抽样、跳过 ToF 和绝对速度不超过 0.35 m/s 的点；不是全三维速度矢量场。</td>
+</tr>
+<tr>
+<td>GT / EST</td>
+<td>默认都开启</td>
+<td>控制真值/参考轨迹和估计轨迹。没有参考轨迹时不制造 GT。</td>
+</tr>
+<tr>
+<td>Phys</td>
+<td><code>showPhysicsColliders=false</code></td>
+<td>Rapier3D 碰撞体调试线框，便于查碰撞几何。</td>
+</tr>
+<tr>
+<td>3-View</td>
+<td><code>multiViewportMode='single'</code></td>
+<td>切到 <code>triple_split</code>：主视口 + 当前帧点云俯视 + SLAM 地图/轨迹。</td>
+</tr>
+<tr>
+<td>测距</td>
+<td><code>measureMode=false</code></td>
+<td>暂停并退出驾驶后依次选点 A、B，显示 3D 距离和 ΔX/ΔY/ΔZ；第三次点击开始新的一对。再点按钮或关闭标记退出。</td>
+</tr>
+<tr>
+<td>PNG</td>
+<td>—</td>
+<td>导出 WebGL 画布 <code>fmcw_studio_&lt;scene&gt;_f&lt;frame&gt;.png</code>。它只导出画布，不包含 DOM 工具栏、面板和 DOM 速度色标；带色标的完整界面图请用浏览器截图。</td>
+</tr>
+<tr>
+<td>全屏 / 退出</td>
+<td><code>zenMode</code></td>
+<td>收起侧栏和底部面板，扩大工作视口；这里是应用内布局切换。</td>
+</tr>
+</tbody>
+</table>
+<p>「测距」实际对可见当前点云、静态场景和地形做射线拾取，得到场景距离；它不是传感器噪声标定器。动态目标或累积地图不在此拾取列表里。视觉相机移动不会使载体产生速度，不能用转动相机代替让平台运动。</p>
+<p>「快速操作」（Alt+K）先暂停仿真，可快速选择「仅三维场景」「多普勒点云」「俯视累积地图」「单步运行」「保存工程配置」。其中三种视图是组合修改相机和图层；它们不会重新采样当前物理帧。关闭快速操作后点运行才继续。</p>
+<h3 id="ch-research-s2-2">Doppler 色标和其他颜色模式</h3>
+<p>主图、软件主视口和三分屏 Aux 点云的 Doppler 色图共享固定范围：<strong>−6 m/s 为蓝色，0 为白色，+6 m/s 为红色；超过 ±6 只在颜色上饱和，不截断导出速度。无 Doppler 测量用灰色并标识无测量。</strong> 动态类别不会把点强行涂橙红。选择「接近为负」时蓝色通常对应距离减小；选择「接近为正」时物理含义反转，但负蓝正红的数值配色不变。箭头方向会按符号约定还原为物理距离变化方向。</p>
+<p>径向速度是目标相对雷达沿视线的速度。平台向前行驶时，前方静态墙也会出现负速度；横向快速移动的目标可能恰好径向速度很小。因此“蓝色是静态、红色是动态”是错误读法；点颜色也不是物体完整速度大小。若一帧所有有效点的径向速度均为负，整帧蓝白是合理结果，没有必要为了颜色丰富添加红点。</p>
+<table>
+<thead>
+<tr>
+<th>其他模式</th>
+<th>当前映射</th>
+<th>解释边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>高度 Z</td>
+<td><code>colorTurbo((point.z+2.5)/18)</code></td>
+<td>使用点的传感器坐标 Z，不是直接使用世界海拔。</td>
+</tr>
+<tr>
+<td>距离 R</td>
+<td><code>colorTurbo(1-min(1,range/110))</code></td>
+<td>110 m 是显示归一化尺度，不是当前传感器的最大量程。</td>
+</tr>
+<tr>
+<td>强度 I</td>
+<td>由 intensity 线性缩放再截断</td>
+<td>显示回波强度代理量，不是照片的 RGB 色值。</td>
+</tr>
+<tr>
+<td>时间 Δt</td>
+<td><code>timeOffset/scanPeriod</code></td>
+<td>主视口当前调用传入 0.1 s 的显示尺度；非 10 Hz 时不能据色条反推精确时偏，应读导出 <code>timeOffset</code>。</td>
+</tr>
+<tr>
+<td>残差</td>
+<td>非动态预测点按 <code>residual/1.5</code> 映射；预测动态点突出显示</td>
+<td>是算法相对于静态 Doppler 模型的残差/预测结果，不是原始测得速度，也不是 GT 标签。</td>
+</tr>
+</tbody>
+</table>
+<p>三分屏上方是传感器坐标的点云俯视图（+X 向屏幕上、+Y 向屏幕左）；下方是世界坐标中的地图和 GT/EST/EXT 轨迹。上图缩放默认范围 85 m，每次改变 20 m，限制 30–180 m；下图地图缩放默认 1，按 1.35 倍缩放，限制 0.35–4。这些操作只改变显示。</p>
+<p>无 WebGL2 时，软件主视口提供放大、缩小、跟随载体、适用场景的俯视/三维切换和实时点云按钮；完整 WebGL 工具栏中的 PNG、测距、相机菜单不一定出现。可用「快速操作」切换预设视图，科研配置、物理测量、录制和导出仍可使用。不应将缺少 WebGL 工具栏误判成没进入科研模式。</p>
+<h3 id="ch-research-s2-3">双雷达比较与设计器 A/B 不是同一个功能</h3>
+<p>科研顶栏的「双雷达同步对比」打开 Sensor A/B BEV 弹窗。A 是主传感器，B 可选 ToF 32 线、Risley、固态 FMCW、128 线机械和 Aeva 风格条目。B 的回波是实际调用扫描引擎计算的；目前这个更新在<strong>物理驾驶分支</strong>里执行，所以要进入驾驶并运行才持续获得新 B 帧。普通轨迹仿真或历史回看不保证同步更新 B。</p>
+<p>这个旧弹窗目前使用独立的颜色实现：FMCW 归一化范围 ±12 m/s，ToF 使用距离相关绿蓝色，和主图 ±6 m/s 色标不同。弹窗的平均 Doppler 数字也不是正式全点平均统计：它只累计落在画布内的点，再除以整帧点数。因此适合交互检查形状和覆盖，不宜用它制作统一色标的定量比较图。正式径向速度判断请使用主图固定色标与导出点值。</p>
+<p>传感器设计器里的「同步扫描对比 A/B」则只比较两个<strong>名义发射角度/时间表</strong>：B 复制 A 的其他配置，仅改变扫描机制，没有第二个真实场景回波求交。这两种 A/B 需要在图注里明确区分。</p></article>
+<article class="chapter" id="ch-world" data-title="场景与载体" aria-labelledby="ch-world-title"><p class="chapter-kicker">第 4 章 · FMCW-Sim v1.0.0</p><h1 id="ch-world-title">场景与载体</h1><p class="lead">21 个场景、六类载体和自定义底盘的用途、起点、尺寸、速度及动力学配置。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-world-s1">场景、载体、环境与世界编辑</a><a href="#ch-world-s1-1">21 个场景预设</a><a href="#ch-world-s1-2">六个设备模型与自定义底盘</a><a href="#ch-world-s1-3">世界尺寸、随机种子与后端菜单</a><a href="#ch-world-s1-4">场景编辑入口</a><a href="#ch-world-s1-5">日夜、天气与画质</a></nav><h2 id="ch-world-s1">场景、载体、环境与世界编辑</h2>
+<h3 id="ch-world-s1-1">21 个场景预设</h3>
+<p>默认尺寸是米制场景边界或程序化生成范围，不等于所有区域都有同样密度的障碍物。山路的场景包围尺寸与路线总长度不同；云岭约 6.97 km、松溪约 4.36 km 是路线长度。紧凑网格和 XL/山路场景的尺寸由模型决定，左侧尺寸控件不支持对其任意缩放。</p>
+<table>
+<thead>
+<tr>
+<th>场景名称</th>
+<th>ID</th>
+<th style="text-align: right;">默认宽 × 长（m）</th>
+<th style="text-align: right;">默认巡航（m/s）</th>
+<th>场景用途 / 特点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bistro · 写实街区</td>
+<td><code>bistro_exterior</code></td>
+<td style="text-align: right;">112 × 118</td>
+<td style="text-align: right;">3</td>
+<td>带纹理的三维街区，激光扫描与碰撞使用场景的三角网格。</td>
+</tr>
+<tr>
+<td>云岭 · 高山发卡弯</td>
+<td><code>alpine_pass</code></td>
+<td style="text-align: right;">5412 × 4098</td>
+<td style="text-align: right;">11</td>
+<td>沿峡谷发卡弯爬升，穿过落石防护廊，沿山脊返回谷底。斯帕路线改编，合成高程。</td>
+</tr>
+<tr>
+<td>松溪 · 丘陵连弯</td>
+<td><code>ridge_loop</code></td>
+<td style="text-align: right;">3114 × 3344</td>
+<td style="text-align: right;">10</td>
+<td>穿越林地与起伏丘陵，连续反向弯连接坡顶与坡底。匈牙利路线改编，合成高程。</td>
+</tr>
+<tr>
+<td>P02 · 地下停车场</td>
+<td><code>garage_p02</code></td>
+<td style="text-align: right;">48.4 × 18</td>
+<td style="text-align: right;">2</td>
+<td>沿地下车道穿过两排列柱，扫描停放的车辆、吊牌和顶棚管道。</td>
+</tr>
+<tr>
+<td>W01 · 物流仓库</td>
+<td><code>warehouse_w01</code></td>
+<td style="text-align: right;">48 × 26</td>
+<td style="text-align: right;">2</td>
+<td>沿主通道扫描多层货架、托盘、纸箱和叉车，观察横向通道的遮挡变化。</td>
+</tr>
+<tr>
+<td>C03 · 集装箱货场</td>
+<td><code>freight_c03</code></td>
+<td style="text-align: right;">58 × 36</td>
+<td style="text-align: right;">2</td>
+<td>穿过露天集装箱堆场，扫描波纹箱壁、门锁和龙门吊。</td>
+</tr>
+<tr>
+<td>T04 · 廊道与架空线试验场</td>
+<td><code>gallery_t04</code></td>
+<td style="text-align: right;">160 × 44</td>
+<td style="text-align: right;">2</td>
+<td>从装卸区穿过架空线和隧道，比较重复支架、平直廊道与不对称地标的回波。</td>
+</tr>
+<tr>
+<td>XL · 城市路网 2 km</td>
+<td><code>urban_xl</code></td>
+<td style="text-align: right;">2000 × 1000</td>
+<td style="text-align: right;">10</td>
+<td>东西主干道与十一个南北路口，可沿北环路返回，或横穿南侧街区。</td>
+</tr>
+<tr>
+<td>XL · 地下车库 600 m</td>
+<td><code>garage_xl</code></td>
+<td style="text-align: right;">600 × 260</td>
+<td style="text-align: right;">4</td>
+<td>地下长车道、五条横通道与重复柱网，适合长时间室内定位。</td>
+</tr>
+<tr>
+<td>XL · 物流中心 600 m</td>
+<td><code>warehouse_xl</code></td>
+<td style="text-align: right;">600 × 260</td>
+<td style="text-align: right;">4</td>
+<td>跨库区穿行，可由多条联络通道进入北侧或南侧走廊。</td>
+</tr>
+<tr>
+<td>XL · 集装箱港 2 km</td>
+<td><code>port_xl</code></td>
+<td style="text-align: right;">2000 × 800</td>
+<td style="text-align: right;">9</td>
+<td>九条横向通路连接五条货运干道，经堆场和起重机驶向码头。</td>
+</tr>
+<tr>
+<td>XL · 长隧道 4 km</td>
+<td><code>tunnel_xl</code></td>
+<td style="text-align: right;">4000 × 120</td>
+<td style="text-align: right;">14</td>
+<td>连续穿过三段隧道与露天检修场，中心均匀段可测几何退化。</td>
+</tr>
+<tr>
+<td>大型城市 (5×5 km)</td>
+<td><code>large_city</code></td>
+<td style="text-align: right;">5000 × 5000</td>
+<td style="text-align: right;">10.5</td>
+<td>完整城市路网、商业/住宅建筑群、立交桥、路灯、绿化带与动态交通</td>
+</tr>
+<tr>
+<td>山区盘山路 (10×10 km)</td>
+<td><code>mountain_terrain</code></td>
+<td style="text-align: right;">10000 × 10000</td>
+<td style="text-align: right;">11</td>
+<td>连续起伏地形、山谷坡道、盘山公路、护栏、岩块与高海拔林木</td>
+</tr>
+<tr>
+<td>高速公路 (15 km)</td>
+<td><code>highway</code></td>
+<td style="text-align: right;">15000 × 1200</td>
+<td style="text-align: right;">22</td>
+<td>10–30 km 连续多车道、护栏、龙门标志架、桥梁段、匝道与高速车流</td>
+</tr>
+<tr>
+<td>长距离隧道 (3 km)</td>
+<td><code>tunnel</code></td>
+<td style="text-align: right;">3000 × 400</td>
+<td style="text-align: right;">12</td>
+<td>1–10 km 连续隧道、直道/缓弯/纵坡、重复衬砌结构、紧急停车带与对向车</td>
+</tr>
+<tr>
+<td>工业园区与港口 (3×3 km)</td>
+<td><code>industrial_port</code></td>
+<td style="text-align: right;">3000 × 3000</td>
+<td style="text-align: right;">8.5</td>
+<td>大型厂房、仓库、架空管廊、堆叠集装箱、龙门吊与港口运输车</td>
+</tr>
+<tr>
+<td>起伏森林环境 (2×2 km)</td>
+<td><code>forest</code></td>
+<td style="text-align: right;">2000 × 2000</td>
+<td style="text-align: right;">6.2</td>
+<td>多密度针阔叶林木、灌木、起伏自然地形、林间土路与低空无人机</td>
+</tr>
+<tr>
+<td>机场与开阔区 (4×4 km)</td>
+<td><code>airport_open</code></td>
+<td style="text-align: right;">4000 × 4000</td>
+<td style="text-align: right;">14</td>
+<td>3 km 长跑道、滑行道、停机坪、机库航站楼与极度稀疏几何特征区</td>
+</tr>
+<tr>
+<td>地下车库与室内走廊</td>
+<td><code>underground_indoor</code></td>
+<td style="text-align: right;">400 × 400</td>
+<td style="text-align: right;">4.8</td>
+<td>多层承重柱网、连接坡道、狭长走廊翼楼、房间隔断与闭环路线</td>
+</tr>
+<tr>
+<td>无人机三维空域 (3×3 km)</td>
+<td><code>uav_airspace</code></td>
+<td style="text-align: right;">3000 × 3000</td>
+<td style="text-align: right;">10</td>
+<td>高层建筑群、起伏地形、高压铁塔与架空输电线、自由三维飞行空域</td>
+</tr>
+</tbody>
+</table>
+<p>顶部快捷按钮可在成对场景间切换：Bistro↔urban_xl、T04↔tunnel_xl、P02↔garage_xl、W01↔warehouse_xl、C03↔port_xl。切换意味着重新生成场景和轨迹；正在录制或正在归档时按钮禁用。研究驾驶 HUD 的 <strong>传送起点...</strong> 按当前场景列出起点：Bistro 街口/街区返程；紧凑场景西端/东端；XL 另有中段/北侧返程；大城市有中心大道、立交桥上桥匝道/下穿通道、停车楼入口、中空隧道入口和无人机起飞点。选择推荐无人机的起点可能同时切换载体。</p>
+<h3 id="ch-world-s1-2">六个设备模型与自定义底盘</h3>
+<table>
+<thead>
+<tr>
+<th>菜单名称</th>
+<th>ID</th>
+<th style="text-align: right;">预设巡航速度 m/s</th>
+<th style="text-align: right;">地面载体光心名义高度 m</th>
+<th style="text-align: right;">质量 kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>测绘车</td>
+<td>vehicle</td>
+<td style="text-align: right;">10.5</td>
+<td style="text-align: right;">1.80</td>
+<td style="text-align: right;">1650</td>
+</tr>
+<tr>
+<td>六旋翼无人机</td>
+<td>uav</td>
+<td style="text-align: right;">9.5</td>
+<td style="text-align: right;">飞行高度随场景；14 为一般场景名义值</td>
+<td style="text-align: right;">4.5</td>
+</tr>
+<tr>
+<td>移动机器人</td>
+<td>mobile_robot</td>
+<td style="text-align: right;">2.8</td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">65</td>
+</tr>
+<tr>
+<td>手持扫描仪</td>
+<td>handheld</td>
+<td style="text-align: right;">1.4</td>
+<td style="text-align: right;">1.45</td>
+<td style="text-align: right;">70</td>
+</tr>
+<tr>
+<td>四足机器人</td>
+<td>quadruped</td>
+<td style="text-align: right;">1.8</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">36</td>
+</tr>
+<tr>
+<td>测绘背包</td>
+<td>backpack</td>
+<td style="text-align: right;">1.4</td>
+<td style="text-align: right;">1.72</td>
+<td style="text-align: right;">78</td>
+</tr>
+<tr>
+<td>自定义 · 四足底盘</td>
+<td>custom</td>
+<td style="text-align: right;">1.8</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">36</td>
+</tr>
+</tbody>
+</table>
+<p>这些是模型配置，不是现实设备性能规格，也不是强制实际速度。场景可以进一步限制初始目标速度，例如 P02/W01/C03/T04 为 2 m/s。手持与背包使用简化的运动代理，没有完整人体骨骼；四足腿部动画不等于逐脚接触求解。自定义项复用四足模型，不是新的第七套三维设备资产。</p>
+<p>在 <strong>科研 → 仿真工作台 → 左栏“载体与轨迹”</strong> 可选择 8 种轨迹：<strong>自动路径规划、闭环回环行驶、原地纯旋转、周期启停、往返折返、键盘手动驾驶、自定义控制点轨迹、外部导入 TUM 轨迹</strong>。科研轨迹控制器与体验模式的 Rapier 油门驾驶是两条运行路径；不应将设置目标巡航速度视为“实际已达到该速度”。要进行交互驾驶，使用工作台的驾驶开关或切回体验模式。</p>
+<table>
+<thead>
+<tr>
+<th>载体页控件</th>
+<th>默认 / 范围</th>
+<th>操作意义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标巡航速度</td>
+<td>场景默认；0–35 m/s，步长 0.5</td>
+<td>科研轨迹参数，不覆盖真实碰撞后的实际速度</td>
+</tr>
+<tr>
+<td>启用 6-DOF 俯仰/横滚/起伏动力学</td>
+<td>山区、森林、无人机空域默认开启，其他默认关闭</td>
+<td>开关科研轨迹的相关姿态/起伏项</td>
+</tr>
+<tr>
+<td>UAV 物理碰撞响应策略</td>
+<td><code>stop</code></td>
+<td><strong>受阻减速悬停、弹性碰撞反弹、失控坠落、碰撞中止实验</strong></td>
+</tr>
+<tr>
+<td>杆臂 X/Y/Z (m)</td>
+<td>按载体预设；输入步长 0.05</td>
+<td>光心与机体参考点间偏移，转动时参与 <code>ω×r</code> 光心速度</td>
+</tr>
+<tr>
+<td>振动幅值 (m)</td>
+<td>0；UI 0–0.1，步长 0.002</td>
+<td>安装振动幅度；基础配置频率为 18 Hz，当前页不单独编辑该频率</td>
+</tr>
+<tr>
+<td>安装角误差 Yaw (°)</td>
+<td>0；步长 0.2</td>
+<td>安装 yaw 误差参数</td>
+</tr>
+<tr>
+<td>导入 TUM 轨迹文件作为载体真值轨迹 (.txt)</td>
+<td>至少两行有效位姿</td>
+<td>设置 <code>imported_trajectory</code>，供仿真载体运动使用；这不是导入算法估计结果的入口</td>
+</tr>
+</tbody>
+</table>
+<p>三种 TUM 入口必须区分：载体页用于生成仿真运动；数据集中心用于附加参考轨迹；桥接导出页用于导入外部算法估计。使用错误入口会改变实验的含义。</p>
+<h3 id="ch-world-s1-3">世界尺寸、随机种子与后端菜单</h3>
+<p>进入 <strong>科研 → 仿真工作台 → 左栏“世界与场景”</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>控件</th>
+<th>UI 范围 / 默认</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>三维场景卡片</td>
+<td>21 个</td>
+<td>与顶部场景菜单选择同一预设</td>
+</tr>
+<tr>
+<td>宽度 X / 长度 Y (m)</td>
+<td>200–30000，步长 200</td>
+<td>程序化世界尺寸；内置网格场景禁用</td>
+</tr>
+<tr>
+<td>地形起伏幅度 (m)</td>
+<td>0–180，步长 2；山区 42、森林 12、无人机空域 18</td>
+<td>仅对启用程序化地形的场景起效；网格场景禁用</td>
+</tr>
+<tr>
+<td>随机种子 (Seed)</td>
+<td>2026；至少 1 的整数</td>
+<td>控制生成与随机观测的复现；与完整工程一起保存</td>
+</tr>
+<tr>
+<td>保存项目快照 / 恢复项目快照</td>
+<td><code>.fmcwproj.json</code></td>
+<td>保存或恢复场景、传感器、载体、对象和算法配置</td>
+</tr>
+</tbody>
+</table>
+<p><code>chunkSizeM</code> 和密度也在模型配置中，但当前世界页主要展示分块边长，没有独立的密度滑杆。可编辑输入上的 HTML 上下限是操作约束；不应将手工编辑 JSON 后写入任意值视为验证过的配置。</p>
+<p>后端菜单列出 <strong>本地 Three.js PBR + Rapier3D 物理引擎、自定义 GLTF/GLB/OBJ 三维资产世界、真实点云 Surfel 重建世界、CARLA / Unreal Engine 外部仿真桥接、NVIDIA Isaac Sim / Omniverse 桥接</strong>。目前 App 中这个菜单主要保存后端选择及显示状态；现成的桥接服务器实现的是算法 NDJSON 回放，没有 CARLA/Isaac 的世界流接口。选择外部条目或看到算法桥接健康，不等于已经连通 CARLA/Isaac 世界。OpenStreetMap/OpenDRIVE/DEM 在线瓦片入口也仅预留，不能当作现有下载按钮。</p>
+<h3 id="ch-world-s1-4">场景编辑入口</h3>
+<p>要添加、导入、选择或修改自定义物体，请按<a href="#ch-advanced">工程与场景编辑</a>中的完整流程操作。</p>
+<h3 id="ch-world-s1-5">日夜、天气与画质</h3>
+<p>体验模式顶部 <strong>白天/黄昏/夜间</strong> 循环光照；科研驾驶 HUD 直接提供 <strong>白天、黄昏、夜间</strong> 与 <strong>晴朗、阴天、雨天、大雾</strong> 按钮。默认 <code>day/clear</code>。这些 <code>environment</code> 状态进入渲染、材质和天空；当前传感器调用不读取天气状态，因此不能声称“下雨按钮”已经自动注入经过物理验证的雨雾传播误差。需要受控测量误差时，应在传感器/扰动参数中明确设置并记录。</p>
+<p>科研视口的 <strong>低画质 / 中画质 / 高画质 / 极致</strong> 默认高画质，调整显示开销；它不更改 LiDAR 的物理扫描参数。性能不够时先降低画质、减少显示层，再按实验目的减少扫描样本或使用单步；不应将渲染 FPS 等同于模拟扫描率。鼠标拖动可查看场景，选择不同相机模式会改变跟随/轨道行为；不会给载体施加运动。</p></article>
+<article class="chapter" id="ch-sensors" data-title="传感器与扫描设计" aria-labelledby="ch-sensors-title"><p class="chapter-kicker">第 5 章 · FMCW-Sim v1.0.0</p><h1 id="ch-sensors-title">传感器与扫描设计</h1><p class="lead">14 个预设、11 种扫描机制、几何采样参数、CSV 发射表，以及单回波 FMCW 频谱实验。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-sensors-s1">LiDAR 传感器设计器</a><a href="#ch-sensors-s1-1">标准操作顺序和默认传感器</a><a href="#ch-sensors-s1-2">全部 14 个预设</a><a href="#ch-sensors-s1-3">几何和采样参数：逐项说明</a><a href="#ch-sensors-s1-4">全部 11 种扫描机制</a><a href="#ch-sensors-s1-5">预览、覆盖率与 A/B 操作</a><a href="#ch-sensors-s1-6">自定义 CSV：输入一张可解释的发射表</a><a href="#ch-sensors-s1-7">JSON 配置中可用、当前无独立输入框的 LiDAR 项</a><a href="#ch-sensors-s2">单回波 FMCW 信号实验</a></nav><figure class="screenshot"><button type="button" aria-label="放大：传感器设计器：上半部分设计扫描几何与采样时序，下半部分是独立的单回波信号实验。预览颜色表示时间，不是 Doppler。"><img src="images/sensor-designer.jpg" alt="传感器设计器：上半部分设计扫描几何与采样时序，下半部分是独立的单回波信号实验。预览颜色表示时间，不是 Doppler。" loading="lazy" width="1363" height="936"></button><figcaption>传感器设计器：上半部分设计扫描几何与采样时序，下半部分是独立的单回波信号实验。预览颜色表示时间，不是 Doppler。 </figcaption></figure>
+<h2 id="ch-sensors-s1">LiDAR 传感器设计器</h2>
+<h3 id="ch-sensors-s1-1">标准操作顺序和默认传感器</h3>
+<p>点击顶部「传感器设计」，左侧先选「LiDAR Preset Selector」，再检查「Scan Mechanism Selector」和模态按钮。默认的通用主传感器是 FMCW、360° 机械旋转、16 通道 × 120 水平采样、10 Hz，垂直范围 −16° 至 +14°，量程 0.6–120 m。它不是启动即自动套用某个商业品牌预设。</p>
+<p>右侧显示单帧射线数、点率、覆盖率、帧周期；再下方是角度图、射线锥和单回波 FFT。修改几何后先看光束是否朝向预期区域，再点击「应用并返回三维仿真」，观察场景里实际命中的点。发射射线数与收到的点数不同：射线可能无命中、被 dropout/掠射损失删除；dual return 也可能产生第二个回波。</p>
+<table>
+<thead>
+<tr>
+<th>顶部按钮</th>
+<th>输入/输出</th>
+<th>使用说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>导入 JSON</td>
+<td><code>.json</code> 传感器配置</td>
+<td>接受 <code>fmcw-sim-sensor-profile/v1</code> 包装或直接 LiDAR 配置对象；缺省字段沿用当前配置。</td>
+</tr>
+<tr>
+<td>导出配置</td>
+<td><code>fmcw_sim_sensor_&lt;preset或机制&gt;.json</code></td>
+<td>保存当前 LiDAR 配置及导出时间；不包含场景、轨迹、IMU、扫描历史。</td>
+</tr>
+<tr>
+<td>复制分享链接</td>
+<td>当前应用配置 URL</td>
+<td>用于分享场景/传感器等可编码配置；不等于上传导入资产、数据集或录制历史。</td>
+</tr>
+<tr>
+<td>应用并返回三维仿真</td>
+<td>当前共享配置</td>
+<td>切回工作台并重置，生成新的 F0。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch-sensors-s1-2">全部 14 个预设</h3>
+<p>下表按“从全新默认配置应用该预设”列出几何设置。预设是补丁合并，并不把所有噪声、量化和其他参数重置；如果之前修改过，它们可能保留。再次选「自定义」也不是恢复出厂设置。商业名称带“风格/近似模型”的条目是此模拟器的参数化近似，不能作为厂商实际硬件规格或固件扫描表使用。</p>
+<table>
+<thead>
+<tr>
+<th>预设 ID / 名称</th>
+<th>模态 / 机制</th>
+<th>水平 FOV；垂直 FOV（°）</th>
+<th>通道×水平采样</th>
+<th>Hz</th>
+<th>最大量程 m</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>aeva_fmcw_style</code> · Aeva 风格 4D FMCW（近似模型）</td>
+<td>FMCW / 双向光栅</td>
+<td>120；−15 至 15</td>
+<td>24×140</td>
+<td>10</td>
+<td>200</td>
+</tr>
+<tr>
+<td><code>solid_state_fmcw</code> · 固态 4D FMCW（MEMS 李萨如）</td>
+<td>FMCW / MEMS</td>
+<td>110；−16 至 16</td>
+<td>20×120</td>
+<td>10</td>
+<td>160</td>
+</tr>
+<tr>
+<td><code>long_range_fmcw</code> · 远距高速 4D FMCW</td>
+<td>FMCW / ROI 加密</td>
+<td>90；−12 至 10</td>
+<td>24×150</td>
+<td>10</td>
+<td>260</td>
+</tr>
+<tr>
+<td><code>mech_360_16</code> · 360° 16 线</td>
+<td>ToF / 机械</td>
+<td>360；−15 至 15</td>
+<td>16×160</td>
+<td>10</td>
+<td>100</td>
+</tr>
+<tr>
+<td><code>mech_360_32</code> · 360° 32 线</td>
+<td>ToF / 机械</td>
+<td>360；−25 至 15</td>
+<td>32×180</td>
+<td>10</td>
+<td>120</td>
+</tr>
+<tr>
+<td><code>mech_360_64</code> · 360° 64 线</td>
+<td>ToF / 机械</td>
+<td>360；−24.5 至 2</td>
+<td>64×180</td>
+<td>10</td>
+<td>140</td>
+</tr>
+<tr>
+<td><code>mech_360_128</code> · 360° 128 线</td>
+<td>ToF / 机械</td>
+<td>360；−22.5 至 22.5</td>
+<td>128×128</td>
+<td>10</td>
+<td>160</td>
+</tr>
+<tr>
+<td><code>ouster_style</code> · Ouster OS1 风格（近似模型）</td>
+<td>ToF / 机械，同列同时点火</td>
+<td>360；−22.5 至 22.5</td>
+<td>32×160</td>
+<td>10</td>
+<td>120</td>
+</tr>
+<tr>
+<td><code>hesai_style</code> · Hesai 非均匀通道（近似模型）</td>
+<td>ToF / 机械，交错点火、非均匀垂直表</td>
+<td>360；−25 至 15</td>
+<td>32×160</td>
+<td>10</td>
+<td>180</td>
+</tr>
+<tr>
+<td><code>livox_avia_style</code> · Livox Avia 花瓣（近似模型）</td>
+<td>ToF / Risley</td>
+<td>70.4；−38.6 至 38.6</td>
+<td>18×140</td>
+<td>10</td>
+<td>190</td>
+</tr>
+<tr>
+<td><code>livox_mid360_style</code> · Livox MID-360（近似模型）</td>
+<td>ToF / Risley</td>
+<td>360；−7 至 52</td>
+<td>16×150</td>
+<td>10</td>
+<td>70</td>
+</tr>
+<tr>
+<td><code>uav_mapping</code> · 无人机测绘</td>
+<td>FMCW / Palmer</td>
+<td>90；−55 至 5</td>
+<td>16×120</td>
+<td>15</td>
+<td>150</td>
+</tr>
+<tr>
+<td><code>indoor_robot</code> · 室内移动机器人</td>
+<td>FMCW / 机械</td>
+<td>360；−18 至 18</td>
+<td>16×120</td>
+<td>15</td>
+<td>45</td>
+</tr>
+<tr>
+<td><code>custom</code> · 自定义传感器配置</td>
+<td>设置 FMCW，其他几何沿用当前值</td>
+<td>全新基底为 360；−16 至 14</td>
+<td>基底 16×120</td>
+<td>基底 10</td>
+<td>基底 120</td>
+</tr>
+</tbody>
+</table>
+<p>选完预设仍可用 <code>FMCW (4D Doppler)</code> 或 <code>ToF (Zero Doppler)</code> 按钮改变模态。该按钮只更新 <code>modality</code>，不会自动改成另一套扫描结构、噪声或整个厂商模型。ToF 的 <code>doppler=0</code> 是格式占位，物理上没有该测速量。</p>
+<h3 id="ch-sensors-s1-3">几何和采样参数：逐项说明</h3>
+<table>
+<thead>
+<tr>
+<th>界面名</th>
+<th>代码字段</th>
+<th>单位；默认</th>
+<th>界面范围/步长</th>
+<th>作用与使用建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H-FOV (°)</td>
+<td><code>horizontalFovDeg</code></td>
+<td>°；360</td>
+<td>10–360</td>
+<td>水平角覆盖。设计器硬限制在此范围。固定点数下缩窄视场通常增加前方角密度，代价是侧后方不可见。</td>
+</tr>
+<tr>
+<td>Frame Rate (Hz)</td>
+<td><code>scanRateHz</code></td>
+<td>Hz；10</td>
+<td>1–40</td>
+<td>扫描周期 <code>T=1/f</code>。设计器硬限制 1–40；提高帧率减少一帧内的时间跨度，但增加每秒射线预算。</td>
+</tr>
+<tr>
+<td>V-FOV Min (°)</td>
+<td><code>verticalFovMinDeg</code></td>
+<td>°；−16</td>
+<td>−80–40</td>
+<td>垂直下界。输入 0 当前会回退为 −15；要精确设置 0 可用 JSON。应保持下界小于上界。</td>
+</tr>
+<tr>
+<td>V-FOV Max (°)</td>
+<td><code>verticalFovMaxDeg</code></td>
+<td>°；14</td>
+<td>−40–80</td>
+<td>垂直上界。输入 0 当前会回退为 15。不应将界面 min/max 当作完整导入校验。</td>
+</tr>
+<tr>
+<td>Channels / Rings</td>
+<td><code>rings</code></td>
+<td>个；16</td>
+<td>1–128，整数</td>
+<td>通道/行数量；某些连续轨迹机制用它控制形状频率和总采样预算，不一定代表真实硬件独立激光器数量。</td>
+</tr>
+<tr>
+<td>Azimuth Samples</td>
+<td><code>azimuthSamples</code></td>
+<td>个；120</td>
+<td>16–512，整数</td>
+<td>角度表水平采样数；通常总射线为两者乘积。导入高密配置时引擎允许 8–2048。</td>
+</tr>
+<tr>
+<td>Firing Order</td>
+<td><code>firingOrder</code></td>
+<td>枚举；缺省 sequential</td>
+<td>Sequential / Simultaneous / Interleaved / Dual-Block</td>
+<td>顺序、同列同时、偶数通道后奇数通道、两块并行。只对使用该列内时序的机制起作用。</td>
+</tr>
+<tr>
+<td>Multi-Return</td>
+<td><code>multiReturnMode</code></td>
+<td>枚举；缺省 strongest</td>
+<td>Strongest / Last Return / Dual Return</td>
+<td>本版有近端命中和特定植被/玻璃的第二回波。<code>last</code> 与 <code>strongest</code> 当前没有独立选回波分支，不能据这两种名称宣称严格实现最强/最远峰检测。</td>
+</tr>
+<tr>
+<td>Beam Div. (mrad)</td>
+<td><code>beamDivergenceMrad</code></td>
+<td>mrad；默认字段未设置</td>
+<td>0–10；0.1</td>
+<td>增加角向散布和随距离/入射角增加的测距展宽。<strong>新基底界面显示回退 1.0，但物理引擎未设置时按 0 处理</strong>；要明确启用，请实际输入并保存一个数值。</td>
+</tr>
+<tr>
+<td>Range Quant. (m)</td>
+<td><code>rangeQuantizationM</code></td>
+<td>m；缺省 0</td>
+<td>0–0.5；0.005</td>
+<td>将正常测距回波按该间隔四舍五入；0 关闭。处理器只强制非负，未硬限制上限。</td>
+</tr>
+</tbody>
+</table>
+<p>帧预算通常为 <code>rings × azimuthSamples</code>，自定义表则为有效表行数。点率 = 单帧射线数 × 帧率。浏览器交互目标为 120,000 rays/s，超出会显示提示，但不会自动减少射线数量；例如 128×128×10 = 163,840 rays/s 会超出目标。该提示不是硬件物理上限。算法内部为了注册速度可以采样点，显示射线也可能抽样，这与传感器是否保留所有发射射线是不同层次。</p>
+<h3 id="ch-sensors-s1-4">全部 11 种扫描机制</h3>
+<table>
+<thead>
+<tr>
+<th>机制 / <code>scanMechanism</code></th>
+<th>角度与时间行为</th>
+<th>实验用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>机械旋转多线 <code>mechanical_spinning</code></td>
+<td>水平逐列扫描，垂直均匀或非均匀通道表；使用列内点火顺序和通道间隔。</td>
+<td>比较通道数、垂直表及运动畸变；360° 端点不重复发射。</td>
+</tr>
+<tr>
+<td>单向光栅 <code>raster</code></td>
+<td>每行同方向扫，行内有效扫描占 88%，12% 用作飞回时间。</td>
+<td>与双向光栅保持总射线数相同，比较时间排布而非声称它自动少 12% 点。</td>
+</tr>
+<tr>
+<td>双向往复光栅 <code>bidirectional_raster</code></td>
+<td>奇偶行反向蛇形扫，无该 12% 飞回。</td>
+<td>看相邻行在运动场景中的畸变方向。</td>
+</tr>
+<tr>
+<td>MEMS 李萨如 <code>mems_lissajous</code></td>
+<td>双轴正弦轨迹，固定关系的频率和逐帧相位变化。</td>
+<td>从单帧到多帧观察角度空洞填充。界面没有任意调两个振镜频率的控件。</td>
+</tr>
+<tr>
+<td>Risley 花瓣 <code>risley_prism</code></td>
+<td>两个反向旋转项和逐帧相位；宽视场有近全周分支。</td>
+<td>研究非重复累积覆盖，不把某张花瓣图视为实际商业固件波形。</td>
+</tr>
+<tr>
+<td>摆镜 <code>oscillating_mirror</code></td>
+<td>余弦角度往复，边缘角速度较小、点较密。</td>
+<td>在相同点预算下观察中心/边缘角密度变化。</td>
+</tr>
+<tr>
+<td>多面体镜 <code>rotating_polygon</code></td>
+<td>固定四面分段扫描，面切换含小垂直偏移。</td>
+<td>观察分段时序；四面数和偏移不是当前 GUI 可调项。</td>
+</tr>
+<tr>
+<td>圆锥/Palmer <code>conical_palmer</code></td>
+<td>圆锥/椭圆方向轨迹及径向调制，逐帧相位变化。</td>
+<td>配合向下的垂直视场检查无人机地面覆盖。</td>
+</tr>
+<tr>
+<td>面阵 Flash <code>flash_array</code></td>
+<td>二维角栅格，同帧所有 <code>timeOffset=0</code>。</td>
+<td>用作无帧内卷帘偏移的几何采样基线；不是宣称所有 FMCW 硬件支持这种面阵架构。</td>
+</tr>
+<tr>
+<td>ROI 加密 <code>adaptive_roi</code></td>
+<td>角度 CDF 非均匀变换，把同一预算集中到配置中心。</td>
+<td>比较小区域命中密度。它不运行目标检测器，也不根据场景自动追踪目标；ROI 参数需 JSON 调整。</td>
+</tr>
+<tr>
+<td>自定义 <code>custom_schedule</code></td>
+<td>逐行指定方位、俯仰、帧内时间占比和可选通道。</td>
+<td>复现实验采样表。同一表逐帧重复，名称中的非重复属性不意味着自动生成新表。</td>
+</tr>
+</tbody>
+</table>
+<p>工程中的旧 <code>scanPattern</code> 只有三项：机械、固态前向、非重复花瓣；当 <code>scanMechanism</code> 已显式设置时，后者优先。因此选择预设后再去旧「多传感器」页改「扫描模式」，图样可能不变。需要完整切换机制时使用本页「Scan Mechanism Selector」。</p>
+<h3 id="ch-sensors-s1-5">预览、覆盖率与 A/B 操作</h3>
+<p>右侧标题明确标注“颜色 = 帧内时间”。平面图横轴是方位角、纵轴是俯仰角；这里的红蓝等颜色不代表物体速度，因为尚未执行真实场景命中。默认累积 3 帧；滑条允许 1–10 帧。点击「动态扫描预览」按约 220 ms 切换预览帧索引，24 帧循环；它只是扫描图样的相位预览，不推进三维载体运动。</p>
+<p>点击「同步扫描对比 A/B」，A 使用当前传感器，B 继承相同配置但使用所选 B 机制（默认 Risley）。这样能保持 FOV、预算和其余配置相同，看机制差异。关闭后恢复射线锥展示。</p>
+<p>覆盖率把 FOV 划为 <strong>72×24 个角度格</strong>，计算被至少一条射线占据的格子比例；多帧曲线逐次累计。它不是场景表面覆盖率、距离精度、回波命中率或 SLAM 建图完整度。当前覆盖统计至少计算 5 帧：当累积滑条设 1–4 时，图像显示所选累积帧数，但覆盖摘要/曲线仍按 5 帧计算；覆盖统计起始帧固定为 0，也不跟随动画当前帧重算起点。比较时建议把累积数设为 5–10，并在图注报告角度网格和帧数。</p>
+<h3 id="ch-sensors-s1-6">自定义 CSV：输入一张可解释的发射表</h3>
+<p>先把扫描机制切为「自定义扫描轨迹」，编辑器才显示。下面是四条有效射线的最小示例：</p>
+<pre><code class="language-csv">azimuth_deg,elevation_deg,time_frac,channel
+-30,-5,0.00,0
+-10,0,0.25,1
+10,0,0.50,1
+30,5,0.75,0
+</code></pre>
+<p><code>time_frac</code> 是一帧周期的比例，不是秒；10 Hz 下 0.25 对应 0.025 s。前三列必需，第四列可选。支持逗号、分号或空白分隔，空行和 <code>#</code> 注释忽略，首行可以是文字表头。方位解析后限制在 −180° 到 180°，俯仰 −89° 到 89°，时间占比 0–1；通道取非负整数。至少需要 4 条有效射线才允许应用。无效行会被忽略并显示警告数量，应先修好再将配置作为实验依据。</p>
+<p>点击「解析并应用自定义轨迹」后，配置的 <code>presetId</code> 变成 <code>custom</code>、<code>scanMechanism</code> 变成 <code>custom_schedule</code>。该表在后续帧重复使用。若要研究逐点运动畸变，应保留非零时间跨度和 <code>enablePerPointTimestamp=true</code>；否则所有光束会变成同一帧时刻。自定义表的 <code>time_frac=1</code> 可落到帧末边界，跨端口比较时应明确这一点。</p>
+<h3 id="ch-sensors-s1-7">JSON 配置中可用、当前无独立输入框的 LiDAR 项</h3>
+<p>先导出当前传感器配置，编辑其 <code>lidarConfig</code> 字段，再导入。仅使用当前版本支持的字段。下表的“缺省”表示字段未写入配置时引擎使用的值；它和预设补丁可能不同。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>单位；默认/缺省</th>
+<th>实际作用与限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td>布尔；true</td>
+<td>false 时本次 LiDAR 返回空扫描。</td>
+</tr>
+<tr>
+<td><code>minRange</code></td>
+<td>m；0.6</td>
+<td>近距离裁剪，与 <code>maxRange</code> 一起限定求交有效距离。</td>
+</tr>
+<tr>
+<td><code>rangeNoisePerMeter</code></td>
+<td>m/m；0.0002</td>
+<td>测距标准差随距离线性增加。</td>
+</tr>
+<tr>
+<td><code>angleNoiseDeg</code></td>
+<td>°；0.02</td>
+<td>发射方位/俯仰的高斯角噪声。</td>
+</tr>
+<tr>
+<td><code>incidenceAngleDropoutDeg</code></td>
+<td>°；84</td>
+<td>掠入射损失基准；引擎按 45–89.5° 限制后结合材质系数，满足条件时以 0.72 概率丢失。</td>
+</tr>
+<tr>
+<td><code>enablePerPointTimestamp</code></td>
+<td>布尔；true</td>
+<td>决定发射表是否保留帧内时间偏移；false 时偏移全为零。时间字段仍会以帧时刻写出。</td>
+</tr>
+<tr>
+<td><code>nonUniformElevationsDeg</code></td>
+<td>° 数组；无</td>
+<td>覆盖均匀通道角表；长度与通道数不一致时按最近索引重采样，并非插值出精确商业通道表。</td>
+</tr>
+<tr>
+<td><code>interChannelOffsetUs</code></td>
+<td>µs；缺省 2</td>
+<td>对使用此参数的列式机制添加通道点火间隔；机械分支不会让列内偏移超过列周期。</td>
+</tr>
+<tr>
+<td><code>velocityQuantizationMps</code></td>
+<td>m/s；缺省 0</td>
+<td>正常 Doppler 回波的量化间隔；正数时启用，0 关闭。</td>
+</tr>
+<tr>
+<td><code>fovEdgeRolloff</code></td>
+<td>无量纲；缺省 0.15</td>
+<td>视场边缘强度衰减；输出下限 0.35，接近 360° 时忽略水平边缘项。</td>
+</tr>
+<tr>
+<td><code>phaseOffsetRad</code></td>
+<td>rad；缺省 0</td>
+<td>有相位概念的机制的扫描相位偏移；不同机制使用方式不同。</td>
+</tr>
+<tr>
+<td><code>roiCenterAzDeg</code> / <code>roiCenterElDeg</code></td>
+<td>°；缺省 0 / −1</td>
+<td>ROI 加密角度中心，非自动检测结果。</td>
+</tr>
+<tr>
+<td><code>roiHalfWidthDeg</code></td>
+<td>°；缺省 14</td>
+<td>ROI 半宽，实际至少 4。</td>
+</tr>
+<tr>
+<td><code>roiBoostFactor</code></td>
+<td>无量纲；缺省 2.2</td>
+<td>密度加密因子，实际限制 1.2–4，保持总射线预算。</td>
+</tr>
+<tr>
+<td><code>customSchedule</code></td>
+<td>对象数组</td>
+<td>每项是 <code>azimuthDeg/elevationDeg/timeOffsetFrac/channel?</code>，与 CSV 对应。</td>
+</tr>
+<tr>
+<td><code>signalModelSpec</code></td>
+<td>对象</td>
+<td>保存单回波信号模型参数；常规场景点云没有自动用每条射线运行 FFT。</td>
+</tr>
+</tbody>
+</table>
+<p>JSON 导入会将扫描频率限制为 1–60 Hz，通道限制为 1–128、水平采样限制为 8–2048；它没有对全部可选字段做完整语义验证。设计器输入框范围、导入范围和引擎范围并不完全一致。手工写高密配置后应检查预算与导出值，勿输入非有限数、未知枚举、反向垂直边界或负噪声。</p>
+<h2 id="ch-sensors-s2">单回波 FMCW 信号实验</h2>
+<p>传感器设计页最下方的标题是「信号级 FMCW 上/下调频拍频与 Radix-2 FFT 频谱（单回波模型）」。该区根据手动输入的一个距离和径向速度合成上/下调频余弦拍频、加入 AWGN、乘 Hann 窗并计算 radix-2 FFT，再从峰值解耦距离和速度。随机种子固定为 2026，便于同条件比较。</p>
+<p>它是独立教学/分析区。<code>Target R</code> 和 <code>Radial v</code> 并没有自动取工作台某辆车或当前激光命中；修改波长、带宽、chirp 时长和 SNR 只更新此区局部 <code>signalCfg</code>，<strong>目前不会写回共享 <code>lidarConfig.signalModelSpec</code>，也不会进入“导出配置”文件</strong>。关闭后再打开该页面，局部参数重新从当前 LiDAR 配置初始化。即使当前主传感器设为 ToF，该 FMCW 单回波实验仍可计算，不能据此宣称 ToF 获得了 Doppler。</p>
+<table>
+<thead>
+<tr>
+<th>界面名</th>
+<th>局部字段</th>
+<th>初始值</th>
+<th>界面范围/步长</th>
+<th>用法与限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Target R (m)</td>
+<td><code>echoRangeM</code></td>
+<td>42.5 m</td>
+<td>2–220；0.5</td>
+<td>增大距离提升距离拍频；处理器只强制最小 2，不硬截上限。</td>
+</tr>
+<tr>
+<td>Radial v (m/s)</td>
+<td><code>echoVelMps</code></td>
+<td>−11.4 m/s</td>
+<td>−40–40；0.5</td>
+<td>对比上/下拍频差；0 可正常设置。</td>
+</tr>
+<tr>
+<td>λ (nm)</td>
+<td><code>signalCfg.wavelengthNm</code></td>
+<td>默认配置 1550 nm</td>
+<td>905–1600</td>
+<td>改 Doppler 光学频移尺度。</td>
+</tr>
+<tr>
+<td>BW (GHz)</td>
+<td><code>chirpBandwidthGHz</code></td>
+<td>1.5 GHz</td>
+<td>0.2–5；0.1</td>
+<td>增大带宽增大 chirp 斜率，理想距离分辨率 <code>c/(2B)</code> 变小。</td>
+</tr>
+<tr>
+<td>Chirp T (µs)</td>
+<td><code>chirpDurationUs</code></td>
+<td>20 µs</td>
+<td>5–100；1</td>
+<td>决定斜率 B/T；与采样率/FFT 点数共同看待。</td>
+</tr>
+<tr>
+<td>SNR (dB)</td>
+<td><code>snrDb</code></td>
+<td>22 dB</td>
+<td>0–45</td>
+<td>控制加性噪声。当前输入 0 会因回退表达式变回 22；不能用界面宣称已运行 0 dB。</td>
+</tr>
+</tbody>
+</table>
+<p><code>adcSampleRateMHz=160</code> 和 <code>fftSize=512</code> 来自配置，但本页无独立输入框；如果需要改变，可先修改 LiDAR profile 并重新进入设计器，使局部实验读取它。引擎把 FFT 尺寸规范到 64–2048 的 2 的幂，采样率至少 10 MHz；不是无限精度频谱。</p>
+<p>正常符号 <code>approaching_negative</code> 下，程序取 <code>f_D=−2v_r/λ</code>，距离项 <code>f_R=2SR/c</code>，上下拍频为 <code>|f_R−f_D|</code> 与 <code>|f_R+f_D|</code>。目前的简单解耦假定 <strong><code>f_R &gt; |f_D|</code></strong>，且不能忽略 Nyquist 采样限制；超出时估计可能失真。可先固定低速度，改变距离验证峰位，再在安全范围改变速度观察峰差。不得仅根据页面出现 Est. Range/Est. Doppler 数字就判断该实验满足适用条件。</p>
+<p>右侧 <code>Chirp Slope</code>、<code>Range Beat f_R</code>、<code>Doppler Shift f_D</code> 是设定值对应的理论量；<code>Est. Range</code>、<code>Est. Doppler</code> 和 Δ 是 FFT 峰值恢复结果。底部 ΔR、Δv、Nyquist R 是此简化模型显示的推导量，不是全场景传感器实际测量精度承诺。常规点云仍采用观测级噪声模型，没有为每条场景射线合成相干接收信号，也没有完整多路径光学传播。</p></article>
+<article class="chapter" id="ch-parameters" data-title="误差、IMU 与求解器参数" aria-labelledby="ch-parameters-title"><p class="chapter-kicker">第 6 章 · FMCW-Sim v1.0.0</p><h1 id="ch-parameters-title">误差、IMU 与求解器参数</h1><p class="lead">逐项说明单位、默认值、界面范围和生效条件；把传感器误差、扫描畸变与算法去畸变分开。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-parameters-s1">观测模型、误差、运动畸变与 IMU</a><a href="#ch-parameters-s1-1">物理含义：为什么静态环境也有 Doppler</a><a href="#ch-parameters-s1-2">左侧「多传感器」的全部 LiDAR 控件</a><a href="#ch-parameters-s1-3">运动畸变与 Deskew 要分开设置</a><a href="#ch-parameters-s1-4">IMU 控件、默认值和真实实现范围</a><a href="#ch-parameters-s2">右侧「算法与参数」与「对象属性」</a><a href="#ch-parameters-s2-1">内置算法和求解器参数</a></nav><h2 id="ch-parameters-s1">观测模型、误差、运动畸变与 IMU</h2>
+<h3 id="ch-parameters-s1-1">物理含义：为什么静态环境也有 Doppler</h3>
+<p>正常符号下的真实径向速度按下式计算：</p>
+<p>$$v_r=\hat{\mathbf d}<em>W^{\mathsf T}\left(\mathbf v</em>{\mathrm{hit},W}-\mathbf v_{\mathrm{sensor},W}\right).$$</p>
+<p>其中视线单位向量从光心指向命中点。刚体目标的命中点速度包括线速度和角速度的杠杆臂项；传感器使用光心速度，而非只取车体质心速度。选择反向符号时输出整体乘 −1。这个数值只是一条视线投影，单个点无法给出目标任意方向的三维速度。</p>
+<p>正常 FMCW 回波先加入 Doppler 零偏与高斯噪声，再折叠到速度模糊区间，最后按配置量化。默认模糊上限为 0，表示关闭；如果设 <code>vMax=5 m/s</code>，正常测量的 7 m/s 会折到 −3 m/s。这个折叠改变观测值；±6 m/s 的显示色域只改变颜色，二者不得混淆。</p>
+<p>ToF 模态不生成 Doppler 测量，输出结构中的零仅为占位。辅助 ToF 点用 <code>sensorId='tof_aux'</code> 标记；主 FMCW 用 <code>fmcw_main</code>。判断能否运行依赖 Doppler 的算法时，应看模态/流标识与数据契约，而不是检查是否存在一个数值为 0 的 <code>doppler</code> 字段。</p>
+<h3 id="ch-parameters-s1-2">左侧「多传感器」的全部 LiDAR 控件</h3>
+<p>该页适合快速调噪声和模糊参数；完整扫描机制和 FOV 请去传感器设计器。这里与设计器共用同一份 <code>lidarConfig</code>，不是第二台主雷达。</p>
+<table>
+<thead>
+<tr>
+<th>界面名称</th>
+<th>字段</th>
+<th>默认；单位</th>
+<th>界面范围/步长</th>
+<th>调整后应观察什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>扫描模式</td>
+<td><code>scanPattern</code></td>
+<td><code>mechanical_360</code></td>
+<td>机械 / 固态前向 / 非重复花瓣</td>
+<td>仅旧机制映射；显式 <code>scanMechanism</code> 优先。</td>
+</tr>
+<tr>
+<td>Doppler 符号约定</td>
+<td><code>dopplerSignConvention</code></td>
+<td><code>approaching_negative</code></td>
+<td>接近为负 / 接近为正</td>
+<td>导出数据和色标物理方向；切换后重置并保留标定约定。</td>
+</tr>
+<tr>
+<td>线数 Rings</td>
+<td><code>rings</code></td>
+<td>16</td>
+<td>4–64</td>
+<td>回波垂直覆盖与求解约束；比设计器范围窄。</td>
+</tr>
+<tr>
+<td>水平采样数</td>
+<td><code>azimuthSamples</code></td>
+<td>120</td>
+<td>36–240；12</td>
+<td>方位分辨率和计算量。</td>
+</tr>
+<tr>
+<td>最大量程 (m)</td>
+<td><code>maxRange</code></td>
+<td>120 m</td>
+<td>20–300；10</td>
+<td>远处几何是否有返回；不是保证所有物体在该距离都可见。</td>
+</tr>
+<tr>
+<td>扫描频率 (Hz)</td>
+<td><code>scanRateHz</code></td>
+<td>10 Hz</td>
+<td>5–20</td>
+<td>每帧时间跨度与每秒计算量；不得在一段已统计轨迹中途改变。</td>
+</tr>
+<tr>
+<td>测距噪声 σ_r (m)</td>
+<td><code>rangeNoiseStd</code></td>
+<td>0.025 m</td>
+<td>≥0；0.01</td>
+<td>距离散布、几何残差和地图厚度。</td>
+</tr>
+<tr>
+<td>测速噪声 σ_v (m/s)</td>
+<td><code>dopplerNoiseStd</code></td>
+<td>0.04 m/s</td>
+<td>≥0；0.01</td>
+<td>Doppler 速度估计的稳定性、残差与动态误检。</td>
+</tr>
+<tr>
+<td>Doppler 零偏 (m/s)</td>
+<td><code>dopplerBiasMps</code></td>
+<td>0 m/s</td>
+<td>无界面上下限；0.05</td>
+<td>系统性偏移；和随机噪声不同，不会靠平均自然消失。</td>
+</tr>
+<tr>
+<td>速度模糊上限 (0=关)</td>
+<td><code>maxUnambiguousVelMps</code></td>
+<td>0 m/s</td>
+<td>≥0；2</td>
+<td>正常测量按宽度 2×上限折返；小于实际径向速度时会出现符号折叠。</td>
+</tr>
+<tr>
+<td>异常值比例</td>
+<td><code>outlierRate</code></td>
+<td>0.01</td>
+<td>0–0.5；0.01</td>
+<td>命中后注入异常距离和速度，测试鲁棒性。</td>
+</tr>
+<tr>
+<td>缺失率 Dropout</td>
+<td><code>dropoutRate</code></td>
+<td>0.02</td>
+<td>0–0.8；0.02</td>
+<td>射线进入求交前随机缺失；增加它会减少约束。</td>
+</tr>
+<tr>
+<td>运动畸变 + 逐点 ns 时间戳</td>
+<td><code>enableMotionDistortion</code></td>
+<td>true</td>
+<td>开/关</td>
+<td>实际只开关逐射线位姿变化；<code>enablePerPointTimestamp</code> 是另一个字段，当前没有独立复选框。</td>
+</tr>
+<tr>
+<td>启用辅助普通 ToF LiDAR (无 Doppler)</td>
+<td><code>enableSecondaryTofLidar</code></td>
+<td>false</td>
+<td>开/关</td>
+<td>在同一扫描数组追加 48 方向稀疏近水平检查环，零 Doppler、帧起点时刻，最大求交距离为主量程的 0.7 倍；不是双雷达弹窗里的完整 B 设备。</td>
+</tr>
+</tbody>
+</table>
+<p>测距正常标准差还叠加 <code>rangeNoisePerMeter × range</code> 和光束脚印展宽。默认 0.025 m 因而不是所有距离都相同的最终噪声。Doppler 标准差也随入射角增加，最多按公式中的 1.25 系数放大。回波强度结合 905/1550 nm 材质反射率、对象反射率、入射角、距离衰减和 FOV 边缘项，再加入强度噪声；视觉纹理亮不代表该波长高反射率。</p>
+<p><code>outlierRate</code> 的异常分支在正常噪声/折叠/量化后覆盖数值：距离从指定随机区间重新选取，Doppler 为真实值加 −12 至 +12 m/s 均匀扰动。异常分支没有再次应用速度折叠和量化。因此即使开启模糊上限，异常点也可能超出它；如果做严格的模糊边界实验，先把异常值比例设 0。</p>
+<p>Dual Return 当前只对植被或玻璃类命中尝试在更远处找第二交点，第二回波具有自己的 Doppler 和距离噪声。它不模拟完整多径干涉、相干多峰峰值检测或所有材质的穿透机制。关闭随机 dropout 也不会关闭因入射角导致的损失。</p>
+<h3 id="ch-parameters-s1-3">运动畸变与 Deskew 要分开设置</h3>
+<p>传感器的 <code>enableMotionDistortion</code> 决定是否在每束激光真实发射时刻更新平台和目标位姿；算法的 <code>enableDeskew</code> 决定是否使用估计的速度/角速度把测点补偿到帧起点。前者控制输入是否带畸变，后者控制算法是否补偿。</p>
+<p>一个清晰的两组比较是：相同场景、相同种子、同一份带逐点时间的扫描，分别关闭和开启算法 Deskew。两组实验应保持传感器畸变设置一致，仅改变算法 Deskew 状态。批量消融模板保持观测序列一致，适合这一类比较。</p>
+<p>默认扫描求交模式为逐射线 <code>per_ray</code>。底层 API 还支持显式 <code>time_slices</code> 近似（2–4096 个时间片），并记录最大时间量化误差；当前普通 GUI 没有这个下拉项。物理驾驶路径在扫描周期内按给定刚体状态做常转动外推，轨迹模式按轨迹控制器求各时刻状态。独立点时间写为秒和十进制字符串纳秒；纳秒字段是时间表示精度，不代表模拟器真的每纳秒积分。</p>
+<h3 id="ch-parameters-s1-4">IMU 控件、默认值和真实实现范围</h3>
+<table>
+<thead>
+<tr>
+<th>界面名称</th>
+<th>字段</th>
+<th>默认；单位</th>
+<th>界面范围/步长</th>
+<th>实际作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>多 IMU 惯导仿真</td>
+<td><code>imuConfig.enabled</code></td>
+<td>true</td>
+<td>开/关</td>
+<td>关闭后不生成 IMU 样本。</td>
+</tr>
+<tr>
+<td>频率 (Hz)</td>
+<td><code>rateHz</code></td>
+<td>100 Hz</td>
+<td>50–500；50</td>
+<td>引擎最低按 20 Hz 计算，再将扫描区间样本数取整均分；实际时刻请读导出。</td>
+</tr>
+<tr>
+<td>同步偏移 Δt (s)</td>
+<td><code>timeOffsetSec</code></td>
+<td>0 s</td>
+<td>无上下限；0.002</td>
+<td>轨迹生成路径在标记时间 t 采样 <code>max(0,t+Δt)</code> 的真实状态，模拟时间不同步；标记时间仍为 t。</td>
+</tr>
+<tr>
+<td>陀螺噪声 (rad/s)</td>
+<td><code>gyroNoiseStd</code></td>
+<td>0.004 rad/s</td>
+<td>无上下限；0.001</td>
+<td>每轴加性高斯噪声标准差；研究配置应非负。</td>
+</tr>
+<tr>
+<td>尺度误差 (ppm)</td>
+<td><code>accelScaleErrorPpm</code></td>
+<td>250 ppm</td>
+<td>无上下限；100</td>
+<td><strong>只改加速度计比例误差</strong>；陀螺比例误差另有字段，不共用此控件。</td>
+</tr>
+<tr>
+<td>启用双 IMU 冗余流 (imu_aux)</td>
+<td><code>enableSecondaryImu</code></td>
+<td>false</td>
+<td>开/关</td>
+<td>轨迹生成中每隔一个主样本输出一个辅助样本，辅助噪声为主标准差×1.4；不是两台完全独立同频同参数设备。</td>
+</tr>
+</tbody>
+</table>
+<p>IMU 配置由模拟器实例持有，修改后请重置。轨迹模式实现噪声、初始偏置、按 <code>sqrt(dt)</code> 缩放的偏置随机游走、ppm 比例误差、外参旋转和向心加速度杠杆臂项。加速度字段是 IMU 比力模型输出，不能直接把它当作世界坐标车辆线加速度。默认静止时也会有重力对应项。</p>
+<p><strong>物理驾驶路径限制。</strong> <code>generateSamplesFromPhysicsState()</code> 使用当前物理状态生成扫描区间样本，目前没有应用 <code>timeOffsetSec</code>，也没有生成 <code>imu_aux</code> 分支。因此验证时间同步误差或双 IMU 时，使用科研轨迹生成/批量实验，并查看实际导出的流；不得只勾选开关后就声称驾驶数据含两路 IMU。它也不是对扫描周期内每个 IMU 时刻重新运行完整物理场景。</p>
+<table>
+<thead>
+<tr>
+<th>工程 JSON 中的 IMU 字段</th>
+<th>单位；默认值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accelNoiseStd</code></td>
+<td>m/s²；0.06</td>
+<td>加速度计逐轴高斯噪声。</td>
+</tr>
+<tr>
+<td><code>accelBiasInit</code></td>
+<td>m/s²；<code>{x:0.02,y:-0.015,z:0.03}</code></td>
+<td>重置时初始加速度偏置。</td>
+</tr>
+<tr>
+<td><code>gyroBiasInit</code></td>
+<td>rad/s；<code>{x:0.001,y:-0.001,z:0.0015}</code></td>
+<td>重置时初始陀螺偏置。</td>
+</tr>
+<tr>
+<td><code>accelBiasWalkStd</code></td>
+<td>加速度偏置随机游走系数；0.002</td>
+<td>每步增量标准差为系数×√dt。</td>
+</tr>
+<tr>
+<td><code>gyroBiasWalkStd</code></td>
+<td>陀螺偏置随机游走系数；0.0002</td>
+<td>每步增量标准差为系数×√dt。</td>
+</tr>
+<tr>
+<td><code>gyroScaleErrorPpm</code></td>
+<td>ppm；150</td>
+<td>陀螺尺度因子 <code>1 + ppm×10⁻⁶</code>。</td>
+</tr>
+<tr>
+<td><code>extrinsicTranslation</code></td>
+<td>m；<code>{x:0.15,y:0,z:-0.35}</code></td>
+<td>标定 <code>extrinsicLidarInImu.position</code>，即 LiDAR 在 IMU 中的平移。</td>
+</tr>
+<tr>
+<td><code>extrinsicRotationDeg</code></td>
+<td>°；<code>{x:0,y:0,z:0}</code></td>
+<td>roll/pitch/yaw 转换为外参四元数。</td>
+</tr>
+</tbody>
+</table>
+<p>这些项目属于工程的 <code>imuConfig</code>，不是传感器设计器导出的 LiDAR profile。保存工程、编辑对应 JSON 后再加载；不应将 IMU 字段塞进 <code>lidarConfig</code> 期待生效。名义标定的 <code>nominalTimeOffsetSec</code> 当前输出 0，故轨迹路径的非零真实偏移是一个未在标定中补偿的误差条件。</p>
+<h2 id="ch-parameters-s2">右侧「算法与参数」与「对象属性」</h2>
+<h3 id="ch-parameters-s2-1">内置算法和求解器参数</h3>
+<p>右侧快速选择器和「算法与参数」只切换内置 TypeScript 参考实现；三个外部真实上游算法通过算法中心/本地适配器运行，不能将它们与这里的简化算法名称混同。内置 7 项包括点到点 ICP、点到平面 ICP、Doppler 自运动、几何与 Doppler 联合、Doppler 动态剔除、Reference Doppler–IMU 和带回环的子图 PGO。外部接入操作见算法集成章节。</p>
+<p>以下控件始终显示，但不表示每个算法都会使用所有字段。比如纯几何 ICP 不会因为把 Doppler 权重调高就变成 Doppler 算法；回环半径对不含回环检测的算法没有作用。</p>
+<table>
+<thead>
+<tr>
+<th>界面名称</th>
+<th>字段</th>
+<th>默认</th>
+<th>界面范围/步长</th>
+<th>实际用途/限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>最大迭代次数</td>
+<td><code>maxIterations</code></td>
+<td>15</td>
+<td>2–40</td>
+<td>ICP/联合非线性优化迭代预算；Doppler 速度内部 IRLS 自有 12 次上限，不由此统一控制。</td>
+</tr>
+<tr>
+<td>体素分辨率 (m)</td>
+<td><code>voxelSize</code></td>
+<td>0.75 m</td>
+<td>0.1–3；0.1</td>
+<td>几何搜索/局部地图体素；过大会损失结构，过小增加负担且可能缺邻域。</td>
+</tr>
+<tr>
+<td>Doppler 因子权重</td>
+<td><code>dopplerWeight</code></td>
+<td>2.4</td>
+<td>0–20；0.2</td>
+<td>联合优化的 Doppler 残差权重。联合求解器实际至少使用 0.1，因此输入 0 不是可靠的“完全去掉 Doppler”；应选纯几何算法做无 Doppler 对照。</td>
+</tr>
+<tr>
+<td>动态剔除阈值 (m/s)</td>
+<td><code>dynamicThreshold</code></td>
+<td>0.65 m/s</td>
+<td>0.1–5；0.1</td>
+<td>静态模型绝对 Doppler 残差超过阈值判为动态/剔除；Doppler 鲁棒速度路径内部至少为 0.15。</td>
+</tr>
+<tr>
+<td>IMU 先验权重</td>
+<td><code>imuPriorWeight</code></td>
+<td>1.5</td>
+<td>0–10；0.1</td>
+<td>对使用 IMU 先验的算法起作用。实现中旋转和位移项各有固定倍数，不是通用概率协方差直接值。</td>
+</tr>
+<tr>
+<td>回环半径 (m)</td>
+<td><code>loopClosureRadius</code></td>
+<td>6 m</td>
+<td>1–25；0.5</td>
+<td>子图回环候选的空间搜索半径；满足半径不保证通过验证或触发修正。</td>
+</tr>
+<tr>
+<td>启用逐点时间运动去畸变 (Deskew)</td>
+<td><code>enableDeskew</code></td>
+<td>true</td>
+<td>开/关</td>
+<td>使用逐点时间和估计运动补偿；对实际调用 Deskew 的算法有效，不为纯 ICP 增加 IMU 输入。</td>
+</tr>
+</tbody>
+</table>
+<p>修改后点击重置，再从相同种子重新运行。其余已实现但此页无输入框的默认求解器字段是：<code>maxCorrespondenceDist=1.8 m</code>、<code>huberDeltaGeom=0.25</code>、<code>huberDeltaDoppler=0.25</code>、<code>submapKeyframes=14</code>、<code>loopMinFrameGap=35</code>。<code>huberDeltaGeom</code> 对几何残差使用，<code>huberDeltaDoppler</code> 对速度残差使用，不应因两者数值相同就认为单位相同。可在完整工程配置中保存/修改它们。</p></article>
+<article class="chapter" id="ch-recording" data-title="录制、保存与恢复" aria-labelledby="ch-recording-title"><p class="chapter-kicker">第 7 章 · FMCW-Sim v1.0.0</p><h1 id="ch-recording-title">录制、保存与恢复</h1><p class="lead">从开始采集到下载完整序列，说明每种文件保存什么、数据在哪里、怎样恢复。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-recording-s1">采集、保存、恢复与工程分享</a><a href="#ch-recording-s1-1">一次完整录制的生命周期</a><a href="#ch-recording-s1-2">保存菜单中的每种文件</a><a href="#ch-recording-s1-3">浏览器存储与恢复</a><a href="#ch-recording-s1-4">工程快照与分享链接</a><a href="#ch-recording-s2">保存方式与数据范围</a><a href="#ch-recording-s2-1">保存并恢复工程</a><a href="#ch-recording-s2-2">分享链接的范围</a></nav><figure class="screenshot"><button type="button" aria-label="放大：停止采集后的保存菜单：17 帧、30,675 点。完整序列下载与单帧、地图、轨迹、工程快照分别提供。"><img src="images/save-recording.jpg" alt="停止采集后的保存菜单：17 帧、30,675 点。完整序列下载与单帧、地图、轨迹、工程快照分别提供。" loading="lazy" width="1363" height="936"></button><figcaption>停止采集后的保存菜单：17 帧、30,675 点。完整序列下载与单帧、地图、轨迹、工程快照分别提供。 </figcaption></figure>
+<h2 id="ch-recording-s1">采集、保存、恢复与工程分享</h2>
+<h3 id="ch-recording-s1-1">一次完整录制的生命周期</h3>
+<p><strong>采集 → 驾驶/巡航 → 停止并归档 → 检查本地保存状态 → 下载完整序列 → 恢复检查</strong> 是推荐流程。</p>
+<p>开始采集后，系统另外维护全量录制缓冲，不只保留视口的短历史。每 16 帧把一批点云、IMU 和目录中的已落盘帧数原子写入 IndexedDB；正常停止后保存剩余帧并计算 SHA-256 内容清单。录制中关闭/刷新页面时可恢复已提交批次，未提交的内存尾部不在恢复范围内。若自动保存失败，数据仍可能在当前页面内存，提示会要求停止录制并下载备份。</p>
+<p>录制期间切场景、切载体、载体重置、传送、算法切换与部分配置操作受限。先停止并等待保存完成，再改变这些条件。切换体验/科研模式会先结束当前录制。录制数增加代表获取了扫描帧；单纯点“运行”并不等于已经创建了一份完整录制。</p>
+<h3 id="ch-recording-s1-2">保存菜单中的每种文件</h3>
+<table>
+<thead>
+<tr>
+<th>按钮</th>
+<th>保存范围</th>
+<th>适合用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>保存完整 4D 序列数据集 (.fmcw4d.json · N帧)</strong></td>
+<td>完整序列、点字段、IMU、可用参考与原估计、名义标定、录制配置和完整性信息</td>
+<td>备份、回放、上游算法输入；首选格式</td>
+</tr>
+<tr>
+<td><strong>当前点云 .PCD</strong></td>
+<td>当前一个扫描帧</td>
+<td>点云工具查看；不是整段序列</td>
+</tr>
+<tr>
+<td><strong>当前点云 .CSV</strong></td>
+<td>当前帧的可读观测列</td>
+<td>表格检查、脚本处理</td>
+</tr>
+<tr>
+<td><strong>累积建图 .PCD</strong></td>
+<td>当前浏览器内置算法的累积地图</td>
+<td>查看该次内置估计地图；不是外部上游 PLY</td>
+</tr>
+<tr>
+<td><strong>轨迹 GT/SLAM .TUM</strong></td>
+<td>分别下载有参考的帧与原有估计帧的轨迹</td>
+<td>时间戳轨迹分析；浏览器可能询问是否允许多文件下载</td>
+</tr>
+<tr>
+<td><strong>IMU 惯导 .CSV</strong></td>
+<td>导出所选录制的 IMU 序列</td>
+<td>IMU 分析或关联</td>
+</tr>
+<tr>
+<td><strong>工程快照 .JSON</strong></td>
+<td><code>.fmcwproj.json</code>，配置快照</td>
+<td>重建实验配置；不含录制观测序列</td>
+</tr>
+<tr>
+<td><strong>打开科研数据集中心管理已录数据</strong></td>
+<td>跳转界面</td>
+<td>恢复、导入、下载与回放</td>
+</tr>
+</tbody>
+</table>
+<p>保存菜单优先使用当前正在录制的完整快照或最近一次完成的录制；没有完整录制时可导出当前保留的运行历史。因此应检查“可导出帧”是否就是希望备份的长度。科研 <strong>桥接导出</strong> 中的标准单帧、IMU、GT/估计按钮使用工作台当前 <code>recordedFrames</code>；需要保证完整长度时使用数据集中心的 <strong>下载完整序列</strong>。</p>
+<h3 id="ch-recording-s1-3">浏览器存储与恢复</h3>
+<ol>
+<li>点击 <strong>科研 → 数据集</strong>，找到 <strong>此浏览器已保存</strong>。</li>
+<li>查看状态：<strong>完整保存</strong>，或 <strong>未结束录制：已落盘部分可恢复</strong>。录制正在进行的条目显示的只是已落盘帧。</li>
+<li>点击 <strong>打开 / 恢复</strong>，系统才加载点云并校验存储哈希；启动页面时只读目录，不会自动把所有大数据集放入内存。</li>
+<li>在 <strong>已加载数据集</strong> 列表点选条目。检查它是 <strong>已保存到此浏览器</strong>，还是 <strong>内存版本 · 请保存或下载</strong>。</li>
+<li>对当前条目可点 <strong>保存到此浏览器</strong> 或 <strong>下载完整序列 (N 帧)</strong>；需要删除时使用 <strong>删除本地记录 / 删除数据集</strong>。删除会移除目录及对应存储帧；已下载到磁盘的文件不受影响。</li>
+</ol>
+<p>“浏览器本地”按网址的 origin 与浏览器配置隔离，<code>localhost:3000</code> 和 <code>127.0.0.1:3000</code> 就是不同来源，更换端口、浏览器或 profile 也不能直接看见原来的记录。清理网站数据、隐私模式或浏览器空间回收都可能丢失记录。<strong>申请长期保留</strong> 只是向浏览器请求更持久的配额策略，界面以实际批准结果为准；它不是磁盘备份。配额条包括本网站全部存储，不是本机剩余硬盘空间。</p>
+<h3 id="ch-recording-s1-4">工程快照与分享链接</h3>
+<p>在 <strong>分享</strong> 菜单点击 <strong>复制可复现分享链接 (#share=...)</strong>，链接保存场景、seed、时段、天气、载体、轨迹类型、目标速度、算法 ID、部分雷达扫描字段和盲驾状态。它不包含录制点云、IMU、全部高级噪声参数或导入的外部资源；需要完整配置用 <strong>导出工程 JSON</strong>，需要数据用 <code>.fmcw4d.json</code>。</p>
+<p><code>.fmcwproj.json</code> v2.1 包含实验模式、场景与尺寸、环境、自定义对象、载体/雷达/IMU 配置、第二雷达、算法 ID 与参数。恢复它会重建场景并重置模拟，不是继续保存时的运行帧。<strong>导入工程 JSON / 恢复项目快照</strong> 才是工程文件入口；数据集中心不接受项目文件作为观测序列。</p>
+<h2 id="ch-recording-s2">保存方式与数据范围</h2>
+<p><strong>分享链接、工程快照、观测序列和截图保存的是不同内容。</strong> 要复现算法输入，应保存完整观测序列；要继续修改场景配置，应另存工程快照。</p>
+<table>
+<thead>
+<tr>
+<th>使用目的</th>
+<th>应使用的入口与产物</th>
+<th>能保留的主要内容</th>
+<th>不会保留的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>共享基本场景与雷达配置</td>
+<td>顶部“分享”；驾驶界面“分享 → 复制可复现分享链接”</td>
+<td>场景、种子、载体类型、轨迹模式、目标速度、主雷达的部分扫描参数、光照、天气、算法 ID、是否隐藏场景</td>
+<td>当前车辆位姿、已行驶轨迹、观测帧、编辑对象、完整噪声/标定参数、IMU、自定义扫描表、当前镜头与全部图层</td>
+</tr>
+<tr>
+<td>保存后继续调整自己的工程</td>
+<td>“保存项目快照”或“导出工程 JSON”；文件扩展名 <code>.fmcwproj.json</code></td>
+<td>工程配置、主/次雷达配置、IMU、载体与轨迹配置、自定义对象字段、算法与参数、环境、世界尺度和种子</td>
+<td>已录观测、求解器内部状态、完整纹理资源包、当前物理状态、桥接令牌</td>
+</tr>
+<tr>
+<td>给算法重新运行完全相同的观测</td>
+<td>“采集/录制序列 → 停止”，然后下载完整 <code>.fmcw4d.json</code></td>
+<td>逐帧观测、时间、校准信息，以及档案内明确分离的参考字段</td>
+<td>用工程文件代替序列不能补回这些观测</td>
+</tr>
+<tr>
+<td>留存某个时刻的画面</td>
+<td>视口“PNG”或浏览器整页截图</td>
+<td>当时可见画面</td>
+<td>原始点数据、逐点时间、真实速度数组、算法可执行输入</td>
+</tr>
+<tr>
+<td>留存专用运动捕获页的五种扫描与运动证据</td>
+<td>“Export motion + points” → <code>FMCW-Sim-motion-fN.json</code></td>
+<td>运动帧、同帧五种扫描、配置、物体状态、点级参考与数值统计</td>
+<td>它不是数据集中心的标准 <code>.fmcw4d.json</code> 文件，不得仅改后缀后交给序列导入器</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch-recording-s2-1">保存并恢复工程</h3>
+<ol>
+<li>若正在录制，先停止录制并导出完整序列。</li>
+<li>在科研界面进入“仿真工作台”，打开左侧“世界与场景”，滚动到“保存项目快照”。驾驶界面也可以从“分享 → 导出工程 JSON”或“保存 → 工程快照 .JSON”保存。</li>
+<li>浏览器请求下载 <code>fmcw_studio_场景_seed种子.fmcwproj.json</code>。</li>
+<li>恢复时，在“世界与场景 → 恢复项目快照”或驾驶界面“分享 → 导入工程 JSON”选择该文件。</li>
+<li>检查场景、主雷达、载体和对象树，再开始新的运行。恢复会重新建立仿真和轨迹，不会接着旧录制的最后一帧继续。</li>
+</ol>
+<p>快照当前写出 schema <code>2.1</code>。其中虽记录了 <code>appMode</code>，恢复函数没有根据它切换“驾驶/科研”界面；恢复后仍应检查当前所在界面。侧栏大小、双雷达小窗是否打开、镜头、图层和桥接连接状态也不属于完整恢复范围。</p>
+<p><strong>外部模型要单独保留原文件。</strong> 快照中会写入自定义对象及网格字段，但当前 JSON 解析没有恢复 <code>Float32Array</code>/<code>Uint32Array</code> 网格缓冲，也不会打包 GLB/GLTF 的材质与纹理缓存。跨会话恢复自导模型、桥梁或隧道资产时，不能保证几何与外观完整还原。保留原模型，在新会话重新导入并检查后再采集。</p>
+<h3 id="ch-recording-s2-2">分享链接的范围</h3>
+<p>链接使用 <code>#share=...</code> 携带 JSON 编码的配置，没有把完整工程或点云上传成云端项目。接收者仍需能够访问链接指向的同一网页版本和场景资源。</p>
+<p>分享中实际保存的主雷达字段是：预设 ID、FMCW/ToF 类型、扫描机制与模式、扫描率、通道数、每通道采样数、水平视场、上下垂直视场和最大量程。完整噪声参数、外参、逐点时序开关、自定义 CSV 扫描表并不在其中。因此，两个相同的分享链接不等于两份逐点完全一致的观测档案。</p>
+<p>点击后应检查浏览器是否允许复制。若没有得到可用剪贴板内容，可以从地址栏复制已经更新的 <code>#share</code> 地址。分享 URL 由当前网站的域名和路径构成，不包含语言、<code>capture=motion</code> 等查询参数；这些特殊入口应直接分享完整入口地址。</p></article>
+<article class="chapter" id="ch-datasets" data-title="数据导入与模式 A–D" aria-labelledby="ch-datasets-title"><p class="chapter-kicker">第 8 章 · FMCW-Sim v1.0.0</p><h1 id="ch-datasets-title">数据导入与模式 A–D</h1><p class="lead">核验字段和时间，关联 IMU 与参考轨迹，制作扰动副本，或重建环境后重新扫描。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-datasets-s1">导入数据、字段映射、扰动与重建</a><a href="#ch-datasets-s1-1">选择正确的导入文件</a><a href="#ch-datasets-s1-2">字段映射与坐标转换</a><a href="#ch-datasets-s1-3">关联 IMU 与参考轨迹</a><a href="#ch-datasets-s1-4">模式 B：生成扰动副本再启动</a><a href="#ch-datasets-s1-5">模式 C / D：先重建，再重扫描</a></nav><figure class="screenshot"><button type="button" aria-label="放大：数据集中心：选中完整归档后核对帧数、点数、Doppler、IMU 和参考质量，再启动对应模式。"><img src="images/dataset-center.jpg" alt="数据集中心：选中完整归档后核对帧数、点数、Doppler、IMU 和参考质量，再启动对应模式。" loading="lazy" width="1363" height="936"></button><figcaption>数据集中心：选中完整归档后核对帧数、点数、Doppler、IMU 和参考质量，再启动对应模式。 </figcaption></figure>
+<h2 id="ch-datasets-s1">导入数据、字段映射、扰动与重建</h2>
+<h3 id="ch-datasets-s1-1">选择正确的导入文件</h3>
+<p>数据集中心点击 <strong>导入完整序列 / 点云 / IMU / TUM</strong>。一次选择一个文件，界面随后显示解析/校验结果。完整原生 JSON v2 的哈希、帧数和有限数值检查通过后才加入数据集；相同 ID 但不同内容会作为“导入副本”处理，避免覆盖本地不同记录。</p>
+<table>
+<thead>
+<tr>
+<th>格式</th>
+<th>实际支持</th>
+<th>输入注意点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.fmcw4d.json</code></td>
+<td>原生 v2、旧 v1 完整序列</td>
+<td>记录可有 IMU、标定、参考与估计；v1 已丢失的精度和字段不能恢复</td>
+</tr>
+<tr>
+<td><code>.fmcwbin</code></td>
+<td>带原生文件头的一个扫描</td>
+<td>16 B 文件头、40 B/点、小端；精确保留 int64 纳秒，不含 IMU/标定/位姿</td>
+</tr>
+<tr>
+<td><code>.bin</code></td>
+<td>无文件头 float32 点记录，4/5/6 列</td>
+<td>若检测到 FMCW 文件头则转原生解码；否则必须先选正确 stride</td>
+</tr>
+<tr>
+<td><code>.pcd</code></td>
+<td>ASCII PCD</td>
+<td>不支持 binary/compressed PCD</td>
+</tr>
+<tr>
+<td><code>.ply</code></td>
+<td>ASCII PLY</td>
+<td>一个扫描，按 properties 判断可用字段；外部算法生成的 binary PLY 不是此浏览器导入口的直接支持格式</td>
+</tr>
+<tr>
+<td>点云 <code>.csv</code></td>
+<td>表头识别或默认列位</td>
+<td>单帧导入，不能仅靠 CSV 中 frame 列自动创建完整多帧序列</td>
+</tr>
+<tr>
+<td>IMU <code>.csv</code></td>
+<td>导出列名或旧 7 列数值</td>
+<td>先选择要挂载的点云序列；文件名含 imu 或使用受支持的 IMU 表头</td>
+</tr>
+<tr>
+<td><code>.tum</code> / <code>.txt</code></td>
+<td><code>timestamp tx ty tz qx qy qz qw</code></td>
+<td>数据集中心把它当参考轨迹；算法估计要走桥接页入口</td>
+</tr>
+<tr>
+<td><code>.bag</code> / <code>.db3</code> / <code>.mcap</code></td>
+<td>浏览器不直接支持</td>
+<td>需要自己的本地转换器；仓库 ROS2 reader skeleton 不是完成的转换器</td>
+</tr>
+</tbody>
+</table>
+<p>两项 <strong>生成合成地库演示 (45帧)</strong> 和 <strong>生成合成都市演示 (45帧)</strong> 生成的是合成演示，内部旧 ID 中的 <code>fmcw_lio_sample</code> / <code>boreas_rt_sample</code> 不代表下载了真实 FMCW-LIO/Boreas 数据。</p>
+<h3 id="ch-datasets-s1-2">字段映射与坐标转换</h3>
+<p>导入前在 <strong>字段映射与坐标系转换 (CSV / BIN)</strong> 选择：</p>
+<table>
+<thead>
+<tr>
+<th>控件</th>
+<th>默认</th>
+<th>可选值与作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>坐标系转换</td>
+<td><code>ROS REP-103 (原样)</code></td>
+<td><code>KITTI Cam → ROS</code> 做 <code>(x,y,z)→(z,-x,-y)</code>；<code>右手系 Y 翻转</code> 做 <code>(x,-y,z)</code></td>
+</tr>
+<tr>
+<td>时间戳单位</td>
+<td>秒</td>
+<td>秒、毫秒、微秒、纳秒，对应乘 1、1e−3、1e−6、1e−9</td>
+</tr>
+<tr>
+<td>Doppler 符号翻转</td>
+<td><code>+1 (负值=接近)</code></td>
+<td><code>-1 (符号翻转)</code> 将输入速度乘 −1</td>
+</tr>
+<tr>
+<td>BIN 每点 Float32 数</td>
+<td>6</td>
+<td>4=<code>x y z i</code>；5=<code>x y z i v_d</code>；6=<code>x y z i v_d t</code></td>
+</tr>
+</tbody>
+</table>
+<p>当前 UI 只暴露这四项，没有任意列序号编辑表。CSV 无表头时默认 <code>x,y,z,intensity,doppler,timestamp</code> 为第 0–5 列，ring 缺省；有表头时自动识别 x/y/z、intensity/reflectivity、doppler/velocity、timestamp/time/t/ts、ring/channel，另识别 <code>timestamp_ns,time_offset,range_std,doppler_std</code>。建议给 CSV 写明确表头，避免把不相关的含 vel 字段误作径向速度。</p>
+<p>需注意实现范围：坐标转换和所选时间单位由 CSV 解析器使用；无头 BIN 的解码调用只接收 stride 与 Doppler 符号，不能假定同一面板上的坐标/单位设置会再转换 BIN。原生 <code>.fmcwbin</code> 直接遵循自身纳秒布局。纳秒字符串不得先转 JavaScript Number，否则大整数可能失去精度。</p>
+<p>字段审计卡显示 <strong>XYZ、Intensity、Doppler、Timestamp、Ring、IMU、GT/Ref</strong>。缺失 Doppler 不能视为测得零速；导入几何点云中的数字占位不使外部 FMCW 算法自动具备可用 Doppler。没有参考轨迹时 ATE/RPE 显示 N/A 是正确结果。</p>
+<h3 id="ch-datasets-s1-3">关联 IMU 与参考轨迹</h3>
+<p><strong>IMU</strong>：先点选数据集，再上传 IMU CSV。样本按 <code>(上一帧时间戳, 当前帧时间戳]</code> 分配，首帧使用一个名义扫描周期作为左边界。界面报告挂载数/总样本数；区间外样本不分配至最后一帧。没有时间重叠会报错。输入时间必须同一基准；加一份不匹配的 IMU 文件不能修复时间同步。</p>
+<p><strong>参考 TUM</strong>：先点选数据集，再从数据集中心上传 <code>.tum/.txt</code>。按最近时间匹配，容差为半个名义扫描周期、至少 0.01 s；没有扫描周期时默认容差 0.05 s。匹配不到的帧保留无参考状态，不进行按行号关联。两个操作都会创建派生数据集，原始只读记录保留。</p>
+<h3 id="ch-datasets-s1-4">模式 B：生成扰动副本再启动</h3>
+<ol>
+<li>在 <strong>已加载数据集</strong> 选中原始数据。</li>
+<li>修改 <strong>模式 B · 真实数据非破坏性扰动</strong> 中的参数。</li>
+<li>点击 <strong>生成扰动副本</strong>。新数据集有新版本标签、哈希与派生来源，并自动选中。</li>
+<li>再点击 <strong>启动模式 B</strong> 回放这个副本。仅点“启动模式 B”不会自动把当前输入框中的扰动重新加一次。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>可见控件</th>
+<th style="text-align: right;">默认</th>
+<th>输入步长/范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>附加测距噪声 σ (m)</td>
+<td style="text-align: right;">0.04</td>
+<td>0.01</td>
+</tr>
+<tr>
+<td>附加 Doppler 噪声 (m/s)</td>
+<td style="text-align: right;">0.08</td>
+<td>0.02</td>
+</tr>
+<tr>
+<td>Doppler 零偏 (m/s)</td>
+<td style="text-align: right;">0</td>
+<td>0.05</td>
+</tr>
+<tr>
+<td>额外点云缺失率</td>
+<td style="text-align: right;">0.05</td>
+<td>UI 0–0.9，步长 0.05</td>
+</tr>
+<tr>
+<td>时间偏移 Δt (s)</td>
+<td style="text-align: right;">0</td>
+<td>0.005</td>
+</tr>
+<tr>
+<td>失锁起始帧 (-1关)</td>
+<td style="text-align: right;">−1</td>
+<td>整数输入；−1 关闭</td>
+</tr>
+<tr>
+<td>失锁结束帧</td>
+<td style="text-align: right;">−1</td>
+<td>与起始帧共同定义窗口</td>
+</tr>
+<tr>
+<td>版本标签</td>
+<td style="text-align: right;"><code>v1</code></td>
+<td>文本，用于区分副本</td>
+</tr>
+</tbody>
+</table>
+<p>默认扰动配置还有未在该页单独显示的 <code>seed=4242</code>、<code>extraOutlierRate=0.02</code>、<code>addImuAccelBias=0.05</code>、<code>addImuGyroBias=0.005</code>。因此“可见噪声格都填零”不自动意味着所有扰动都关闭；以派生记录中的完整配置为准，严格理想对照应使用原始理想数据或明确设置完整配置。</p>
+<h3 id="ch-datasets-s1-5">模式 C / D：先重建，再重扫描</h3>
+<ol>
+<li>选择包含足够几何覆盖的观测数据集。</li>
+<li>设置 <strong>体素(m)</strong>：默认 1.1 m，UI 范围 0.5–3.0、步长 0.1。</li>
+<li>点击 <strong>执行 Surfel 重建</strong>。检查 <strong>总重建面元</strong> 与 <strong>真实观测区 observed / 稀疏推估区 inferred / 地面补全区 completed</strong> 数量。</li>
+<li>选择 <strong>进入模式 C：重建环境重扫描</strong>；需要叠加虚拟动态物体和遮挡时选 <strong>进入模式 D：虚实融合 (叠加虚拟动态目标 + 遮挡)</strong>。</li>
+<li>回工作台设置新传感器与运动，再运行/录制新扫描。</li>
+</ol>
+<p>重建几何的依据和推断区比例要保留在报告中。C/D 产生的是基于重建环境的新仿真观测，不能称为换装传感器后采到了原来的现实世界。不同源数据重建后要重新检查面元计数，避免误用上一份数据生成的重建结果。</p></article>
+<article class="chapter" id="ch-algorithms" data-title="开源算法与自定义接入" aria-labelledby="ch-algorithms-title"><p class="chapter-kicker">第 9 章 · FMCW-Sim v1.0.0</p><h1 id="ch-algorithms-title">开源算法与自定义接入</h1><p class="lead">Doppler-ICP、Dynamic-ICP、FMCW-LIO 的安装、输入要求、执行步骤与输出文件。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-algorithms-s1">运行三种真实开源 FMCW LiDAR 算法</a><a href="#ch-algorithms-s1-1">先选择路线：网页桥接还是离线文件</a><a href="#ch-algorithms-s1-2">安装并检查两个 Python 上游</a><a href="#ch-algorithms-s1-3">离线运行：完整归档到 TUM + PLY</a><a href="#ch-algorithms-s1-4">网页连接本地算法服务</a><a href="#ch-algorithms-s1-5">把外部估计放回工作台</a><a href="#ch-algorithms-s1-6">FMCW-LIO：真实 ROS1 整段离线回放</a><a href="#ch-algorithms-s1-7">为自己的算法注册适配器</a></nav><figure class="screenshot"><button type="button" aria-label="放大：算法中心中已接入的上游条目。浏览器内参考算法、NDJSON 上游后端和离线 ROS 方法有明确运行方式。"><img src="images/upstream-algorithms.jpg" alt="算法中心中已接入的上游条目。浏览器内参考算法、NDJSON 上游后端和离线 ROS 方法有明确运行方式。" loading="lazy" width="1363" height="936"></button><figcaption>算法中心中已接入的上游条目。浏览器内参考算法、NDJSON 上游后端和离线 ROS 方法有明确运行方式。 </figcaption></figure>
+<h2 id="ch-algorithms-s1">运行三种真实开源 FMCW LiDAR 算法</h2>
+<h3 id="ch-algorithms-s1-1">先选择路线：网页桥接还是离线文件</h3>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>真实实现</th>
+<th>必须输入</th>
+<th>启动方式</th>
+<th>主要输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Doppler-ICP / DICP</td>
+<td>官方 Open3D 0.19.0 的 DICP API</td>
+<td>XYZ、逐点径向速度、扫描时间、声明符号与名义标定</td>
+<td>NDJSON，本地桥接或离线 runner</td>
+<td>光心 TUM、由估计累积的 PLY、运行清单</td>
+</tr>
+<tr>
+<td>Dynamic-ICP</td>
+<td>JMUWRobotics 作者代码，固定 <code>4e01713e6c74df20dd1ce9c7bebad268f1f96168</code>，NumPy 后端</td>
+<td>XYZ、Doppler、原始 LOS、可用逐点时间</td>
+<td>同上</td>
+<td>光心 TUM、估计累积 PLY、配准诊断</td>
+</tr>
+<tr>
+<td>FMCW-LIO</td>
+<td>IMRL 原版 C++，固定 <code>5c21d1bef29a63946c2ef556dc0882fb7868c57e</code></td>
+<td>FMCW、逐点时间、实际 IMU、名义 LiDAR→IMU 标定、满足初始化的序列</td>
+<td>独立 ROS1 Noetic 离线整段回放</td>
+<td>官方身体位姿、转换后的光心 TUM、估计累积 PLY</td>
+</tr>
+</tbody>
+</table>
+<p>DICP 与 Dynamic-ICP 是配准/里程计后端，本适配器按估计位姿累积地图，没有新增回环。FMCW-LIO 本身有原生建图模块；统一输出 <code>map.ply</code> 则是后处理累积的原始观测，不是声称上游内部的去畸变 PCD。三者是 FMCW <strong>激光雷达</strong> 算法。</p>
+<h3 id="ch-algorithms-s1-2">安装并检查两个 Python 上游</h3>
+<p>Linux/WSL，从源码或集成包根目录：</p>
+<pre><code class="language-bash">python3 -m venv integrations/.venv
+source integrations/.venv/bin/activate
+GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
+python3 integrations/fmcw_adapter.py --algorithm doppler_icp --check
+python3 integrations/fmcw_adapter.py --algorithm dynamic_icp --check
+</code></pre>
+<p>Windows PowerShell 的环境激活方式为：</p>
+<pre><code class="language-powershell">py -3.11 -m venv integrations/.venv
+.\integrations\.venv\Scripts\Activate.ps1
+$env:GIT_LFS_SKIP_SMUDGE='1'
+python -m pip install -r integrations/requirements.txt
+python integrations/fmcw_adapter.py --algorithm doppler_icp --check
+python integrations/fmcw_adapter.py --algorithm dynamic_icp --check
+</code></pre>
+<p>Windows 的上游依赖安装取决于对应 Python 的 wheel；已执行的上游集成验证以 Linux 为主。如遇缺少 wheel 或本地编译依赖，使用 WSL/Linux，不能将导入失败当作算法运行成功。固定依赖包括 <code>numpy 2.3.5</code>、<code>scipy 1.17.0</code>、<code>scikit-learn 1.6.1</code>、<code>hdbscan 0.8.40</code>、<code>open3d 0.19.0</code> 和作者 Dynamic-ICP 的固定 Git 提交；不得任意升级某一项后仍声称与该配置完全一致。</p>
+<p><code>--check</code> 应打印真实导入版本/来源；不会自动切到同名内部算法。Dynamic-ICP 来自不相符提交、作者核心文件被改动或导入到了别的同名包时会报错。安装与启动桥接必须在同一个 Python 环境。</p>
+<h3 id="ch-algorithms-s1-3">离线运行：完整归档到 TUM + PLY</h3>
+<p>先在数据集中心下载 <code>recording.fmcw4d.json</code>，确保有可用 Doppler 与名义标定。推荐先走该流程，不需要启动 HTTP 服务器。</p>
+<pre><code class="language-bash">python3 bridge/run_dataset.py --input recording.fmcw4d.json \
+  --output outputs/doppler_icp/estimated.tum \
+  --command &quot;python3 integrations/fmcw_adapter.py --algorithm doppler_icp&quot; \
+  --params integrations/configs/doppler_icp.json \
+  --artifact outputs/doppler_icp/map.ply \
+  --artifact outputs/doppler_icp/map.ply.run.json
+
+python3 bridge/run_dataset.py --input recording.fmcw4d.json \
+  --output outputs/dynamic_icp/estimated.tum \
+  --command &quot;python3 integrations/fmcw_adapter.py --algorithm dynamic_icp&quot; \
+  --params integrations/configs/dynamic_icp.json \
+  --artifact outputs/dynamic_icp/map.ply \
+  --artifact outputs/dynamic_icp/map.ply.run.json
+</code></pre>
+<p>PowerShell 中可将整条命令放一行，或用反引号续行；不得直接复制 bash 的反斜杠续行。激活环境中的 <code>python3</code> 在 Windows 上未必存在，可统一改成 <code>python</code>。</p>
+<p>默认参数文件如下，Dynamic-ICP 使用对应目录名：</p>
+<pre><code class="language-json">{
+  &quot;output_map&quot;: &quot;outputs/doppler_icp/map.ply&quot;,
+  &quot;output_manifest&quot;: &quot;outputs/doppler_icp/map.ply.run.json&quot;,
+  &quot;map_voxel_size&quot;: 0.15,
+  &quot;sensor_id&quot;: &quot;fmcw_main&quot;,
+  &quot;config&quot;: {}
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>参数 / 开关</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--input</code></td>
+<td>完整浏览器观测归档，不是项目快照</td>
+</tr>
+<tr>
+<td><code>--output</code></td>
+<td>估计 TUM；报告为同名 <code>.run.json</code>，例如 <code>estimated.tum.run.json</code></td>
+</tr>
+<tr>
+<td><code>--command</code></td>
+<td>真正 NDJSON 子进程命令，非 shell 脚本串</td>
+</tr>
+<tr>
+<td><code>--params</code></td>
+<td>JSON 对象文件或内联 JSON，原样传到 <code>init.parameters</code></td>
+</tr>
+<tr>
+<td><code>--artifact</code></td>
+<td>可重复；等待上游关闭确认后，核验指定文件本次确实生成/更新；它本身不产生地图</td>
+</tr>
+<tr>
+<td><code>--exec-dir</code> / <code>--working-dir</code></td>
+<td>允许执行根目录和相对工作目录，具体以 <code>--help</code> 为准</td>
+</tr>
+<tr>
+<td><code>--calibration nominal.json</code></td>
+<td>显式提供已确认的名义标定，用于缺失标定的旧归档；不自动使用当前 UI 参数</td>
+</tr>
+<tr>
+<td><code>output_map</code> / <code>output_manifest</code></td>
+<td>worker 实际写入 PLY 和清单的本地路径</td>
+</tr>
+<tr>
+<td><code>map_voxel_size</code></td>
+<td>地图体素大小，默认 0.15 m，影响点数；保留每格的原始观测点而非用真值替代</td>
+</tr>
+<tr>
+<td><code>sensor_id</code></td>
+<td>默认且当前只接受 <code>fmcw_main</code>；ToF 不可充当 Doppler 源</td>
+</tr>
+<tr>
+<td><code>config</code></td>
+<td>真正上游的数值配置；未知键报错，不接受参考轨迹或真值初值</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Doppler-ICP 的 <code>config</code> 参数</strong>：以下是本适配器接受的全部键。留空 <code>{}</code> 使用表中默认值，实际采用值写入运行清单。<code>voxel_size</code> 是配准输入下采样，与外层 <code>map_voxel_size</code> 的输出地图处理分开。</p>
+<table>
+<thead>
+<tr>
+<th><code>config</code> 键</th>
+<th style="text-align: right;">默认</th>
+<th>用途与接受范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>voxel_size</code></td>
+<td style="text-align: right;">0.15 m</td>
+<td>非负；对配准观测做体素筛选，保留原始回波</td>
+</tr>
+<tr>
+<td><code>max_correspondence_distance</code></td>
+<td style="text-align: right;">0.3 m</td>
+<td>正数；几何对应距离门限</td>
+</tr>
+<tr>
+<td><code>max_iterations</code></td>
+<td style="text-align: right;">100</td>
+<td>正整数；迭代上限</td>
+</tr>
+<tr>
+<td><code>tolerance</code></td>
+<td style="text-align: right;">1e-6</td>
+<td>正数；收敛容差</td>
+</tr>
+<tr>
+<td><code>normal_radius</code></td>
+<td style="text-align: right;">10.0 m</td>
+<td>正数；目标法线估计邻域半径</td>
+</tr>
+<tr>
+<td><code>normal_max_nn</code></td>
+<td style="text-align: right;">30</td>
+<td>正整数；法线估计最大邻居数</td>
+</tr>
+<tr>
+<td><code>lambda_doppler</code></td>
+<td style="text-align: right;">0.01</td>
+<td>严格在 0 与 1 之间；Doppler 项权重</td>
+</tr>
+<tr>
+<td><code>reject_dynamic_outliers</code></td>
+<td style="text-align: right;">true</td>
+<td>布尔值；启用 Doppler 动态离群剔除</td>
+</tr>
+<tr>
+<td><code>doppler_outlier_threshold</code></td>
+<td style="text-align: right;">2.0 m/s</td>
+<td>正数；Doppler 离群门限</td>
+</tr>
+<tr>
+<td><code>outlier_rejection_min_iteration</code></td>
+<td style="text-align: right;">2</td>
+<td>非负整数；从该迭代开始剔除</td>
+</tr>
+<tr>
+<td><code>geometric_robust_loss_min_iteration</code></td>
+<td style="text-align: right;">0</td>
+<td>非负整数；从该迭代开始几何鲁棒损失</td>
+</tr>
+<tr>
+<td><code>doppler_robust_loss_min_iteration</code></td>
+<td style="text-align: right;">2</td>
+<td>非负整数；从该迭代开始 Doppler 鲁棒损失</td>
+</tr>
+<tr>
+<td><code>geometric_k</code></td>
+<td style="text-align: right;">0.5</td>
+<td>正数；几何鲁棒核尺度</td>
+</tr>
+<tr>
+<td><code>doppler_k</code></td>
+<td style="text-align: right;">0.2</td>
+<td>正数；Doppler 鲁棒核尺度</td>
+</tr>
+</tbody>
+</table>
+<p>Dynamic-ICP 的 <code>config</code> 交给固定作者版本的 <code>Config</code>；例如 <code>{"deskew": true}</code> 启用作者代码按估计运动去畸变。它的字段与 DICP 不互通，未知键会报错；使用本次 manifest 中记录的作者默认配置复现，不把模拟器真值作为初值。FMCW-LIO 使用官方 ROS 参数文件和离线入口，不经这里的 JSON 配准参数页面运行。</p>
+<p>再次运行必须换新输出目录，并同时修改参数文件里的两条输出路径及 <code>--output/--artifact</code>。worker 拒绝覆盖旧图，runner 也拒绝把陈旧文件当本次新结果。</p>
+<p>正常完成后检查 TUM、PLY、两个运行 JSON 和终端退出码；<code>.partial</code> 表示中途中断或失败，不能写成完整结果。PLY 文件保留本机，用支持 binary little-endian PLY 的点云软件查看；轨迹通过轨迹导入入口加载到网页。地图可能有动态物体拖尾与扫描畸变，应结合 manifest 的 limitations 解读。</p>
+<h3 id="ch-algorithms-s1-4">网页连接本地算法服务</h3>
+<ol>
+<li>激活刚才安装上游依赖的虚拟环境，在项目根目录启动：</li>
+</ol>
+<pre><code class="language-bash">python3 bridge/bridge_server.py --host 127.0.0.1 --port 8765 --exec-dir . --allowed-origin https://hsief.github.io
+</code></pre>
+<ol start="2">
+<li>复制启动终端输出的 <code>FMCW_BRIDGE_TOKEN</code>。在 <strong>桥接导出 → 本地科研桥接服务</strong> 填 URL <code>http://127.0.0.1:8765</code> 和 token，点击 <strong>检测连接</strong>。</li>
+<li>出现 <code>CONNECTED</code> 后核对 Platform、Python 和注册 ID。ROS2/GPU 探测只是环境信息，不说明选中的算法一定使用它们。</li>
+<li>在 <strong>数据集</strong> 页选中已加载的完整归档。打开 <strong>算法</strong>，在 DICP 或 Dynamic-ICP 卡片点 <strong>选中并打开数据集运行</strong>；也可在导出页的 <strong>选择已实现的外部适配器</strong> 下拉框选择。</li>
+<li>检查字段警告和 <strong>当前运行参数 JSON（记录在运行报告中）</strong>。每次给 <code>output_map/output_manifest</code> 选择新的本地文件名。</li>
+<li>点击 <strong>运行选中的完整数据集</strong>。页面按实际时间顺序逐帧发送，一帧返回后再发下一帧，显示完成帧数。</li>
+<li>需要中止时点 <strong>停止</strong>。已收到的估计会保留为部分结果；强制终止不保证地图完成写盘。</li>
+<li>完成后先点 <strong>下载估计 TUM</strong> 和 <strong>下载运行记录</strong>，再点 <strong>在工作台叠加轨迹</strong>；叠加会切换页面。</li>
+</ol>
+<p>默认允许 <code>localhost/127.0.0.1</code> 的 3000 和 5173 端口。其他站点使用准确的 <code>--allowed-origin</code>，只包含 scheme/host/port，不带 <code>/FMCW-simulator/</code> 路径。正确参数名是 <code>--allowed-origin</code>，不是旧说明中的 <code>--allow-origin</code>。令牌只在页面内存保存，刷新后需重新填写；不应将它放入分享链接。浏览器本地网络权限可能阻止在线 HTTPS 页面访问本机 HTTP 服务，此时采用本地前端或离线流程。</p>
+<h3 id="ch-algorithms-s1-5">把外部估计放回工作台</h3>
+<ol>
+<li>在数据集中心先选中产生该估计的同一份观测归档。</li>
+<li>打开 <strong>桥接导出</strong>，点击 <strong>导入离线算法的估计轨迹 (.tum / .txt)</strong>。</li>
+<li>选择 <code>estimated.tum</code>。轨迹时间必须严格递增，位置/四元数有限且有效。</li>
+<li>系统按最近时间在 20 ms 内做一对一关联，报告已匹配与未匹配帧；完全不匹配会拒绝。</li>
+<li>查看工作台的外部轨迹叠加。这个视图不自动 SE(3) 对齐，也不替换参考真值；不同算法世界原点导致整体偏移是可能的，叠加图本身不是 ATE/RPE 分数。</li>
+</ol>
+<p>切勿把算法输出从数据集中心的 TUM 输入框导入：那个入口会把轨迹声明成参考。若归档内容或 hash 变了，重新选择并重新运行，旧结果不得关联至已改变的输入。</p>
+<h3 id="ch-algorithms-s1-6">FMCW-LIO：真实 ROS1 整段离线回放</h3>
+<p>它不在同步 NDJSON 路径中运行；选择它后会显示 <strong>离线 ROS · 本地运行后导入</strong> 和 <strong>查看离线运行与导入</strong>。需要 ROS1 Noetic/catkin、PCL、Eigen、TBB/OpenMP 及官方 Livox 消息定义。已有构建脚本关闭可选 Free-Init/Ceres，回放使用初始化方法 2 和静止前缀。短时间连续驾驶数据即使能被 DICP 配准，也未必满足 FMCW-LIO 初始化条件。</p>
+<p>在已经 source 并构建好原版工作空间的终端：</p>
+<pre><code class="language-bash">python3 integrations/run_fmcw_lio.py --input recording.fmcw4d.json \
+  --output-dir outputs/fmcw_lio \
+  --upstream-dir /odometry/src/FMCW-LIO \
+  --reserve-tail
+</code></pre>
+<p><code>--reserve-tail</code> 只省略没有后续真实 IMU 支持的尾部扫描，并记录省略情况；不使用时覆盖不足即报错。<code>--prepare-only</code> 只准备 wire bundle，状态明确是 <code>prepared_not_run</code>，该状态不表示已完成里程计运行。不得编造 IMU 或用参考位姿补初始化。</p>
+<p><strong>与发布 CI 同构的原生示例</strong>适用于有 Docker 的 Linux/WSL 开发环境。先将下列固定上游检出到当前目录；已有目录应直接核对版本，不重复覆盖：</p>
+<pre><code class="language-bash">git clone https://github.com/IMRL/FMCW-LIO.git upstream
+git -C upstream checkout 5c21d1bef29a63946c2ef556dc0882fb7868c57e
+git clone https://github.com/Livox-SDK/livox_ros_driver.git livox
+git -C livox checkout 3d240d5666129e1a3052e78ee8487a04b08fdda3
+
+build/p1/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv \
+  --scene street --frames 200 --rate 10 --columns 180 --threads 1 \
+  --level 0 --out native-data
+python3 research/fmcw_lio.py native-data runs/true --reserve-tail
+cp -r runs/true runs/false
+</code></pre>
+<p>如果使用 Release，则把生成器路径换为 <code>./bin/fmcw_dataset</code>。<code>runs/true</code>、<code>runs/false</code> 共享同一观测，脚本分别启用/禁用上游 Doppler 项：</p>
+<pre><code class="language-bash">image=osrf/ros@sha256:7dbfb9576d8e6d226c31e06129a82aaab8702695f38eca2116918cb9b9308797
+docker pull &quot;$image&quot;
+docker run --rm --network none \
+  -v &quot;$PWD/research:/code/research:ro&quot; \
+  -v &quot;$PWD/scripts:/code/scripts:ro&quot; \
+  -v &quot;$PWD/livox:/livox:ro&quot; \
+  -v &quot;$PWD/upstream:/upstream:ro&quot; \
+  -v &quot;$PWD/runs:/runs&quot; \
+  &quot;$image&quot; bash /code/scripts/build_lio.sh
+</code></pre>
+<p>容器内实际编译原版节点、生成/核验 ROS bag、等待订阅、隔离 ROS master、运行并输出身体轨迹。在宿主 Python 环境后处理：</p>
+<pre><code class="language-bash">python3 integrations/run_fmcw_lio.py --postprocess-only \
+  --estimated-tum runs/true/results/estimated.tum \
+  --input native-data --output-dir outputs/fmcw-lio
+</code></pre>
+<p>结果目录包括光心 <code>estimated.tum</code>、<code>map.ply</code>、<code>run.json</code>。<code>runs/true/results/estimated.tum</code> 是原版 IMU/body 位姿；统一输出通过名义 <code>T_body_lidar</code> 转成光心位姿。后处理仅读 <code>config.json</code>、<code>obs.csv</code> 与估计 TUM，不读真值文件。初始化未覆盖帧明确跳过，时间按扫描末时刻匹配；输入 TUM 必须已像 <code>replay_lio.sh</code> 那样恢复原时间原点。非零名义时间偏差在当前适配中不被静默猜测，按报错处理。</p>
+<h3 id="ch-algorithms-s1-7">为自己的算法注册适配器</h3>
+<ol>
+<li>将可运行的 NDJSON 适配器放在 <code>--exec-dir</code> 允许目录内，先在终端验证它。</li>
+<li>在 <strong>算法中心 → 注册自定义算法插件</strong> 填 <strong>算法名称、短名称、运行后端、NDJSON 适配器命令、工作目录、使用 Doppler / 使用 IMU、超参数 JSON</strong>。</li>
+<li>后端可选 <strong>Python 本地进程、C++ 本地可执行程序、ROS / Docker（需要用户提供 NDJSON 包装器）</strong>。选后端本身不会自动编译或生成包装器。</li>
+<li>命令示例 <code>python3 bridge/my_adapter.py</code>，工作目录默认 <code>.</code>。不能使用 <code>|</code>、<code>;</code>、<code>&amp;&amp;</code>、重定向串；桥接按 argv 且 <code>shell=False</code> 启动。</li>
+<li>点 <strong>保存并注册</strong>，有桥接连接时可点卡片 <strong>推送注册</strong>。再点 <strong>选中并打开数据集运行</strong>，使用完整归档运行。</li>
+</ol>
+<p>自定义插件默认 <code>usesDoppler=true</code>、<code>usesImu=false</code>、参数 <code>{}</code>；按实际输入需求声明，不得为了绕过校验而取消必需字段。算法名称与 NDJSON 命令必填，超参数必须是有效 JSON 对象。短名称可留空，届时使用算法名称的前 14 个字符。FAST-LIO2/KISS-ICP 条目尚未提供真实适配，C++ 示例是二进制解码器，ROS2 示例是 reader skeleton；它们不能当作已接通算法使用。</p>
+<p><strong>NDJSON 协议 v2</strong>：stdin/stdout 每行一个 JSON，每次回复 flush；日志写 stderr。</p>
+<pre><code class="language-json">{&quot;cmd&quot;:&quot;init&quot;,&quot;protocolVersion&quot;:2,&quot;calibration&quot;:{},&quot;parameters&quot;:{}}
+</code></pre>
+<p>这是结构示意，<code>calibration</code> 必须填写实际名义外参、扫描周期、重力、时间偏差和 Doppler 符号。成功回复 <code>{"ok":true}</code>。帧消息包含 <code>cmd:"frame"</code>、<code>frameIndex</code>、<code>timestamp</code>、<code>dt</code>、固定标定、<code>pointFields</code>、<code>points</code> 和完整 <code>imuSamples</code>。首帧 <code>dt=0</code>，之后使用实际帧间时间。</p>
+<pre><code class="language-text">x, y, z, intensity, doppler, ring, timestampNs,
+rangeStd, dopplerStd, timestamp, timeOffset, range, sensorId
+</code></pre>
+<p>这就是点数组列顺序；缺失不确定度为 null，纳秒为十进制字符串。IMU 是 <code>{timestamp,timestampNs,accel:{x,y,z},gyro:{x,y,z},sensorId}</code>。帧回复必须有实际估计的光心位姿：</p>
+<pre><code class="language-json">{&quot;ok&quot;:true,&quot;pose&quot;:{&quot;position&quot;:{&quot;x&quot;:0,&quot;y&quot;:0,&quot;z&quot;:0},&quot;quaternion&quot;:{&quot;x&quot;:0,&quot;y&quot;:0,&quot;z&quot;:0,&quot;w&quot;:1}},&quot;inlierRatio&quot;:0.9}
+</code></pre>
+<p>上述单位位姿只展示格式，不是失败时可以返回的假结果。<code>velocityBody</code> 和 <code>inlierRatio</code> 可选；位姿有限值、单位四元数和比率范围会检查。失败返回 <code>{"ok":false,"error":"具体原因"}</code>。产文件的 worker 收到 <code>shutdown</code> 后应先写完图与清单，再回复 <code>{"ok":true}</code>。地图和协方差不通过当前轨迹协议传回浏览器。</p>
+<figure class="screenshot"><button type="button" aria-label="放大：Doppler-ICP 桥接界面：完整数据集、实际命令、每次运行的 JSON 参数、本地文件输出与轨迹导入。未连接服务时运行按钮禁用。"><img src="images/bridge-runner.jpg" alt="Doppler-ICP 桥接界面：完整数据集、实际命令、每次运行的 JSON 参数、本地文件输出与轨迹导入。未连接服务时运行按钮禁用。" loading="lazy" width="1363" height="936"></button><figcaption>Doppler-ICP 桥接界面：完整数据集、实际命令、每次运行的 JSON 参数、本地文件输出与轨迹导入。未连接服务时运行按钮禁用。 </figcaption></figure></article>
+<article class="chapter" id="ch-evaluation" data-title="评价指标与批量实验" aria-labelledby="ch-evaluation-title"><p class="chapter-kicker">第 10 章 · FMCW-Sim v1.0.0</p><h1 id="ch-evaluation-title">评价指标与批量实验</h1><p class="lead">解释 ATE、RPE、漂移、速度、残差和可观测性，并给出固定输入、对齐与消融的正确用法。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-evaluation-s1">实时评价指标与适用条件</a><a href="#ch-evaluation-s1-1">参考质量与统计窗口</a><a href="#ch-evaluation-s1-2">轨迹精度和速度指标</a><a href="#ch-evaluation-s1-3">Doppler 残差、动态检测与地图</a><a href="#ch-evaluation-s1-4">可观测性、耗时和内存</a><a href="#ch-evaluation-s2">批量实验与可复现对照</a><a href="#ch-evaluation-s2-1">一次完整的操作</a><a href="#ch-evaluation-s2-2">六个模板实际改了什么</a><a href="#ch-evaluation-s2-3">对齐方式的选择</a><a href="#ch-evaluation-s3">研究操作示例与故障定位</a><a href="#ch-evaluation-s3-1">平台运动与径向速度观测实验</a><a href="#ch-evaluation-s3-2">隔离测距噪声、测速噪声和系统偏置</a><a href="#ch-evaluation-s3-3">相同采样预算下的扫描机制比较</a></nav><figure class="screenshot"><button type="button" aria-label="放大：实验评估：六个模板、场景、种子、帧数、对齐协议与内置算法选择。模板标题本身不代表算法已经取得改善。"><img src="images/experiment-center.jpg" alt="实验评估：六个模板、场景、种子、帧数、对齐协议与内置算法选择。模板标题本身不代表算法已经取得改善。" loading="lazy" width="1363" height="936"></button><figcaption>实验评估：六个模板、场景、种子、帧数、对齐协议与内置算法选择。模板标题本身不代表算法已经取得改善。 </figcaption></figure>
+<h2 id="ch-evaluation-s1">实时评价指标与适用条件</h2>
+<h3 id="ch-evaluation-s1-1">参考质量与统计窗口</h3>
+<p><code>exact_gt</code> 表示仿真已知状态；有外部参考的序列按导入完整性给出参考质量；<code>no_gt</code> 表示没有可用于该评价的参考。没有 GT 时 ATE、RPE、速度误差等显示 N/A，不能用估计轨迹自比得出零误差。仅有参考位置/姿态并不自动证明存在真实线速度，参考速度没有声明时速度 RMSE 可以仍是 N/A。</p>
+<p>右侧摘要是<strong>当前保留的全部记录</strong>，默认对齐方式 <code>none</code>。时间轴选择帧后，信息矩阵、当前剔除数、残差直方图属于选中帧，摘要 ATE 等仍覆盖整个保留窗口。底部四条曲线也用该窗口。驾驶滚动窗口与导出的完整序列长度可能不同，所以报告必须注明帧数和区间。</p>
+<h3 id="ch-evaluation-s1-2">轨迹精度和速度指标</h3>
+<table>
+<thead>
+<tr>
+<th>UI / 导出字段</th>
+<th>单位</th>
+<th>定义与解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ATE 3D RMSE / <code>ateRmse</code></td>
+<td>m</td>
+<td>各帧估计位置与参考位置 3D 欧氏误差的均方根；批量可先做指定对齐。</td>
+</tr>
+<tr>
+<td>Horiz / <code>ateHorizontalRmse</code></td>
+<td>m</td>
+<td>只取世界 X/Y 的位置误差均方根，不含 Z。</td>
+</tr>
+<tr>
+<td><code>ateMean</code> / <code>ateMax</code></td>
+<td>m</td>
+<td>位置误差平均值/最大值，CSV 等输出可能包含。</td>
+</tr>
+<tr>
+<td><code>ateRotRmseDeg</code></td>
+<td>°</td>
+<td>对齐后的姿态与参考姿态的旋转角误差 RMSE。</td>
+</tr>
+<tr>
+<td>RPE Trans RMSE / <code>rpeTransRmse</code></td>
+<td>m</td>
+<td>相邻有效完整位姿的相对运动误差；第一帧无配对，不计入 n−1 对。</td>
+</tr>
+<tr>
+<td><code>rpeRotRmseDeg</code></td>
+<td>°</td>
+<td>同一相邻 SE(3) 相对位姿误差的旋转部分。</td>
+</tr>
+<tr>
+<td>10m / <code>rpe10mTransRmse</code>，50m 对应字段</td>
+<td>m</td>
+<td>从每个起点寻找参考累计弧长首次达到至少 10/50 m 的终点，不插值，计算 SE(3) 段误差；不足距离则 N/A。它不是百分比。</td>
+</tr>
+<tr>
+<td><code>rpe10mRotRmseDeg</code> / <code>rpe50mRotRmseDeg</code></td>
+<td>°</td>
+<td>对应距离段的旋转 RMSE；同时报告 <code>rpe10mPairs/rpe50mPairs</code>。</td>
+</tr>
+<tr>
+<td>终点漂移 Drift / <code>endpointDriftM</code></td>
+<td>m</td>
+<td>统计窗口最后一个估计点和参考点的距离，受选择的整体对齐方式影响。</td>
+</tr>
+<tr>
+<td><code>endpointDriftPct</code></td>
+<td>%</td>
+<td>终点漂移 / 参考累计行程 ×100；行程为 0 时无百分比。</td>
+</tr>
+<tr>
+<td>速度误差 / <code>velocityRmse</code></td>
+<td>m/s</td>
+<td>估计和真值<strong>世界线速度向量差</strong>的模长 RMSE，不是两者速度大小的差。SE(3) 对齐时估计速度也旋转。</td>
+</tr>
+<tr>
+<td>Yaw / <code>finalHeadingDriftDeg</code></td>
+<td>°</td>
+<td>最后一帧航向差 wrap 到 ±π 后取绝对值；是窗口末值。</td>
+</tr>
+<tr>
+<td><code>angularVelocityVectorRmseDegPerSec</code></td>
+<td>°/s</td>
+<td>相邻位姿增量推导的角速度向量误差 RMSE，保留方向信息。</td>
+</tr>
+<tr>
+<td>行程 / <code>totalDistanceM</code></td>
+<td>m</td>
+<td>有 GT 时累计参考位置路程；无 GT 时累计估计路程。</td>
+</tr>
+</tbody>
+</table>
+<p>相对位姿误差使用 <code>E_ij=(T_gt_i⁻¹T_gt_j)⁻¹(T_est_i⁻¹T_est_j)</code>，所以不能将“两个位置差向量的差”当作含旋转的完整 RPE。回环修正后，序列摘要会从提供的修正后位姿重算 RPE，避免沿用旧的逐帧误差。</p>
+<h3 id="ch-evaluation-s1-3">Doppler 残差、动态检测与地图</h3>
+<p><strong>Doppler 残差</strong>描述测量与算法估计的静态世界模型是否吻合，不等于传感器测量速度 RMSE。标准约定下静态预测关系是 <code>u·v_sensor + v_d ≈ 0</code>。纯 ICP 的残差是其估计速度得到的诊断值；Doppler 鲁棒速度路径的 <code>meanInlierResidual</code> 只平均其保留内点。因此不同算法显示“平均 Doppler 残差”的具体内点集合可能不同，应同时看剔除数和动态评分，不宜单凭更低残差判定更好。</p>
+<p>右侧“Doppler 残差分布直方图 (0–3 m/s)”来自<strong>选中帧</strong>的逐点残差绝对值，12 个格，每格 0.25 m/s，大于等于 3 的值进入最后格；旁边均值却是当前序列逐帧均值的平均。它不是有正负的速度色标，也不是单回波 FFT 频谱。若某流没有 Doppler，部分内置诊断会留零占位，不能据零均值宣称高精度测速。</p>
+<p>动态 Precision、Recall、F1 是<strong>微平均</strong>：先把所有具有完整点级标签与等长预测掩码的帧 TP/FP/FN/TN 相加，再计算 <code>P=TP/(TP+FP)</code>、<code>R=TP/(TP+FN)</code>、<code>F1=2TP/(2TP+FP+FN)</code>。正类是 <code>isDynamic</code>，异常测量点不会被改成“运动物体”真值。标签存在但分母为 0 时本实现记 0；标签缺失或掩码长度不一致时该帧不可评分，整个序列没有可评分帧则 N/A。注意“动态 F1”不是每帧 F1 的简单平均。</p>
+<p>“剔除数”来自选中帧算法输出，不等于真实运动点数量；静态噪声大时也可能被剔除。<code>outlierRejectionRecall</code> 是另一个可输出统计量，衡量真实异常测量中被剔除的比例，与动态物体 Recall 不同。</p>
+<p>“地图几何误差”当前固定 <code>null</code>，界面显示“未计算”。虽然可以看地图、导出算法产物，但本版没有把地图表面和独立参考表面做几何距离评价，不能用 ATE 代替地图误差填该列。</p>
+<h3 id="ch-evaluation-s1-4">可观测性、耗时和内存</h3>
+<p>信息矩阵来自当前算法实际求解/诊断构建的 6×6 矩阵，按升序显示六个特征值。程序先对称化，负特征值截到 0，然后计算条件数；判定退化的条件是最小特征值 <code>&lt;18</code> 或 <code>λ_min/λ_max &lt;0.0025</code>。这是一套实现内阈值，受残差权重、单位和样本数量影响，不能将不同算法原始特征值视为已统一标定的概率置信度。UI 条形高度采用对数缩放；Cond 展示最多 9999，序列内部条件数最多截到 1e6。</p>
+<p>“退化帧”是算法输出 <code>isDegenerate</code> 为 true 的帧比例；初始化帧的某些算法使用预置状态，不宜只看 F0 判断场景可观测性。“单帧耗时”是算法 <code>runtimeMs</code> 的平均，不包含全部场景渲染、录制序列化和每束求交耗时；比较时应固定设备、浏览器和算法实现。JS Heap 只在浏览器提供 <code>performance.memory</code> 时有值，Host GPU VRAM 在浏览器中始终 N/A，不估算伪造。回环触发次数统计已输出的事件，不是场景中真实可闭环位置数。</p>
+<h2 id="ch-evaluation-s2">批量实验与可复现对照</h2>
+<h3 id="ch-evaluation-s2-1">一次完整的操作</h3>
+<p>先在工作台或设计器设好 LiDAR/IMU、载体轨迹和求解器，再点「实验评估」。选择模板后设置基准场景、种子、帧数和对齐方式；多算法模板还需勾选参与算法。点击「运行批量对比实验」后，页面用 Web Worker 执行，显示组数、帧数和进度；「中止运行」终止当前 Worker，已完成的结果仍可显示，未完成的不能伪作完整成绩。准备阶段加载模型失败会明确停止，不会用空场景代替。</p>
+<p>同一观测签名（场景、种子、帧数、LiDAR、IMU、轨迹、世界尺寸和动态目标配置）只生成一次扫描/IMU，并把同一序列交给各算法。哈希覆盖完整规范记录，不靠四舍五入后的少量统计值。真正相同观测的各结果应具有相同 <code>dataHash</code>；噪声扫描刻意改变观测，所以出现不同哈希是正常的。</p>
+<p>结果区显示指标表、俯视 XY 轨迹（绿虚线为参考）和逐帧位置误差图。可导出「轨迹 SVG」和「CSV 汇总表」。SVG 是轨迹图；CSV 包含参数、数据哈希和评价字段，不包含完整点云或可重新运行的整个观测包。改变模板、场景、种子、帧数、对齐方式或参与算法会清除旧结果，防止用新设置的标题标记旧图。</p>
+<table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>字段</th>
+<th>默认</th>
+<th>合法值/范围与意义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>科研实验模板</td>
+<td><code>templateId</code></td>
+<td><code>multi_algo_compare</code></td>
+<td>六模板见下表。</td>
+</tr>
+<tr>
+<td>基准场景</td>
+<td><code>batchScene</code></td>
+<td>进入页时当前场景</td>
+<td>当前世界预设；某些模板会固定覆盖这个选择。</td>
+</tr>
+<tr>
+<td>随机种子（锁定观测）</td>
+<td><code>batchSeed</code></td>
+<td>当前 seed（首次通常 2026）</td>
+<td>必须安全整数，运行前验证；同种子不同配置仍不代表同观测。</td>
+</tr>
+<tr>
+<td>序列帧数</td>
+<td><code>batchFrames</code></td>
+<td>45</td>
+<td>15–250 整数；地下车库闭环模板至少 110。</td>
+</tr>
+<tr>
+<td>轨迹评价对齐方式</td>
+<td><code>alignmentMode</code></td>
+<td><code>none</code></td>
+<td>无对齐、起点对齐、SE(3) 刚体对齐。</td>
+</tr>
+<tr>
+<td>多算法选择</td>
+<td><code>selectedAlgos</code></td>
+<td>P2P、P2Pl、几何+Doppler、动态剔除、Reference Doppler–IMU</td>
+<td>只在多算法模板显示；至少一项。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch-evaluation-s2-2">六个模板实际改了什么</h3>
+<table>
+<thead>
+<tr>
+<th>模板名称 / ID</th>
+<th>实际算法与配置</th>
+<th>用途和解释限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同场景多算法锁定数据公平对比 / <code>multi_algo_compare</code></td>
+<td>当前选择的内置算法；当前场景、LiDAR、IMU、轨迹、求解器参数。</td>
+<td>最直接的同输入比较；可选择 7 个内置算法，此流程不调用外部 ROS/Python 后端。</td>
+</tr>
+<tr>
+<td>长隧道几何退化对比 / <code>geometric_degeneracy</code></td>
+<td>强制 <code>tunnel</code> 场景和该场景默认轨迹/默认 IMU；P2P、P2Pl、几何+Doppler、Reference Doppler–IMU。</td>
+<td>标题 3 km 是场景尺度，不代表 45 帧一定走了 3 km；要看实际行程。</td>
+</tr>
+<tr>
+<td>测距 / Doppler 噪声与零偏敏感性 / <code>noise_sensitivity</code></td>
+<td>只跑 Reference Doppler–IMU；四组 <code>(σr,σv,bias)</code>：<code>(0.01,0.02,0)</code>、<code>(0.03,0.05,0)</code>、<code>(0.10,0.20,0)</code>、<code>(0.03,0.05,0.35)</code>，单位 m/m·s⁻¹/m·s⁻¹。</td>
+<td>不是任意网格搜索；其他继承的 dropout、角噪声等仍可能存在。四组输入本来不同，不能要求同哈希。</td>
+</tr>
+<tr>
+<td>高动态都市交通鲁棒性 / <code>dynamic_environment</code></td>
+<td>强制 <code>large_city</code> 和该场景默认轨迹；额外增加 5 辆动态车；P2Pl、几何+Doppler、动态剔除、Reference Doppler–IMU。</td>
+<td>研究剔除行为；是否“提升”必须由结果决定，模板名称不保证算法更优。</td>
+</tr>
+<tr>
+<td>地下车库闭环漂移与 PGO / <code>long_drift_loop</code></td>
+<td>强制 <code>underground_indoor</code>，目标速度 6.5 m/s，至少 110 帧；P2Pl、Reference Doppler–IMU、Submap PGO；求解器用默认参数并改 gap=30、半径=7 m。</td>
+<td>会覆盖工作台当前求解器设置；并不保证短序列一定经过并成功验证回环。</td>
+</tr>
+<tr>
+<td>模块消融 / <code>ablation_study</code></td>
+<td>A0 P2Pl、Deskew关；A1几何+Doppler、Deskew关；A2动态剔除、Deskew开；A3Reference Doppler–IMU、Deskew开。</td>
+<td>同观测，但某一步同时改变算法结构/多个模块。A1→A2包含去畸变和动态剔除，不能称严格只改一个因素。</td>
+</tr>
+</tbody>
+</table>
+<p>批量生成器按场景预设重新构建动态对象和几何，不直接复制工作台的任意自定义物体、天气、手动驾驶状态或已录制帧。UI 传给批量页的配置包括 LiDAR、IMU、egoConfig、SLAM 参数；并未传整个编辑器世界。需要比较自己手动驾驶录制的数据，使用导出的观测包和外部 runner 路径。切换 batch 场景时也会换成该场景默认轨迹，防止沿用另一个世界的路线。</p>
+<h3 id="ch-evaluation-s2-3">对齐方式的选择</h3>
+<table>
+<thead>
+<tr>
+<th>选项</th>
+<th>数学行为</th>
+<th>什么时候使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无对齐（绝对坐标）</td>
+<td><code>none</code>，不变换估计轨迹</td>
+<td>需要保留全局初始误差/航向偏差，或已共享同一世界坐标。实时工作台使用此方式。</td>
+</tr>
+<tr>
+<td>起点对齐（Origin）</td>
+<td><code>origin_align</code>，只平移使首点重合</td>
+<td>起始位置不同但方向坐标已一致；<strong>不旋转</strong>、不调整尺度。</td>
+</tr>
+<tr>
+<td>SE(3) Umeyama 刚体对齐</td>
+<td><code>se3_umeyama</code>，统一旋转和平移使轨迹与参考最匹配</td>
+<td>比较相对形状，消除整体坐标差；不估计尺度，不是 Sim(3)。</td>
+</tr>
+</tbody>
+</table>
+<p>同一结果的 ATE 随对齐方式可能明显改变，这是评价协议变化，不是算法重新变好。批量图和相应位置误差使用结果自己的对齐方式；速度与姿态统计也处理旋转。报告应写出算法、传感器配置、种子、有效帧数、行程、GT 质量、初始位姿先验、对齐方式、哈希和失败数，不仅贴一张 ATE 排名表。</p>
+<h2 id="ch-evaluation-s3">研究操作示例与故障定位</h2>
+<h3 id="ch-evaluation-s3-1">平台运动与径向速度观测实验</h3>
+<p>选择 FMCW、标准符号和一个含静态墙面的场景，设定非零轨迹速度；保持传感器畸变和逐点时间开启。重置后单步，显示「多普勒点云」，确认时间和帧号改变、载体位姿改变，再观察前方墙面由相对运动产生的颜色。给场景加入横向/对向目标后，检查其测得径向速度与邻近背景的差异；动态类别只用于后验评价，不能仅依据物体显示颜色判断。截图应同时注明帧时间、模态、符号约定和 ±6 m/s 显示饱和范围。</p>
+<h3 id="ch-evaluation-s3-2">隔离测距噪声、测速噪声和系统偏置</h3>
+<p>先固定场景、轨迹、种子、扫描预算和算法，逐项改变一个参数。测距噪声观察几何厚度与 ATE；测速噪声观察 Doppler 残差、动态误检和速度 RMSE；零偏观察系统性速度误差。保留 <code>outlierRate/dropoutRate</code> 和入射损失的原始值在报告中，或明确设置为零/受控条件。完成一组后导出配置，再重置下一组，不把中途变参数据混在一条曲线里。</p>
+<h3 id="ch-evaluation-s3-3">相同采样预算下的扫描机制比较</h3>
+<p>在设计器固定同一 FOV、通道×水平采样和 Hz，打开 A/B 比较、累积帧数设 5–10。先比较角度覆盖曲线，再分别应用到同一场景产生真实回波。图样覆盖较高不保证几何注册更好；场景遮挡、可视平面方向、动态目标和点时间都会影响求解。若选择 custom CSV，应按表行数而非 rings×samples 报告预算。</p></article>
+<article class="chapter" id="ch-export" data-title="标准导出与原生工具" aria-labelledby="ch-export-title"><p class="chapter-kicker">第 11 章 · FMCW-Sim v1.0.0</p><h1 id="ch-export-title">标准导出与原生工具</h1><p class="lead">文件格式、坐标、时间、名义标定、C++ 生成器参数和网页发射表互通。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-export-s1">标准导出、坐标和文件用途</a><a href="#ch-export-s2">原生生成器与网页扫描表互通</a><a href="#ch-export-s2-1">原生 CLI 的常用参数</a><a href="#ch-export-s2-2">Alt+K 快速操作的三个页签</a></nav><h2 id="ch-export-s1">标准导出、坐标和文件用途</h2>
+<p>进入 <strong>科研 → 桥接导出 → 标准传感器与轨迹数据导出</strong>。页面标出已录帧数和当前帧号；按钮范围如下：</p>
+<table>
+<thead>
+<tr>
+<th>按钮</th>
+<th>文件</th>
+<th>范围 / 条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>当前帧点云 (.pcd v0.7)</td>
+<td><code>fmcw_frame_N.pcd</code></td>
+<td>当前帧，点数为零时禁用</td>
+</tr>
+<tr>
+<td>当前帧点云 (.ply ASCII)</td>
+<td><code>fmcw_frame_N.ply</code></td>
+<td>当前帧 ASCII</td>
+</tr>
+<tr>
+<td>当前帧点云 (.csv 完整列)</td>
+<td><code>fmcw_frame_N.csv</code></td>
+<td>当前帧可读列，包含 ns 与不确定度</td>
+</tr>
+<tr>
+<td>高性能二进制帧 (.fmcwbin)</td>
+<td><code>fmcw_frame_N.fmcwbin</code></td>
+<td>40 B/点；测量 float32，纳秒 int64</td>
+</tr>
+<tr>
+<td>多 IMU 序列 (.csv · N条)</td>
+<td><code>fmcw_imu_SCENE.csv</code></td>
+<td>工作台当前保留帧的 IMU</td>
+</tr>
+<tr>
+<td>传感器标定外参 (.json)</td>
+<td><code>fmcw_calibration_SCENE.json</code></td>
+<td>当前传感器配置的名义标定；用于旧归档时必须确认确属同次采集</td>
+</tr>
+<tr>
+<td>真值/参考轨迹 (TUM .txt)</td>
+<td><code>gt_trajectory_SCENE.tum.txt</code></td>
+<td>需要当前记录所有帧都有可用参考</td>
+</tr>
+<tr>
+<td>估计轨迹 (TUM .txt)</td>
+<td><code>est_ALGORITHM_SCENE.tum.txt</code></td>
+<td>当前内置算法估计，不是外部 worker 的结果</td>
+</tr>
+<tr>
+<td>完整实验报告 (.json)</td>
+<td><code>experiment_report_SCENE_ALGORITHM.json</code></td>
+<td>配置、摘要指标和当前帧历史；完整点云归档仍用数据集中心</td>
+</tr>
+<tr>
+<td>保存工程快照 (.fmcwproj.json)</td>
+<td><code>fmcw_studio_SCENE_seedSEED.fmcwproj.json</code></td>
+<td>配置快照</td>
+</tr>
+</tbody>
+</table>
+<p>测量点位于 LiDAR 的 FLU 坐标：+X 前、+Y 左、+Z 上，单位米；速度 m/s、加速度 m/s²、角速度 rad/s。TUM 每行是 <code>timestamp tx ty tz qx qy qz qw</code>，四元数顺序 xyzw，需单位归一。外部算法返回的是自身固定世界坐标下的 LiDAR 光心位姿。时间纳秒使用十进制字符串保存，文件的内容哈希不是下载文件字节 SHA-256，也不是签名认证。</p>
+<h2 id="ch-export-s2">原生生成器与网页扫描表互通</h2>
+<h3 id="ch-export-s2-1">原生 CLI 的常用参数</h3>
+<pre><code class="language-bash">build/p1/fmcw_dataset --out data01 --scene dynamic \
+  --trajectory slalom --frames 30 --rate 10 --columns 180 \
+  --pattern rotating --level 1 --seed 42 --threads 1
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认</th>
+<th>范围/含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--out</code></td>
+<td>必填</td>
+<td>新目录；已存在即拒绝</td>
+</tr>
+<tr>
+<td><code>--scene</code></td>
+<td>street</td>
+<td><code>street/tunnel/dynamic</code></td>
+</tr>
+<tr>
+<td><code>--site-mesh</code></td>
+<td>无</td>
+<td>以提供的 PLY 场景代替内置 scene，不能同时指定 <code>--scene</code></td>
+</tr>
+<tr>
+<td><code>--trajectory</code></td>
+<td>straight</td>
+<td>straight 为 5 m/s 固定姿态直行，或 slalom</td>
+</tr>
+<tr>
+<td><code>--trajectory-csv</code></td>
+<td>无</td>
+<td>表头 <code>t,x,y,z,qx,qy,qz,qw</code>，世界到身体关系为 world-from-body；代替 <code>--trajectory</code></td>
+</tr>
+<tr>
+<td><code>--frames</code></td>
+<td>30</td>
+<td>1–100000</td>
+</tr>
+<tr>
+<td><code>--rate</code></td>
+<td>10 Hz</td>
+<td>1–120 Hz</td>
+</tr>
+<tr>
+<td><code>--columns</code></td>
+<td>180</td>
+<td>1–65536；固定 16 行</td>
+</tr>
+<tr>
+<td><code>--pattern</code></td>
+<td>rotating</td>
+<td>rotating/grid/risley；旋转仰角 −15° 到 +15°，间隔 2°；grid 为 120°×30°</td>
+</tr>
+<tr>
+<td><code>--rays</code></td>
+<td>无</td>
+<td>自定义名义扫描表，代替 pattern 和 columns</td>
+</tr>
+<tr>
+<td><code>--threads</code></td>
+<td>1</td>
+<td>不超过运行时最大线程数；串行构建只能 1</td>
+</tr>
+<tr>
+<td><code>--seed</code></td>
+<td>42</td>
+<td>无符号 64 位整数</td>
+</tr>
+<tr>
+<td><code>--sync</code></td>
+<td>0 s</td>
+<td>发射时钟偏移，绝对值不超过 1 s</td>
+</tr>
+<tr>
+<td><code>--level</code></td>
+<td>0</td>
+<td>0 为理想观测；1 启用统计观测项</td>
+</tr>
+</tbody>
+</table>
+<p>Level 1 可设 <code>--range-sigma</code> (m，默认0.02)、<code>--doppler-sigma</code> (m/s，0.05)、<code>--correlation</code> (0.25)、<code>--dropout</code> (0.01)、<code>--outliers</code>、<code>--outlier-scale</code> (10)、<code>--range-step</code>、<code>--doppler-step</code>、<code>--velocity-limit</code>、<code>--accel-sigma</code>、<code>--gyro-sigma</code>、<code>--accel-walk</code>、<code>--gyro-walk</code>、<code>--imu-offset</code>。未特别列出的统计项默认为零；这些选项要求 <code>--level 1</code>。范围/物理解释见传感器误差章节和测量契约；它们是合成参数，不是实测硬件标定。</p>
+<p>原生输出 <code>config.json</code>、<code>obs.csv</code>、<code>tof.csv</code>、<code>imu.csv</code>、<code>poses.csv</code>、<code>truth.csv</code>、<code>actors.csv</code>，自定义扫描还保存 <code>rays.csv</code>，自定义轨迹会复制 <code>trajectory.csv</code>。<code>config.json</code> 在其他 CSV 成功关闭后才写入；缺配置或异常退出表示输出不完整。算法输入用观测和名义标定；<code>poses/truth/actors</code> 留给事后评价。</p>
+<p>原生 CLI 使用独立的轨迹与几何测量场景，不运行网页 Rapier 驾驶/碰撞引擎。网页扫描表导入原生只传名义光束方向、时间和通道，不会把 Bistro、车辆碰撞过程、天气、噪声或历史录制一并搬过去。</p>
+<h3 id="ch-export-s2-2">Alt+K 快速操作的三个页签</h3>
+<p><strong>场景与视图</strong>：点击即可切场景并重置轨迹；可一键 <strong>仅三维场景 / 多普勒点云 / 俯视累积地图 / 单步运行 / 保存工程配置</strong>，或跳转 <strong>传感器设计 / 数据集 / 批量实验</strong>。打开面板会暂停，关闭后点击运行恢复。</p>
+<p><strong>原生实验</strong>：点击 <code>rays.csv · FN · H Hz</code> 下载当前帧的名义扫描表。表头为 <code>dt_scan,ux,uy,uz,ring</code>；扫描周期应在 1–120 Hz 范围，射线最多 1,048,576，时间要求 <code>[0,T)</code>。若射线恰落在周期终点，面板会拒绝并建议使用半开区间或机械扫描预设。</p>
+<pre><code class="language-bash">./bin/fmcw_dataset --out run01 --scene street --level 1 --seed 2026 --rate 10 --rays rays.csv
+python3 research/kit.py run run01 scores01 --ablation
+</code></pre>
+<p>这里 rate 必须与导出的扫描表一致。<code>--rays</code> 不和 <code>--columns/--pattern</code> 混用。Windows 把第一行路径换为 <code>.\bin\fmcw_dataset.exe</code>。</p>
+<p><strong>结果对照</strong>：选择或拖入原生 <code>report.json/summary.json</code>，最大 8 MiB、seed 必须为安全整数。它显示 Scene/Seed/Level/σv/Δt/Model/ATE/RPE/Lag/速度/Doppler/Hits，读取的是已完成的报告，不在浏览器里重新跑原生算法。</p></article>
+<article class="chapter" id="ch-advanced" data-title="工程、编辑与进阶操作" aria-labelledby="ch-advanced-title"><p class="chapter-kicker">第 12 章 · FMCW-Sim v1.0.0</p><h1 id="ch-advanced-title">工程、编辑与进阶操作</h1><p class="lead">调整工作区，编辑对象、导入模型，使用测距、三视图、双雷达和性能面板。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-advanced-s1">科研工作台布局调整</a><a href="#ch-advanced-s1-1">Alt+K：暂停后在同一帧检查</a><a href="#ch-advanced-s2">编辑自定义对象与动态目标</a><a href="#ch-advanced-s2-1">放置并修改一个目标</a><a href="#ch-advanced-s2-2">运动菜单与运行后端的区别</a><a href="#ch-advanced-s2-3">资产库与外部模型</a><a href="#ch-advanced-s2-4">对象属性 Inspector</a><a href="#ch-advanced-s3">同帧视图检查与截图</a><a href="#ch-advanced-s4">区分运行、历史回看与运动重放</a><a href="#ch-advanced-s4-1">科研时间轴</a><a href="#ch-advanced-s4-2">三种“回放”不能互换</a><a href="#ch-advanced-s5">双雷达实时小窗</a><a href="#ch-advanced-s6">性能信息、资源来源与帮助</a><a href="#ch-advanced-s6-1">性能面板字段定义</a><a href="#ch-advanced-s6-2">资源和许可要跟随各自内容</a><a href="#ch-advanced-s6-3">文档页与功能状态</a></nav><h2 id="ch-advanced-s1">科研工作台布局调整</h2>
+<p>顶部的左右面板图标控制“配置”和“评估”侧栏。窗口宽度低于 1380 px 时，左栏默认收起；在窄屏上打开一侧会收起另一侧。找不到“场景编辑器”时，先点顶部的左面板图标。</p>
+<table>
+<thead>
+<tr>
+<th>区域</th>
+<th>如何调整</th>
+<th style="text-align: right;">允许范围</th>
+<th style="text-align: right;">默认值</th>
+<th>是否保存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>左侧配置栏</td>
+<td>拖动它与中央视口之间的分隔条</td>
+<td style="text-align: right;">276–480 px</td>
+<td style="text-align: right;">312 px</td>
+<td>本浏览器、本网站的本地设置</td>
+</tr>
+<tr>
+<td>右侧评估栏</td>
+<td>拖动它左侧的分隔条</td>
+<td style="text-align: right;">292–500 px</td>
+<td style="text-align: right;">328 px</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>底部曲线/控制台</td>
+<td>拖动时间轴上方的横向分隔条</td>
+<td style="text-align: right;">132–360 px</td>
+<td style="text-align: right;">192 px</td>
+<td>同上</td>
+</tr>
+</tbody>
+</table>
+<p>分隔条可以用 Tab 聚焦，再用方向键每次调整 12 px。左右分隔条用左右键，底部分隔条用上下键；按 Home 或双击分隔条恢复默认。底部折叠按钮只把面板缩成 40 px 的控制条，不会停止仿真。</p>
+<p>视口“全屏/Zen”隐藏科研侧栏和底部面板，仍属于网页内布局。它不是浏览器原生全屏，也不会改变扫描计算或自动暂停。再次点击“退出/Exit”恢复。</p>
+<h3 id="ch-advanced-s1-1">Alt+K：暂停后在同一帧检查</h3>
+<p>点击“快速操作”或按 <strong>Alt+K</strong> 打开对话框时，应用会暂停并清除当前按住的驾驶键。关闭对话框后仍保持暂停，需要点击“运行”继续。Esc 或点击对话框外侧可以关闭它。</p>
+<table>
+<thead>
+<tr>
+<th>页签</th>
+<th>可以做什么</th>
+<th>关键效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>场景与视图</td>
+<td>切换内置场景；查看“仅三维场景”“多普勒点云”“俯视累积地图”；单步；保存工程；跳到传感器、数据集、批量实验</td>
+<td>切换图层不推进仿真；切换场景会重置轨迹。录制期间场景与工作区跳转受限</td>
+</tr>
+<tr>
+<td>原生实验</td>
+<td>把当前帧的名义扫描方向、帧内时间、通道导出为 <code>rays.csv</code>，复制相应原生命令</td>
+<td>只传扫描表；网页几何、轨迹、噪声、外参和历史帧不会自动迁移</td>
+</tr>
+<tr>
+<td>结果对照</td>
+<td>选择或拖入原生 <code>report.json</code> / <code>summary.json</code></td>
+<td>本机解析，文件须不超过 8 MiB，种子须为安全整数；显示失败和缺项而不补造数据</td>
+</tr>
+</tbody>
+</table>
+<p>“结果对照”中的 <code>v</code> 和 <code>Doppler</code> 单位为 m/s，含义是 RMSE；<code>Lag</code> 是 RPE 的间隔帧数；<code>Hits</code> 是结果文件中记录的数量。Doppler 列是输入序列统计，可能在同一序列的不同算法行重复出现。<code>✕</code> 表示估计失败，<code>—</code> 表示未提供该项。</p>
+<p>射线表要求扫描率 1–120 Hz、每表 1–1,048,576 条射线、时刻属于半开区间 <code>[0,T)</code>。如果导出提示射线在周期终点，不应将终点行静默删除或提前。改用符合区间的自定义表，或机械旋转预设后重新导出。原生程序重复使用这张单帧表；非重复扫描机制的跨帧相位不会随表自动迁移。</p>
+<h2 id="ch-advanced-s2">编辑自定义对象与动态目标</h2>
+<p>进入“科研 → 仿真工作台”，暂停运行并退出驾驶。左侧选“场景编辑器”，右侧选“对象属性”。在左侧对象树选择对象比直接点三维画面更可靠，尤其是对象很小或被遮挡时。</p>
+<h3 id="ch-advanced-s2-1">放置并修改一个目标</h3>
+<ol>
+<li>点击“+ 动态车”“+ 行人”或其他添加按钮。</li>
+<li>在“自定义与动态对象树”中确认新对象已经被选中。</li>
+<li>在右侧“对象属性”填写位置、尺寸、航向和反射率。</li>
+<li>如需移动，勾选“动态运动目标”，选择运动方式并设置速度分量。</li>
+<li>先单步或短时运行，检查物体是否在可见场景内、是否穿入地面或其他物体，再保存工程和开始正式录制。</li>
+</ol>
+<p>快速添加提供建筑、墙体、立柱、动态车、行人、无人机、树木 7 类。放置位置由程序给出，并不落在鼠标点击处。复制对象会在原位置基础上偏移 X +5 m、Y +4 m；删除没有撤销历史。需要保留修改前版本时，先另存工程。</p>
+<table>
+<thead>
+<tr>
+<th>对象属性</th>
+<th>界面输入与单位</th>
+<th>实际注意事项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>世界位置 X/Y/Z</td>
+<td>m，输入步长 0.5</td>
+<td>世界坐标采用 X 前/东、Y 左/北、Z 上。地形中需检查地面高度</td>
+</tr>
+<tr>
+<td>几何尺寸 L/W/H</td>
+<td>m，步长 0.1，最小 0.15</td>
+<td>简单对象会重建相应碰撞描述；不能将该字段视为所有已导入三角网格的可靠缩放工具</td>
+</tr>
+<tr>
+<td>航向 Yaw</td>
+<td>°，步长 5</td>
+<td>右侧面板没有独立 Roll/Pitch 编辑框</td>
+</tr>
+<tr>
+<td>激光反射率</td>
+<td>标为 0–1；输入控件范围 0.05–1，步长 0.05</td>
+<td>属于对象返回模型参数，不是从彩色纹理自动标定的实测光谱反射率</td>
+</tr>
+<tr>
+<td>动态运动目标</td>
+<td>复选框</td>
+<td>勾选默认切到往返巡逻；取消切到静态。语义“动态”不代表每个点都有非零径向速度</td>
+</tr>
+<tr>
+<td>运动方式</td>
+<td>匀速直线、往返巡逻、圆周轨道、贝塞尔曲线</td>
+<td>不同运行后端的轨迹实现范围见下文</td>
+</tr>
+<tr>
+<td>v_x / v_y / v_z</td>
+<td>m/s，步长 0.5</td>
+<td>是配置中的目标速度分量；物理驾驶的最终速度由动力学和碰撞求得</td>
+</tr>
+</tbody>
+</table>
+<p>这些操作针对自定义与动态对象数组。程序化分块中的静态建筑也可能被视口选中，但当前更新/复制/删除处理只遍历自定义对象，不能据此把整个分块世界当作可任意编辑的实体数据库。</p>
+<h3 id="ch-advanced-s2-2">运动菜单与运行后端的区别</h3>
+<p>非物理驾驶的合成轨迹计算具有直线、往返、圆周和贝塞尔状态函数。往返轨迹的瞬时速度随相位变化；圆周运动的半径使用对象的巡逻范围。贝塞尔模式需要对象预先带有至少 3 个路径点，当前“对象属性”没有编辑这些点的界面，仅切换选项不会自动画出一条新的曲线。</p>
+<p>物理驾驶中的交通控制以受限力推动对象，并在往返巡逻达到范围时反向；它没有同等实现所有解析圆周/贝塞尔轨迹跟踪。研究目标运动时，应使用导出帧中的实际物体状态核对运动，不能直接把菜单中的目标速度当作求解后的真实速度。</p>
+<p>径向多普勒是目标与光心的相对速度沿射线方向的投影：平台移动时，静态建筑通常也有多普勒；移动物体若主要横穿视线，其径向速度可以接近零。用对象标签给全部车辆涂成红色不能表示这种测量。</p>
+<h3 id="ch-advanced-s2-3">资产库与外部模型</h3>
+<p>编辑器的内置资产库有玻璃幕墙摩天楼、办公楼、砖石住宅、轿车、SUV、卡车、可通行立交桥、中空隧道、开放停车楼、阔叶树。点击按钮后会添加并选择对应对象。桥梁、隧道和停车楼使用带通行空间的网格，仍应在自己的场景和尺寸下检查通行和扫描效果。</p>
+<p>“导入外部 3D 模型”接受单个 <code>.glb</code>、<code>.gltf</code> 或 <code>.obj</code> 文件。初始位置为 <code>(24, 8, 0)</code> m，默认反射率为 0.78，初始为静态对象。导入后会提取三角网格供激光求交和碰撞使用。</p>
+<p>优先使用<strong>资源内嵌的 GLB</strong>。当前文件选择器每次读取一个文件，没有模型文件夹/sidecar 批量上传，也没有给 GLTF 外部 <code>.bin</code> 与纹理或 OBJ 的 <code>.mtl</code> 配套解析入口；带外部相对路径的模型不能保证完整加载。界面也没有通用单位换算、朝向自动校正、材质类别选择或“所有网格统一缩放”控件。请在建模软件中先确认米制尺度、坐标朝向、必要资源已经打包，再导入。导入失败信息在底部“控制台”中查看。</p>
+<p>当前旧版 <code>docs/world-editor.md</code> 提到材质类别和缩放配置，不能据此寻找实际不存在的面板选项；操作以本手册所列当前界面为准。</p>
+<h3 id="ch-advanced-s2-4">对象属性 Inspector</h3>
+<p>在左侧对象树选中自定义/可编辑对象，或在非驾驶的三维视口点击对象，再打开右侧「对象属性」。属性头显示名称、ID、kind，复制/删除图标与场景编辑器作用相同。默认数值取决于选中的对象，不能将下面某辆车的属性视为全局默认。</p>
+<table>
+<thead>
+<tr>
+<th>界面名称</th>
+<th>字段</th>
+<th>单位 / 范围 / 步长</th>
+<th>操作影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>世界位置 (m)，Position X/Y/Z</td>
+<td><code>position.x/y/z</code></td>
+<td>m；无界面边界；0.5</td>
+<td>设置对象基础世界位置；运动对象当前时刻的位置还叠加运动规律。</td>
+</tr>
+<tr>
+<td>几何尺寸 L/W/H</td>
+<td><code>dimensions.x/y/z</code></td>
+<td>m；每项至少 0.15；0.1</td>
+<td>改尺寸并重建对象碰撞体；L/W/H 对应本地 x/y/z。</td>
+</tr>
+<tr>
+<td>航向角 Yaw (°)</td>
+<td><code>rotationEuler.z</code></td>
+<td>GUI °、存储 rad；步长 5</td>
+<td>基础朝向，GUI 显示四舍五入的整数度；运动规律可能按行进方向重新决定当前 yaw。</td>
+</tr>
+<tr>
+<td>激光反射率 (0–1)</td>
+<td><code>reflectivity</code></td>
+<td>无量纲；输入框 0.05–1；0.05</td>
+<td>参与 LiDAR 物理反射强度；不是 RGB 贴图亮度。</td>
+</tr>
+<tr>
+<td>动态运动目标（产生多普勒频移）</td>
+<td><code>isDynamic</code></td>
+<td>布尔</td>
+<td>开启会把 motionPattern 设 <code>ping_pong</code>，关闭设 <code>static</code>；开关不会自动给零速度对象指定非零速度。</td>
+</tr>
+<tr>
+<td>运动模式</td>
+<td><code>motionPattern</code></td>
+<td>匀速直线/往返巡逻/圆周轨道/贝塞尔曲线</td>
+<td>决定如何由基础位置、速度、patrolRange、waypoints 生成对象状态。</td>
+</tr>
+<tr>
+<td>v_x/v_y/v_z (m/s)</td>
+<td><code>velocity.x/y/z</code></td>
+<td>m/s；无界面边界；0.5</td>
+<td>速度设定在世界坐标轴下；不同运动模式使用其方向或模长。</td>
+</tr>
+<tr>
+<td>复制对象</td>
+<td>—</td>
+<td>—</td>
+<td>建新 ID、名称加“副本”，位置偏移 +5 m X、+4 m Y；随后可独立编辑。</td>
+</tr>
+<tr>
+<td>删除对象</td>
+<td>—</td>
+<td>—</td>
+<td>从自定义对象集合移除该对象。</td>
+</tr>
+</tbody>
+</table>
+<p>四种动态规律应这样理解：匀速直线分支达到 <code>patrolRange</code>（有效值不足时使用默认 220 m）后按取模返回，不是无限不回头的单向行驶；往返巡逻使用正弦位移，因此转向端速度降到零，输入速度模长是运动速度幅度而非全过程恒定速度；圆周轨道使用 <code>patrolRange</code> 为半径，水平速度模长最低按 1 m/s；贝塞尔模式需要对象至少 3 个 waypoints，缺少控制点时回退到直线运动。Inspector 没有 waypoint 控制点或 patrolRange 输入框，不能只切成贝塞尔就得到手绘曲线。</p>
+<p>GUI 更新回写自定义对象集合；程序化流式静态世界中的物体即使可点选，也不是通用可保存编辑对象。要修改其几何，应创建/导入自己的对象或调整场景生成参数。</p>
+<h2 id="ch-advanced-s3">同帧视图检查与截图</h2>
+<p>要比较显示方式，先暂停。Alt+K 中的“仅三维场景”“多普勒点云”“俯视累积地图”只改图层与镜头，不触发新的扫描。</p>
+<table>
+<thead>
+<tr>
+<th>视口控件</th>
+<th>作用</th>
+<th>如何解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PBR / X-Ray / Wire / Off</td>
+<td>实体、半透明、线框、隐藏环境</td>
+<td>隐藏渲染网格不等于删除几何；扫描仍使用场景</td>
+</tr>
+<tr>
+<td>Doppler / 高度 Z / 距离 R / 强度 I / 时间 Δt / 残差</td>
+<td>切换点颜色所表示的量</td>
+<td>只有 Doppler 颜色代表带符号径向速度；残差依赖当前算法结果</td>
+</tr>
+<tr>
+<td>点云 / 地图 / 射线 / 多普勒</td>
+<td>显示对应图层</td>
+<td>地图是积累结果；单帧点云是当前帧观测</td>
+</tr>
+<tr>
+<td>Phys</td>
+<td>碰撞体调试线框</td>
+<td>用于检查物理代理与可见结构，不是额外一次测量</td>
+</tr>
+<tr>
+<td>3-View</td>
+<td>主三维视图与辅助点云/地图分屏</td>
+<td>辅助视图使用当前帧及当前累计结果</td>
+</tr>
+<tr>
+<td>测距 / Dist</td>
+<td>在可拾取几何或当前扫描上点 A、B，显示三维距离和分量</td>
+<td>这是交互式几何拾取，不是导出点云的精密统计工具</td>
+</tr>
+<tr>
+<td>PNG</td>
+<td>下载当前 WebGL 画布</td>
+<td>不包含 DOM 工具栏、速度 HUD、色条或其他面板</td>
+</tr>
+</tbody>
+</table>
+<p>测距需要退出驾驶；驾驶状态下普通对象拾取和测距点击不执行。选满两个点后再点会开始新的一组，关闭测距会清空选择。若只是拖动镜头，不应将拖动当作取点操作。</p>
+<p>截图若需要保留“平台确实在动”的速度、时间和颜色图例，应使用浏览器/系统整页截图。当前 PNG 按钮只渲染并导出 WebGL canvas，分辨率由画布实际尺寸和像素比决定；并不存在独立的任意分辨率导出设置。</p>
+<p>无 WebGL 2 的浏览器会进入软件显示回退，仍可显示已有姿态与扫描，但工具布局和可用交互不同；不能保证 WebGL 专属测距/PNG 按钮存在。软件视图提供缩放、跟随载体、部分场景的俯视/透视切换和点云显示开关。</p>
+<h2 id="ch-advanced-s4">区分运行、历史回看与运动重放</h2>
+<h3 id="ch-advanced-s4-1">科研时间轴</h3>
+<p>底部“运行/暂停”和顶部相同按钮控制仿真调度。“单步”推进一帧。“重置”重新建立序列与求解器。拖动帧滑块会暂停，并选中内存中已有的一帧，供当前扫描、姿态和该帧结果查看。</p>
+<p><strong>拖回旧帧不是把仿真回滚到旧帧。</strong> 再次运行或单步会从当前计算状态继续生成后续帧；不会在历史帧上重放一次物理求解。总轨迹、累计地图和底部曲线也没有随滑块完整回滚。需要从头重新评估时，应重置或从数据集入口重新启动序列回放。</p>
+<p>物理驾驶的工作台历史最多保留最近约 361 帧；正式录制有独立的序列收集流程。底部时间轴不是长期录制数据库。控制台显示最近 60 条日志，按钮上的数量可能大于可见行数。</p>
+<table>
+<thead>
+<tr>
+<th>控件/显示</th>
+<th>当前含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.25× / 0.5× / 1× / 2× / 4× / 8×</td>
+<td>改变请求调度间隔；不修改扫描率定义的仿真时间或雷达物理速度</td>
+</tr>
+<tr>
+<td>帧号 <code>F i/N</code></td>
+<td>当前内存历史的索引；驾驶历史滚动后不应据它推定完整序列从零开始</td>
+</tr>
+<tr>
+<td>ATE 曲线</td>
+<td>只有所有参与帧都具有可用参考时才显示该序列；否则 N/A</td>
+</tr>
+<tr>
+<td>Doppler 残差、最小特征值、求解耗时</td>
+<td>对已经计算的帧序列作图；滑块选中某帧不等于重算这些曲线</td>
+</tr>
+</tbody>
+</table>
+<p>显示倍速是目标值，实际墙钟播放速度会受逐帧计算和渲染限制。调度不会堆积过期 tick 补跑爆发扫描，最小请求间隔及软件回退让步时间也会限制实际倍速。</p>
+<h3 id="ch-advanced-s4-2">三种“回放”不能互换</h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>入口</th>
+<th>数据来源</th>
+<th>是否新计算扫描/物理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工作台历史回看</td>
+<td>拖底部帧滑块</td>
+<td>本次运行保存在内存中的历史帧</td>
+<td>只选择旧帧；不回滚状态</td>
+</tr>
+<tr>
+<td>数据集观测回放</td>
+<td>数据集中心启动模式 A</td>
+<td>已导入/已录制的完整序列</td>
+<td>以已有观测为输入推进算法；详见数据集章节</td>
+</tr>
+<tr>
+<td>专用运动重放</td>
+<td><code>capture=motion</code> 页的 <code>Replay captured motion</code></td>
+<td>该页面刚刚捕获的物理帧</td>
+<td>重放已捕获的位姿与点云，不生成插值姿态或新的物理运行</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch-advanced-s5">双雷达实时小窗</h2>
+<p>驾驶界面点击“双雷达 / Dual”；科研工作台顶部点击双栏图标。A 使用当前主雷达，B 从小窗下拉框选择。进入物理驾驶并运行至少一帧后，B 才会执行第二套真实扫描。暂停时切换 B 预设后，需要继续一步/运行才能得到新 B 点云。</p>
+<table>
+<thead>
+<tr>
+<th>B 下拉菜单名称</th>
+<th>当前预设 ID</th>
+<th>当前预设实际类型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ToF 32线（无多普勒）</td>
+<td><code>mech_360_32</code></td>
+<td>ToF</td>
+</tr>
+<tr>
+<td>双棱镜非重复扫描（Risley）</td>
+<td><code>livox_avia_style</code></td>
+<td>ToF</td>
+</tr>
+<tr>
+<td>固态 4D FMCW 雷达</td>
+<td><code>solid_state_fmcw</code></td>
+<td>FMCW，MEMS 李萨如</td>
+</tr>
+<tr>
+<td>128线高密机械旋转</td>
+<td><code>mech_360_128</code></td>
+<td>ToF</td>
+</tr>
+<tr>
+<td>远距 MEMS FMCW</td>
+<td><code>aeva_fmcw_style</code></td>
+<td>FMCW；当前预设实现是双向光栅，菜单中的 MEMS 名称不准确</td>
+</tr>
+</tbody>
+</table>
+<p>当前 B 菜单对 Risley 和 128 线选项的 value 编码与其实际 ToF 类型不一致，选中后可能出现选择框显示不稳定。应以面板的 ToF/FMCW 标记和导出配置为准，不根据名称补出多普勒通道。</p>
+<p>小窗是激光坐标的俯视投影：X 前方朝上，Y 左方朝屏幕左侧；距离环标注 20、45、75 m，显示尺度约 85 m。超出画布的点不会绘制，但 <code>PTS/F</code> 仍显示整个扫描数组的数量。</p>
+<table>
+<thead>
+<tr>
+<th>小窗统计</th>
+<th>字段含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PTS/F</td>
+<td>当前实际点数组长度；不是计划发射的射线数</td>
+</tr>
+<tr>
+<td>RATE</td>
+<td><code>通道数 × 每通道采样数 × 扫描率</code> 的名义值；不是测量到的成功回波吞吐率，也不是 CPU 性能结果</td>
+</tr>
+<tr>
+<td>DOPPLER</td>
+<td>用于目视比较的粗略量；ToF 显示 N/A 或 NONE。正式速度统计应使用导出点数据</td>
+</tr>
+</tbody>
+</table>
+<p><strong>小窗的色表不同于主视口。</strong> 它的 FMCW 渐变按约 ±12 m/s 映射；ToF 使用随距离变化的青绿颜色。主视口和专用同帧捕获页则采用固定 ±6 m/s 的带符号色标，ToF 为中性灰。不应将双雷达小窗的 ToF 颜色误读成多普勒速度。</p>
+<p>这个对照共享当前物理帧状态，但仍是两次独立扫描，扫描图案、采样数量与噪声抽样不同。B 只在物理驾驶分支更新；普通解析合成运行、导入数据回放或历史拖动不能保证 B 跟着更新。它也不自动保存 B 的完整时序档案。要比较算法，应使用锁定观测的实验流程；要做五种扫描的固定同帧图，应使用下一节。</p>
+<h2 id="ch-advanced-s6">性能信息、资源来源与帮助</h2>
+<h3 id="ch-advanced-s6-1">性能面板字段定义</h3>
+<p>驾驶界面点击右上角 FPS/PERF，可展开“实时性能与真实资产状态”。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>当前显示来源</th>
+<th>不应推断为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RENDER FPS</td>
+<td>渲染器测得的画面刷新统计</td>
+<td>LiDAR 每秒成功完成的扫描数</td>
+</tr>
+<tr>
+<td>PHYSICS (CCD) 120 Hz</td>
+<td>物理求解固定步长的标称频率</td>
+<td>运行时已在墙钟速度下达到 120 次/s</td>
+</tr>
+<tr>
+<td>LIDAR SCAN、SLAM SOLVER</td>
+<td>配置扫描率以及最近一次计算耗时</td>
+<td>长时间基准测试结果或持续吞吐率保证</td>
+</tr>
+<tr>
+<td>Worker / BVH</td>
+<td>分析工作线程状态、网格缓存数量</td>
+<td>所有射线计算均在 GPU 或 Worker 中运行</td>
+</tr>
+<tr>
+<td>WEBGPU COMPUTE Ready (Reserved)</td>
+<td>浏览器能力检测与保留状态</td>
+<td>已经启用 WebGPU 雷达计算</td>
+</tr>
+<tr>
+<td>HDRI / PBR Maps / glTF Models Loaded</td>
+<td>资源管理器已载入的相应资产数量</td>
+<td>场景所有资产的总数、许可清单或完整来源核验</td>
+</tr>
+<tr>
+<td>JS Heap</td>
+<td>浏览器支持时的 JS 堆用量</td>
+<td>显存总量或整台电脑内存占用</td>
+</tr>
+</tbody>
+</table>
+<p>采集固定对照时，记录场景、扫描配置、浏览器后端与计算耗时。降低显示画质可以改变像素比、阴影等渲染设置，不会自动减少物理射线数量；降低扫描密度则会改变观测，不能只把它称作画质变化。</p>
+<h3 id="ch-advanced-s6-2">资源和许可要跟随各自内容</h3>
+<table>
+<thead>
+<tr>
+<th>资源</th>
+<th>仓库记录的来源与条款</th>
+<th>使用时的边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bistro 外景</td>
+<td>Amazon Lumberyard Bistro / ORCA，CC BY 4.0</td>
+<td>保留署名与派生修改说明；是合成场景模型，不是真实激光扫描数据</td>
+</tr>
+<tr>
+<td>云岭发卡弯、松溪丘陵平面线路</td>
+<td>Tomislav Bacinger <code>f1-circuits</code>，MIT</td>
+<td>线路经改编，高程、坡度和地形为合成，不代表原赛道实测地形</td>
+</tr>
+<tr>
+<td>HDRI、道路/墙面纹理等</td>
+<td>清单列明的 Poly Haven 资源，CC0 1.0</td>
+<td>颜色、照明和纹理不等于经过实测标定的激光返回；天空不会产生实体回波</td>
+</tr>
+<tr>
+<td>P02、W01、C03、T04 与载体</td>
+<td>项目编写的几何/模型包，附带相应说明；部分使用 CC0 纹理</td>
+<td>载体碰撞使用代理体；手持与背包无完整人体自遮挡模型</td>
+</tr>
+<tr>
+<td>用户自己导入的 GLB/GLTF/OBJ</td>
+<td>由该模型原始来源决定</td>
+<td>导入软件不会把第三方模型自动改成 MIT 或 CC0</td>
+</tr>
+</tbody>
+</table>
+<p>统一查看 <a href="https://github.com/Hsief/FMCW-simulator/blob/main/docs/RESOURCES.md">资源来源说明</a>、<a href="https://github.com/Hsief/FMCW-simulator/blob/main/assets/manifest.json">逐项资产清单</a>、<a href="https://github.com/Hsief/FMCW-simulator/blob/main/public/assets/bistro/ATTRIBUTION.md">Bistro 署名说明</a> 和 <a href="https://github.com/Hsief/FMCW-simulator/blob/main/public/assets/hills/NOTICE.txt">山路来源说明</a>。加载页也按场景显示相应署名入口。许可状态来自随资源保存的 notice；性能面板的“CC0 Assets Loaded”只覆盖其统计的那一组资源。</p>
+<h3 id="ch-advanced-s6-3">文档页与功能状态</h3>
+<p>科研顶部“文档”含快速入口、能力矩阵和 GitHub 链接。新增的 <strong>完整交互式教程 / Full interactive tutorial</strong> 链接进入当前站点的 <code>tutorial/</code>，从网页顶部的文档页即可打开。</p>
+<p>能力矩阵的 Implemented、Experimental、Planned 应连同旁边说明阅读。CARLA/Isaac 的后端选项与连接状态不能证明已经接通外部世界；本地算法桥接健康检查也不能代替外部仿真器数据链路验证。OSM GeoJSON 目前有源码解析函数，但没有编辑器里的文件导入按钮；OpenDRIVE/DEM 和在线瓦片同样不能按已完成 UI 教程描述。</p>
+<p>上游算法接入说明已同步为 Open3D 0.19 DICP、作者 Dynamic-ICP 的 NDJSON 工作器，以及固定版本 FMCW-LIO 的 ROS 离线回放。具体依赖和实际验证状态以 <a href="https://github.com/Hsief/FMCW-simulator/blob/main/integrations/README.md">integrations/README.md</a> 与 <a href="https://github.com/Hsief/FMCW-simulator/blob/main/integrations/validation.json">validation.json</a> 为准。输出包含估计轨迹和累计地图，不据此宣称新增了全局回环 SLAM。</p></article>
+<article class="chapter" id="ch-motion" data-title="运动平台与同帧截图" aria-labelledby="ch-motion-title"><p class="chapter-kicker">第 13 章 · FMCW-Sim v1.0.0</p><h1 id="ch-motion-title">运动平台与同帧截图</h1><p class="lead">让载体真实运动，在同一物理帧对比五种扫描，保存带符号速度、原始点和运动证据。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-motion-s1">动平台与真实 Doppler：专用同帧捕获</a><a href="#ch-motion-s1-1">完成一次采集</a><a href="#ch-motion-s1-2">选取捕获中的另一帧</a><a href="#ch-motion-s1-3">颜色和噪声范围</a></nav><h2 id="ch-motion-s1">动平台与真实 Doppler：专用同帧捕获</h2>
+<p>在正常网页地址后附加 <strong><code>?capture=motion&amp;lang=en</code></strong> 打开专用入口。若地址原本已有查询参数，合并查询项，不得形成两个问号。该入口默认加载随网页附带的 Bistro 运动示例工程，保留完整资源目录后才能离线运行。它是独立的捕获页面，控件目前使用英文。</p>
+<h3 id="ch-motion-s1-1">完成一次采集</h3>
+<ol>
+<li>等待场景和载体载入。确认左下角为 Ready 状态。</li>
+<li>点击 <strong>Drive for 2 s</strong>。应用以受限油门推进实际刚体求解，按 10 Hz 扫描 20 个窗口；这里的 2 s 是仿真时间，不得求浏览器在墙钟 2 s 内完成。</li>
+<li>等待自动停止，查看左下角实际光心速度、时间、帧号和 X/Y/Z。速度没有达到 0.5 m/s 时，不能创建运动同帧对照。</li>
+<li>可先用 <strong>Recorded motion frame</strong> 选取已捕获的移动帧；本次演示可选 F12，其他场景以实际速度和位移为准。再点击 <strong>Compare this moving frame</strong>。等待五种扫描完成。页面将保持同一物理帧的载体和目标状态。</li>
+<li>依次点击 <strong>(a) Moving scene</strong> 与 <strong>(b)–(f)</strong>。保留同一镜头与视野，分别截取动态场景和五种点云。</li>
+<li>点击 <strong>Export motion + points</strong> 下载原始证据 JSON。仅有截图不足以重新核验速度与点数。</li>
+</ol>
+<p>五种面板使用如下固定比较配置，均为 10 Hz。它们是可配置扫描机制示例，不是经过厂商标定的商业仪器复刻。</p>
+<table>
+<thead>
+<tr>
+<th>面板</th>
+<th>扫描机制 / 测量类型</th>
+<th style="text-align: right;">水平视场</th>
+<th style="text-align: right;">垂直视场</th>
+<th style="text-align: right;">通道 × 每通道采样</th>
+<th style="text-align: right;">最大量程</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(a)</td>
+<td>动态三维场景</td>
+<td style="text-align: right;">同一镜头</td>
+<td style="text-align: right;">同一镜头</td>
+<td style="text-align: right;">无点云统计</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>(b) Mechanical ToF</td>
+<td>机械旋转 / ToF</td>
+<td style="text-align: right;">360°</td>
+<td style="text-align: right;">−25°～15°</td>
+<td style="text-align: right;">32 × 160</td>
+<td style="text-align: right;">120 m</td>
+</tr>
+<tr>
+<td>(c) Raster FMCW</td>
+<td>双向光栅 / FMCW</td>
+<td style="text-align: right;">120°</td>
+<td style="text-align: right;">−15°～15°</td>
+<td style="text-align: right;">24 × 140</td>
+<td style="text-align: right;">200 m</td>
+</tr>
+<tr>
+<td>(d) MEMS FMCW</td>
+<td>MEMS 李萨如 / FMCW</td>
+<td style="text-align: right;">110°</td>
+<td style="text-align: right;">−16°～16°</td>
+<td style="text-align: right;">20 × 120</td>
+<td style="text-align: right;">160 m</td>
+</tr>
+<tr>
+<td>(e) Adaptive ROI FMCW</td>
+<td>自适应 ROI / FMCW</td>
+<td style="text-align: right;">90°</td>
+<td style="text-align: right;">−12°～10°</td>
+<td style="text-align: right;">24 × 150</td>
+<td style="text-align: right;">260 m</td>
+</tr>
+<tr>
+<td>(f) Risley ToF</td>
+<td>双棱镜花瓣 / ToF</td>
+<td style="text-align: right;">70.4°</td>
+<td style="text-align: right;">−38.6°～38.6°</td>
+<td style="text-align: right;">18 × 140</td>
+<td style="text-align: right;">190 m</td>
+</tr>
+</tbody>
+</table>
+<p>“通道 × 采样”是发射计划，<code>returns</code> 才是本帧实际返回数量。遮挡、视场、量程与场景表面使二者不同。不同扫描机制也不应要求相同点数。</p>
+<h3 id="ch-motion-s1-2">选取捕获中的另一帧</h3>
+<p>点击 <strong>Replay captured motion</strong>，页面以 0.5× 标注重放已捕获帧；默认 10 Hz 序列每 200 ms 显示一帧并循环。滑动 <strong>Recorded motion frame</strong> 会暂停自动重放并选中真实记录的一帧。核对左下角时间和速度后，可以再点击 <strong>Compare this moving frame</strong>，为这个已记录的时刻创建五种扫描。</p>
+<p><strong>Stop motion</strong> 停止运行或重放。<strong>Doppler view</strong> 隐藏实体场景并显示实时点云。再次点击 Drive for 2 s 从当前物理状态继续；若要从同样初始条件重新做一次，应重新加载专用页面。</p>
+<h3 id="ch-motion-s1-3">颜色和噪声范围</h3>
+<p>主色标映射真实带符号的径向速度，固定为 −6～+6 m/s。默认符号下，负值靠近为蓝色、零为白色、正值远离为红色。色标外的数值只发生颜色饱和，导出测量值不被截断。若修改了符号约定，以图例的“靠近/远离”标识和导出 <code>signConvention</code> 为准。</p>
+<p>ToF 没有多普勒测量，显示中性灰；字段中的零占位不能解释为测得零速度。近零分类阈值为 ±0.05 m/s，与色标范围不同。动态命中数量根据点级参考标签统计，用于核查射线是否命中移动目标，标签不会改变点的速度颜色。</p>
+<p>此演示关闭多普勒白噪声、偏置、模糊、速度量化和注入异常点；附带初始工程还把距离噪声、角噪声与随机丢点设为零。五种扫描共用同一个已经解算的物理帧，再按每束射线的时刻用显式恒定 twist 模型传播姿态。不是每束射线都重新做一次刚体求解。</p>
+<p>一段向前运动可能大部分点都为负值，这是合理结果。不得为了得到红蓝各半的图像而改色，也不应将物体世界速度或车辆仪表速度直接当作点的径向多普勒。</p></article>
+<article class="chapter" id="ch-faq" data-title="常见问题与排查" aria-labelledby="ch-faq-title"><p class="chapter-kicker">第 14 章 · FMCW-Sim v1.0.0</p><h1 id="ch-faq-title">常见问题与排查</h1><p class="lead">运行、录制、字段校验、算法执行与结果评价的常见故障及处理方法。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-faq-s1">故障排查与可解释的结果</a><a href="#ch-faq-s2">常见问题与处理方法</a><a href="#ch-faq-s2-1">常见现象与正确排查</a></nav><h2 id="ch-faq-s1">故障排查与可解释的结果</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>先查什么</th>
+<th>处理方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>车辆不动</td>
+<td>按钮是运行还是暂停；焦点是否在输入框；是否驾驶模式</td>
+<td>点运行、点空白画面、按 W；不得用目标速度数字代替实际速度</td>
+</tr>
+<tr>
+<td>碰撞后载体无法移动</td>
+<td>是否仍顶着墙、路线是否穿过障碍</td>
+<td>松油门、S/Space 制动，倒车脱离；未录制时 R 回默认起点</td>
+</tr>
+<tr>
+<td>点云看不到</td>
+<td>Bistro 默认显示层、当前回波数、场景显隐、传感器类型</td>
+<td>开点云或盲驾；传感器页检查 FMCW/ToF 和视场；停住的旧帧不会自动变新</td>
+</tr>
+<tr>
+<td>Doppler 全零/灰色</td>
+<td>是 ToF、输入缺 Doppler，还是视线确实零投影</td>
+<td>查看字段审计与图例；不得通过随机噪声“做出颜色”</td>
+</tr>
+<tr>
+<td>大场景卡顿</td>
+<td>渲染 FPS、LiDAR/SLAM 计算耗时、采样数</td>
+<td>降显示画质/图层；必要时减采样、分段录制或单步；保留实验配置变化</td>
+</tr>
+<tr>
+<td>Bistro 载入失败</td>
+<td>资产请求/完整解压/本地服务</td>
+<td>重新加载；检查资产校验；暂用打开轻量城市场景</td>
+</tr>
+<tr>
+<td>start.cmd 没打开页面</td>
+<td>Python 命令是否可用、3000端口是否被占用</td>
+<td>在终端手动启动查看错误；用打印的127.0.0.1地址访问</td>
+</tr>
+<tr>
+<td>自动保存失败/配额不足</td>
+<td>页面存储提示、IndexedDB权限、配额</td>
+<td>不刷新；停止录制并立即下载完整序列；分段采集</td>
+</tr>
+<tr>
+<td>刷新后列表有记录但没点云</td>
+<td>仅恢复了目录</td>
+<td>点击打开/恢复，等待校验及加载</td>
+</tr>
+<tr>
+<td>换浏览器/端口后找不到记录</td>
+<td>origin和浏览器profile</td>
+<td>回原origin导出，再在新环境导入文件</td>
+</tr>
+<tr>
+<td>导入JSON报错</td>
+<td>工程文件还是完整序列；schema/hash</td>
+<td><code>.fmcwproj.json</code> 去工程恢复入口；未知/损坏归档不得手工删校验字段硬过</td>
+</tr>
+<tr>
+<td>IMU或TUM零匹配</td>
+<td>单位/时间原点/窗口</td>
+<td>统一秒和原点；核对 ns；不按行号附加假数据</td>
+</tr>
+<tr>
+<td>PLY导入失败</td>
+<td>是否binary格式</td>
+<td>浏览器只读ASCII PLY；上游binary PLY用专用点云工具查看或显式转换</td>
+</tr>
+<tr>
+<td>桥接Failed to fetch</td>
+<td>服务是否运行、URL、浏览器本地网络权限</td>
+<td>在相同环境启动前端与bridge；或离线运行</td>
+</tr>
+<tr>
+<td>401</td>
+<td>token缺失或错误</td>
+<td>使用当前服务启动时打印的token；重新粘贴</td>
+</tr>
+<tr>
+<td>403</td>
+<td>origin不在允许列表</td>
+<td>用准确 <code>--allowed-origin</code>，不带URL路径</td>
+</tr>
+<tr>
+<td>400命令被拒</td>
+<td>shell字符、脚本路径/工作目录越界</td>
+<td>命令写纯argv；将真实适配器放入允许根目录</td>
+</tr>
+<tr>
+<td>413/超限</td>
+<td>单帧请求&gt;16MiB或&gt;400000点</td>
+<td>减少采集密度或显式拆分/预处理；不会静默截掉点</td>
+</tr>
+<tr>
+<td>409</td>
+<td>同一session有重叠帧请求</td>
+<td>等上一帧返回，使用顺序runner</td>
+</tr>
+<tr>
+<td>外部算法timeout</td>
+<td>默认每次worker交互5s；依赖导入/配准太慢</td>
+<td>检查 stderr、配置与环境，减少单帧负载后重试；当前 runner 没有 <code>--timeout</code> 选项；不应将超时轨迹当完整结果</td>
+</tr>
+<tr>
+<td>运行按钮灰色</td>
+<td>完整序列、归档标定、Doppler、所需IMU、JSON、连接token</td>
+<td>按页面逐项提示补正确输入；FMCW-LIO应走离线ROS</td>
+</tr>
+<tr>
+<td>map已存在报错</td>
+<td>默认输出重复使用</td>
+<td>复制配置并改新output_map/output_manifest，同时改runner输出/核验路径</td>
+</tr>
+<tr>
+<td>只有.partial</td>
+<td>上游失败或用户取消</td>
+<td>保留日志分析；保留部分结果状态并检查退出原因</td>
+</tr>
+<tr>
+<td>FMCW-LIO没有位姿</td>
+<td>ROS依赖、初始化段、最后点后IMU、订阅与node.log</td>
+<td>用静止起步示例核对；<code>--reserve-tail</code>只处理尾部，不修复初始化失败</td>
+</tr>
+<tr>
+<td>ATE/RPE为N/A</td>
+<td>是否没有真实/参考轨迹</td>
+<td>保留N/A或导入正确参考；不能用估计轨迹自己充当GT</td>
+</tr>
+<tr>
+<td>外部叠加轨迹整体偏移</td>
+<td>world gauge/外参/时间是否一致</td>
+<td>先检查坐标定义；叠加不自动对齐，不据此单图宣称精度</td>
+</tr>
+<tr>
+<td>选择CARLA/Isaac无新场景</td>
+<td>当前只有后端描述，不是完整世界流适配</td>
+<td>使用已实现的本地/自定义网格/Surfel路径，或开发真实外部世界桥接</td>
+</tr>
+</tbody>
+</table>
+<p>桥接最大并发 session 数为 8；进程执行边界不等于操作系统沙箱。仅注册自己理解并信任的适配器。常见问题应先看明确错误和日志，再调整设置，不能用内部参考算法的输出替代失败上游并保留上游名称。</p>
+<h2 id="ch-faq-s2">常见问题与处理方法</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>先检查</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>找不到“场景编辑器”</td>
+<td>是否在科研工作台、左侧栏是否收起</td>
+<td>点顶部左面板图标，再选“场景编辑器”</td>
+</tr>
+<tr>
+<td>Alt+K 关掉后车不走</td>
+<td>快速操作会主动暂停</td>
+<td>关闭对话框后点击运行</td>
+</tr>
+<tr>
+<td>点击物体不能编辑</td>
+<td>是否仍在驾驶、是否处于路线点选或测距模式</td>
+<td>退出驾驶和其他拾取模式，直接从对象树选对象</td>
+</tr>
+<tr>
+<td>选中某栋楼但改值无效</td>
+<td>是否为程序化分块中的静态对象</td>
+<td>对象树中的自定义实体才有当前更新路径</td>
+</tr>
+<tr>
+<td>新导入模型没有纹理/无法加载</td>
+<td>是否有外部 GLTF 依赖、OBJ MTL 或单位/朝向问题</td>
+<td>使用自包含 GLB；查看控制台；在建模软件预处理</td>
+</tr>
+<tr>
+<td>工程恢复后模型不完整</td>
+<td>快照不打包全部模型资源，也无完整网格类型恢复</td>
+<td>保留并重新导入原模型，检查后再录制</td>
+</tr>
+<tr>
+<td>接收方恢复的路线或噪声配置不同</td>
+<td>分享链接只包含精简字段</td>
+<td>传工程配置；算法复现则传完整序列</td>
+</tr>
+<tr>
+<td>B 雷达为空或仍是上一个预设</td>
+<td>B 只在物理驾驶 tick 更新</td>
+<td>进入驾驶并单步/继续运行；勿用历史滑块判断 B 同帧</td>
+</tr>
+<tr>
+<td>ToF 在双雷达窗有颜色</td>
+<td>小窗用距离着色</td>
+<td>该颜色不表示多普勒；以 ToF/N/A 和导出 modality 为准</td>
+</tr>
+<tr>
+<td>Doppler 图只有蓝色</td>
+<td>当前运动可能主要接近可见表面</td>
+<td>查看实际带符号值与色标，不得强制补红色</td>
+</tr>
+<tr>
+<td>Compare this moving frame 灰色</td>
+<td>正在运行、计算中或光心速度小于 0.5 m/s</td>
+<td>完成运动并停止；选择实际捕获的移动帧</td>
+</tr>
+<tr>
+<td>PNG 缺少速度和图例</td>
+<td>导出的是 WebGL 画布</td>
+<td>用浏览器整页截图，同时保存原始 JSON</td>
+</tr>
+<tr>
+<td>拖回旧帧后地图没有回到旧状态</td>
+<td>历史滑块只切换 active frame</td>
+<td>重新启动数据集回放；不应将累计结果当作该帧独有结果</td>
+</tr>
+<tr>
+<td>8× 没达到八倍速度</td>
+<td>计算/渲染与调度上限限制墙钟速度</td>
+<td>观察耗时；需要批处理时用离线流程</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h3 id="ch-faq-s2-1">常见现象与正确排查</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因与处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>不点运行也有 F0 点云</td>
+<td>重置会立即生成首帧，这是预期行为。</td>
+</tr>
+<tr>
+<td>更改 IMU/SLAM 参数，结果未随配置更新</td>
+<td>重置以创建使用新配置的实例；确认当前算法实际使用该字段。</td>
+</tr>
+<tr>
+<td>旧「扫描模式」改了，图样不变</td>
+<td>显式 <code>scanMechanism</code> 优先；去传感器设计器切机制。</td>
+</tr>
+<tr>
+<td>ToF 点全部零速度/灰色</td>
+<td>ToF 无 Doppler；不应将占位零喂给要求真实测速的算法。</td>
+</tr>
+<tr>
+<td>速度数值 &gt;6 m/s，却全是端点颜色</td>
+<td>±6 是显示饱和范围；原数值仍保留。</td>
+</tr>
+<tr>
+<td>一整帧只有蓝色/白色</td>
+<td>所有有效径向速度可能同为负；读取数值确认，不添加不真实颜色。</td>
+</tr>
+<tr>
+<td>0° 垂直界或 0 dB 输不进去</td>
+<td>当前控件的 <code>||</code> 回退限制；垂直界可用 JSON；SNR 区域是局部实验，不能假设已设置 0。</td>
+</tr>
+<tr>
+<td>Beam Div. 显示 1，但未产生预期散布</td>
+<td>新基底该字段未设，物理默认 0；显式输入并导出检查。</td>
+</tr>
+<tr>
+<td>双雷达 B 不动</td>
+<td>当前持续 B 求交仅物理驾驶分支；进入驾驶并运行；历史帧回看不重新求 B。</td>
+</tr>
+<tr>
+<td>地图误差显示“未计算”</td>
+<td>独立地图几何评分尚未实现，不是缺少一次启动操作。</td>
+</tr>
+<tr>
+<td>RPE 10m/50m 为 N/A</td>
+<td>轨迹距离不足、没有完整参考位姿或没有合法配对；查看实际行程和 pair count。</td>
+</tr>
+<tr>
+<td>有参考轨迹但速度误差 N/A</td>
+<td>参考轨迹不等于真实线速度；检查是否声明和导入参考速度。</td>
+</tr>
+<tr>
+<td>暂停拖到历史帧后运行，没有从那一刻重新演化</td>
+<td>时间轴只回看，求解器状态未回滚；重新实验请重置。</td>
+</tr>
+<tr>
+<td>PNG 没带速度色标或面板</td>
+<td>PNG 按钮仅导出 WebGL 画布；完整界面请浏览器截图。</td>
+</tr>
+<tr>
+<td>没有 PNG/测距按钮</td>
+<td>软件画布回退不显示完整 WebGL 工具栏；用快速操作和外部截图。</td>
+</tr>
+<tr>
+<td>批量“长隧道/闭环”选择后场景不跟下拉一致</td>
+<td>模板明确固定对应场景；以模板产生的实际 spec 和结果 CSV 为准。</td>
+</tr>
+<tr>
+<td>增大点数后运行慢</td>
+<td>全射线保留，计算量真实增加；降低播放速率/采样预算或用离线实验，降低画质不会减少物理采样数量。</td>
+</tr>
+</tbody>
+</table>
+<p>以上排查基于本版实际实现。教程示例与参数说明用于帮助设计实验；精度、鲁棒性或优于另一算法的结论，需要以明确输入、失败记录和可复现结果为依据。</p></article>
+<article class="chapter" id="ch-reference" data-title="功能索引与来源" aria-labelledby="ch-reference-title"><p class="chapter-kicker">第 15 章 · FMCW-Sim v1.0.0</p><h1 id="ch-reference-title">功能索引与来源</h1><p class="lead">按功能快速定位，核对真实截图、参数清单和每个章节的实现依据。</p><nav class="chapter-toc" aria-label="本章目录"><a href="#ch-reference-s1">功能索引</a><a href="#ch-reference-s2">教程截图来源</a><a href="#ch-reference-s3">版本维护与核对原则</a><a href="#ch-reference-s4">源码依据与手册核对说明</a></nav><h2 id="ch-reference-s1">功能索引</h2>
+<table>
+<thead>
+<tr>
+<th>查找内容</th>
+<th>对应章节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>安装命令、Windows 启动、Linux/WSL、C++ Release</td>
+<td><a href="#ch-install">安装与启动</a></td>
+</tr>
+<tr>
+<td>WASD、Space、E/Q、C、R、Esc、手柄、驾驶按钮</td>
+<td><a href="#ch-start">入门驾驶</a></td>
+</tr>
+<tr>
+<td>模式 A–E、运行、单步、重置、图层、颜色和时间轴</td>
+<td><a href="#ch-research">科研工作台</a></td>
+</tr>
+<tr>
+<td>场景、载体、路线速度、无人机高度和碰撞策略</td>
+<td><a href="#ch-world">场景与载体</a>、<a href="#ch-start">入门驾驶</a></td>
+</tr>
+<tr>
+<td>扫描器预设、FOV、rings、采样数、扫描率、11种机制、CSV</td>
+<td><a href="#ch-sensors">传感器设计</a></td>
+</tr>
+<tr>
+<td>测距/速度噪声、角噪声、零偏、离群、丢点、IMU、Deskew</td>
+<td><a href="#ch-parameters">误差与求解器</a></td>
+</tr>
+<tr>
+<td>完整录制、浏览器恢复、项目快照和分享链接</td>
+<td><a href="#ch-recording">录制与保存</a></td>
+</tr>
+<tr>
+<td>CSV/PCD/PLY/BIN、字段映射、IMU/参考、扰动、Surfel</td>
+<td><a href="#ch-datasets">数据集</a></td>
+</tr>
+<tr>
+<td>DICP、Dynamic-ICP、FMCW-LIO、NDJSON、config、TUM、map.ply</td>
+<td><a href="#ch-algorithms">算法接入</a></td>
+</tr>
+<tr>
+<td>ATE/RPE、对齐、动态F1、信息矩阵、六实验模板</td>
+<td><a href="#ch-evaluation">评价与批量实验</a></td>
+</tr>
+<tr>
+<td>格式字段、坐标、逐点ns时间、原生CLI、射线表</td>
+<td><a href="#ch-export">导出与原生</a></td>
+</tr>
+<tr>
+<td>面板尺寸、Alt+K、对象、模型、双雷达、测距、截图</td>
+<td><a href="#ch-advanced">进阶操作</a></td>
+</tr>
+<tr>
+<td>平台真实运动、五雷达同帧、大小点和速度色标</td>
+<td><a href="#ch-motion">运动截图</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch-reference-s2">教程截图来源</h2>
+<p>本教程中的界面图来自统一版本的真实浏览器操作。驾驶和录制示例使用 Bistro 场景、测绘车；保存菜单与数据中心展示同一次 17 帧、30,675 点的观测。云端浏览器使用软件显示回退，不能据此推断本机 WebGL/GPU 的帧率。传感器设计、算法中心与实验配置图展示实际控件，不是绘制的示意界面。</p>
+<p>Bistro 场景源于 Amazon Lumberyard（CC BY 4.0），教程中保留了<a href="images/ATTRIBUTION.md">场景来源、修改与署名</a>。项目代码许可见<a href="LICENSE.txt">MIT LICENSE</a>。</p>
+<p>每张原始 JPEG 的大小与 SHA-256 列在<a href="manifest.json">截图与章节清单</a>。点击放大只改变显示尺寸。截图未修改观测速度、点数或算法结果。</p>
+<h2 id="ch-reference-s3">版本维护与核对原则</h2>
+<p>功能说明来自实际 UI、配置默认值和执行路径。参数表把“界面 min/max/step”与“运行时强制约束”分开；需要重置、仅在驾驶生效、仅文件导出、尚未实现的功能都在对应位置说明。图层显示、可用菜单与算法执行也分别描述。</p>
+<p>操作/数据/算法的源码引用见下表；科研参数与其实现的对应关系保存在参数清单中。可机器读取的按钮与参数清单位于仓库 <a href="https://github.com/Hsief/FMCW-simulator/tree/main/docs/tutorial">docs/tutorial</a>。修改功能后应同时更新清单、对应 Markdown 章节并重新生成 HTML。</p>
+<h2 id="ch-reference-s4">源码依据与手册核对说明</h2>
+<p>本文按钮与默认值优先依据实际 TSX/TS/Python/C++ 代码。旧 <code>getting-started.md</code> 中的默认城市、Shift boost、相机顺序、Node18 与部分挑战场景已经与当前版本不一致；本章采用现行实现。数值范围标注为“UI”时，指可见控件的 min/max/step，不能外推为所有手工配置的完整物理有效域。后端目录名、研究示例的旧内部ID、灰色按钮和GPU检测结果都不应被解读成已完成的外部算法或外部世界连接。</p></article><nav class="pager" id="pager" aria-label="章节翻页"></nav><footer class="page-footer"><a href="https://github.com/Hsief/FMCW-simulator/blob/main/docs/tutorial/README.md">教程维护与来源</a> · <a href="https://github.com/Hsief/FMCW-simulator/issues">报告问题</a></footer></div></main>
+<dialog class="lightbox" id="image-dialog" aria-label="界面截图放大"><button class="close-image" type="button" aria-label="关闭放大图片">关闭 ×</button><img alt=""><p></p></dialog><div class="toast" id="toast" role="status" aria-live="polite"></div></body></html>

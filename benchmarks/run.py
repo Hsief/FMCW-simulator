@@ -32,7 +32,7 @@ def metadata_record(args):
     files = []
     for folder in ('benchmarks','validation','docs/reliability','docs/p0','docs/paper','docs/official'):
         files.extend((ROOT/folder).rglob('*'))
-    files.extend([ROOT/'docs/hill_benchmark.csv',ROOT/'paper/figures.py',ROOT/'cpp_core/cli/imu_start.csv'])
+    files.extend([ROOT/'docs/hill_benchmark.csv',ROOT/'benchmarks/figures.py',ROOT/'cpp_core/cli/imu_start.csv'])
     inputs={p.relative_to(ROOT).as_posix():digest(p) for p in sorted(files)
             if p.is_file() and p.suffix in {'.csv','.py','.json','.cpp','.hpp','.cjs','.jpg'}}
     versions={}

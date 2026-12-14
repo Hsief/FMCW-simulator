@@ -65,6 +65,8 @@ node --import tsx --test src/core/dopplerDisplay.test.ts src/core/motionComparis
 bun run build
 ```
 
-The preview workflow preserves every original deployed file and adds only the
-`doppler-v18/` subdirectory. Its preservation report records the original file
-hashes, source artifact and new revision.
+The motion capture is now included in the unified `main` deployment. Open
+`https://hsief.github.io/FMCW-simulator/?capture=motion&lang=en`.
+The former preview deployment is retained only as historical evidence; new
+builds and the interactive tutorial use the root application and the `main`
+source. See the [illustrated capture tutorial](https://hsief.github.io/FMCW-simulator/tutorial/#ch-motion).

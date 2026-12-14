@@ -5,7 +5,7 @@ Run commands in the checkout root. A clean Python 3.11 or 3.12 environment is su
 ~~~sh
 python -m pip install numpy==1.26.4 scipy==1.13.1 matplotlib==3.9.2
 python -B benchmarks/run.py --suite all --out ../replay
-python -B paper/figures.py --out ../figures
+python -B benchmarks/figures.py --out ../figures
 ~~~
 
 Use a fresh output directory. Each suite records commands, return codes, duration, output hashes, logs, environment, available Git revision and input hashes in run.json. External experiments retain their original revision, seeds, source and route hashes in the linked records. The public replay regenerates synthetic controls and checks archived trials. It does not redownload proprietary recordings, retime hardware or rerun ROS by default.
