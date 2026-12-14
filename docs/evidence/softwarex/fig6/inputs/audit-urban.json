@@ -1,0 +1,222 @@
+{
+  "preset": "urbanTraffic",
+  "seed": 917,
+  "position": {
+    "x": 30,
+    "y": 0,
+    "z": 1.65
+  },
+  "lidarConfig": {
+    "enabled": true,
+    "enableSecondaryTofLidar": false,
+    "scanRateHz": 10,
+    "rings": 8,
+    "azimuthSamples": 360,
+    "horizontalFovDeg": 360,
+    "verticalFovMinDeg": -16,
+    "verticalFovMaxDeg": 14,
+    "minRange": 0.6,
+    "maxRange": 70,
+    "scanPattern": "mechanical_360",
+    "rangeNoiseStd": 0.025,
+    "rangeNoisePerMeter": 0.0002,
+    "angleNoiseDeg": 0.02,
+    "dopplerNoiseStd": 0.04,
+    "dopplerBiasMps": 0,
+    "maxUnambiguousVelMps": 0,
+    "dopplerSignConvention": "approaching_negative",
+    "incidenceAngleDropoutDeg": 84,
+    "outlierRate": 0.01,
+    "dropoutRate": 0.02,
+    "enablePerPointTimestamp": true,
+    "enableMotionDistortion": true,
+    "signalModelSpec": {
+      "enabled": false,
+      "wavelengthNm": 1550,
+      "chirpBandwidthGHz": 1.5,
+      "chirpDurationUs": 20,
+      "adcSampleRateMHz": 160,
+      "fftSize": 512,
+      "snrDb": 22
+    }
+  },
+  "frames": [
+    {
+      "frameIndex": 0,
+      "returns": 2322,
+      "vehicle": 29,
+      "pedestrian": 3,
+      "static": 2290,
+      "outliers": 16
+    },
+    {
+      "frameIndex": 1,
+      "returns": 2307,
+      "vehicle": 33,
+      "pedestrian": 3,
+      "static": 2271,
+      "outliers": 22
+    },
+    {
+      "frameIndex": 2,
+      "returns": 2319,
+      "vehicle": 41,
+      "pedestrian": 2,
+      "static": 2276,
+      "outliers": 24
+    },
+    {
+      "frameIndex": 3,
+      "returns": 2317,
+      "vehicle": 42,
+      "pedestrian": 2,
+      "static": 2273,
+      "outliers": 29
+    },
+    {
+      "frameIndex": 4,
+      "returns": 2324,
+      "vehicle": 67,
+      "pedestrian": 3,
+      "static": 2254,
+      "outliers": 26
+    },
+    {
+      "frameIndex": 5,
+      "returns": 2332,
+      "vehicle": 92,
+      "pedestrian": 1,
+      "static": 2239,
+      "outliers": 18
+    },
+    {
+      "frameIndex": 6,
+      "returns": 2339,
+      "vehicle": 129,
+      "pedestrian": 0,
+      "static": 2210,
+      "outliers": 22
+    },
+    {
+      "frameIndex": 7,
+      "returns": 2326,
+      "vehicle": 158,
+      "pedestrian": 1,
+      "static": 2167,
+      "outliers": 18
+    },
+    {
+      "frameIndex": 8,
+      "returns": 2312,
+      "vehicle": 196,
+      "pedestrian": 3,
+      "static": 2113,
+      "outliers": 24
+    },
+    {
+      "frameIndex": 9,
+      "returns": 2298,
+      "vehicle": 219,
+      "pedestrian": 3,
+      "static": 2076,
+      "outliers": 18
+    },
+    {
+      "frameIndex": 10,
+      "returns": 2313,
+      "vehicle": 223,
+      "pedestrian": 3,
+      "static": 2087,
+      "outliers": 27
+    },
+    {
+      "frameIndex": 11,
+      "returns": 2303,
+      "vehicle": 207,
+      "pedestrian": 2,
+      "static": 2094,
+      "outliers": 26
+    }
+  ],
+  "totals": {
+    "returns": 27812,
+    "vehicle": 1436,
+    "pedestrian": 26,
+    "static": 26350,
+    "outliers": 270
+  },
+  "visible": [
+    {
+      "id": "ut_car_26",
+      "kind": "vehicle",
+      "hits": [
+        22,
+        25,
+        32,
+        35,
+        58,
+        82,
+        118,
+        147,
+        185,
+        206,
+        210,
+        193
+      ]
+    },
+    {
+      "id": "ut_car_45",
+      "kind": "vehicle",
+      "hits": [
+        7,
+        8,
+        9,
+        7,
+        9,
+        10,
+        11,
+        11,
+        11,
+        13,
+        13,
+        14
+      ]
+    },
+    {
+      "id": "ut_ped_20",
+      "kind": "pedestrian",
+      "hits": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "ut_ped_60",
+      "kind": "pedestrian",
+      "hits": [
+        2,
+        2,
+        1,
+        1,
+        2,
+        0,
+        0,
+        0,
+        2,
+        2,
+        2,
+        1
+      ]
+    }
+  ]
+}
