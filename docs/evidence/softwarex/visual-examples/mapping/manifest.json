@@ -1,0 +1,19 @@
+{
+  "commit": "d89cdc094796e3dd9cc7d5b975b7f3909c1aa12f",
+  "node": "v24.24.0",
+  "locked_sequence_sha256": "sha256:f53fa47b5dc6dce69ea284dc31ae0985a78e42ea65ae4ffdf9e1d32311fc9b8e",
+  "observations": 359458,
+  "dense_points": 337638,
+  "preview_points": 38037,
+  "single_scan_index": 45,
+  "single_scan_points": 3843,
+  "sha256": {
+    "map.bin": "8a5d19756921a7fe308cc689a97ae08afe64bf199c7f2196289021157f1d7643",
+    "sparse.bin": "224d19a83395149a3ab3f5573bcf046ef431f01f83bea17726f7320d38ae96fb",
+    "single.bin": "7c7474293419ec87f947eb9d8b878335f8be138b970d73765aaca88887a772b7",
+    "map-preview.ply": "b16dd068f3d04342ef3c6386558acfab8cc3dd3dfa080aeba5e5aceef4ea14c1",
+    "trajectory.json": "832492a31cde8c6962c845684e5a4336c460fb74ba1c991ebd154f50c6cf895e",
+    "replay.ts": "aaa4604ac47326a321d8a71e4090ebe56db039b823e4014bb6ad91e457bf0809",
+    "render.py": "06b922b82395c3e3776d4d9743ffd4754874880046d1dfb12abb29e240e64c35"
+  }
+}
