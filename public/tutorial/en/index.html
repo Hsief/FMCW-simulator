@@ -105,7 +105,7 @@
 <tr>
 <td>Install upstream algorithms on the local host</td>
 <td><code>FMCW-Sim-Integrations.zip</code> or the complete source tree</td>
-<td>Git, Python 3.11+, and the specified upstream dependencies; FMCW-LIO additionally requires a Linux ROS1 environment</td>
+<td>Git. CPython 3.11 is recommended for DICP and Dynamic-ICP, with 3.12 wheels also available on x86_64. FMCW-LIO uses a separate Linux ROS 1 environment.</td>
 <td>Adapters, replay, and map output for the actual DICP, Dynamic-ICP, and FMCW-LIO implementations</td>
 </tr>
 <tr>
@@ -2227,8 +2227,9 @@ build/p1/main_smoke --threads max
 </table>
 <p>DICP and Dynamic-ICP are registration/odometry backends. This adapter accumulates scans at estimated poses and adds no loop closure. FMCW-LIO includes a native mapping component; the common <code>map.ply</code> output is a postprocessed accumulation of raw observations and does not represent the upstream implementation's internal deskewed PCD. All three are FMCW <strong>LiDAR</strong> algorithms.</p>
 <h3 id="ch-algorithms-s1-2">Installing and checking the two Python upstream implementations</h3>
+<p>Use CPython 3.11 for the pinned DICP and Dynamic-ICP environment. Open3D 0.19.0 also publishes CPython 3.12 wheels for Linux and Windows x86_64. The pinned stack cannot be installed from stock PyPI with CPython 3.13 or newer. This limit applies to the two Python adapters, not the standalone web launcher or the separate ROS 1 FMCW-LIO workflow.</p>
 <p>On Linux/WSL, run the following from the source or integration-package root:</p>
-<pre><code class="language-bash">python3 -m venv integrations/.venv
+<pre><code class="language-bash">python3.11 -m venv integrations/.venv
 source integrations/.venv/bin/activate
 GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
 python3 integrations/fmcw_adapter.py --algorithm doppler_icp --check

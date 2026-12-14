@@ -10,7 +10,7 @@
       "sections": 4,
       "tables": 1,
       "codeBlocks": 0,
-      "sourceSha256": "668fa4db2a8dd609431781748ece5669468a09b0c85902cd3d8e92a5c18b826e"
+      "sourceSha256": "cfd2ac61c84a0cefeb466adace7fa1d06de82735295e49863eb70036f3ec6c42"
     },
     {
       "id": "ch-install",
@@ -19,7 +19,7 @@
       "sections": 7,
       "tables": 2,
       "codeBlocks": 5,
-      "sourceSha256": "1cad95dda51aa0b2e897012ac721b98deaba326fab5676b9e25d7ceaca8b9e82"
+      "sourceSha256": "a10235d93b70b6cebdde17fbacdfbfb25559cef0df25545dc8540995a4cd1d10"
     },
     {
       "id": "ch-start",
@@ -91,7 +91,7 @@
       "sections": 8,
       "tables": 3,
       "codeBlocks": 12,
-      "sourceSha256": "e9647b8381839be12d3a2a1b052548d05a980612774945ce3f8948d95aea56c1"
+      "sourceSha256": "ba16641aff3747f80ddf7467cc7eb16df69fe1444b106dd0dd4257e3809cb13f"
     },
     {
       "id": "ch-evaluation",

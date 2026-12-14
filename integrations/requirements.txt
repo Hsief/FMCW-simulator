@@ -1,4 +1,5 @@
-# Python >= 3.11. Install in a venv; no ROS packages are installed here.
+# CPython 3.11 recommended; Open3D 0.19.0 also has CPython 3.12 wheels on x86_64 Linux/Windows.
+# This pinned stack does not have stock PyPI support on CPython 3.13+. Use a venv; no ROS packages are installed here.
 numpy==2.3.5
 scipy==1.17.0
 scikit-learn==1.6.1

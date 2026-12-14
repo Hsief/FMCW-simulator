@@ -28,10 +28,10 @@ separate runners. No external plugin is silently replaced by a built-in method.
 ## Open-source integrations: archive to TUM and PLY
 
 Run from the repository root. For the two Python ICP integrations, first create
-and activate a Python 3.11+ environment and install the pinned dependencies:
+and activate a CPython 3.11 virtual environment. CPython 3.12 also has compatible Open3D wheels on x86_64 Linux and Windows. The pinned Open3D 0.19.0 wheel is not available on stock PyPI for 3.13 or newer. See [the pinned setup](../integrations/README.md#install-the-two-ndjson-backends).
 
 ~~~bash
-python3 -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
 GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
 ~~~

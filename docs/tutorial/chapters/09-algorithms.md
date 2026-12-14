@@ -15,10 +15,12 @@ DICP 与 Dynamic-ICP 是配准/里程计后端，本适配器按估计位姿累�
 
 ### 8.2 安装并检查两个 Python 上游
 
+DICP 与 Dynamic-ICP 的固定依赖建议使用 CPython 3.11。Open3D 0.19.0 也为 Linux 和 Windows x86_64 提供 CPython 3.12 预编译包；CPython 3.13 或更新版本无法直接从 PyPI 安装这套依赖。此限制仅适用于这两个 Python 适配器，不适用于独立网页启动器或 ROS 1 的 FMCW-LIO 流程。
+
 Linux/WSL，从源码或集成包根目录：
 
 ```bash
-python3 -m venv integrations/.venv
+python3.11 -m venv integrations/.venv
 source integrations/.venv/bin/activate
 GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
 python3 integrations/fmcw_adapter.py --algorithm doppler_icp --check

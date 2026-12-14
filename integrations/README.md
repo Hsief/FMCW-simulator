@@ -44,12 +44,11 @@ in this release.
 
 ## Install the two NDJSON backends
 
-Use Python 3.11 or newer, Git, and a virtual environment. The pinned dependencies
-include official Open3D 0.19 wheels and the authors' Dynamic-ICP source commit.
+Use CPython 3.11 for the pinned DICP and Dynamic-ICP environment. Open3D 0.19.0 also publishes CPython 3.12 wheels for Linux and Windows x86_64. The pinned stack cannot be installed from stock PyPI with CPython 3.13 or newer. This limit applies to the two Python adapters, not the standalone web launcher or the separate ROS 1 FMCW-LIO workflow. Install Git and use a dedicated virtual environment. See the [Open3D 0.19.0 wheel list](https://pypi.org/project/open3d/0.19.0/#files).
 The scikit-learn pin avoids an incompatible HDBSCAN `force_all_finite` API change.
 
 ```bash
-python3 -m venv integrations/.venv
+python3.11 -m venv integrations/.venv
 source integrations/.venv/bin/activate
 GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
 python3 integrations/fmcw_adapter.py --algorithm doppler_icp --check

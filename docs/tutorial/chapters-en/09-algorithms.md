@@ -16,10 +16,12 @@ DICP and Dynamic-ICP are registration/odometry backends. This adapter accumulate
 
 ### 8.2 Installing and checking the two Python upstream implementations
 
+Use CPython 3.11 for the pinned DICP and Dynamic-ICP environment. Open3D 0.19.0 also publishes CPython 3.12 wheels for Linux and Windows x86_64. The pinned stack cannot be installed from stock PyPI with CPython 3.13 or newer. This limit applies to the two Python adapters, not the standalone web launcher or the separate ROS 1 FMCW-LIO workflow.
+
 On Linux/WSL, run the following from the source or integration-package root:
 
 ```bash
-python3 -m venv integrations/.venv
+python3.11 -m venv integrations/.venv
 source integrations/.venv/bin/activate
 GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
 python3 integrations/fmcw_adapter.py --algorithm doppler_icp --check

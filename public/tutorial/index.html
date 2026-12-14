@@ -105,7 +105,7 @@
 <tr>
 <td>为自己的主机安装上游算法</td>
 <td><code>FMCW-Sim-Integrations.zip</code> 或完整源码</td>
-<td>Git、Python 3.11+ 和指定上游依赖；FMCW-LIO 另需 ROS1 Linux 环境</td>
+<td>Git；DICP 和 Dynamic-ICP 建议 CPython 3.11，x86_64 上亦可用 3.12；FMCW-LIO 另需 Linux ROS 1 环境</td>
 <td>真实 DICP、Dynamic-ICP、FMCW-LIO 的适配、回放与地图输出</td>
 </tr>
 <tr>
@@ -2227,8 +2227,9 @@ build/p1/main_smoke --threads max
 </table>
 <p>DICP 与 Dynamic-ICP 是配准/里程计后端，本适配器按估计位姿累积地图，没有新增回环。FMCW-LIO 本身有原生建图模块；统一输出 <code>map.ply</code> 则是后处理累积的原始观测，不是声称上游内部的去畸变 PCD。三者是 FMCW <strong>激光雷达</strong> 算法。</p>
 <h3 id="ch-algorithms-s1-2">安装并检查两个 Python 上游</h3>
+<p>DICP 与 Dynamic-ICP 的固定依赖建议使用 CPython 3.11。Open3D 0.19.0 也为 Linux 和 Windows x86_64 提供 CPython 3.12 预编译包；CPython 3.13 或更新版本无法直接从 PyPI 安装这套依赖。此限制仅适用于这两个 Python 适配器，不适用于独立网页启动器或 ROS 1 的 FMCW-LIO 流程。</p>
 <p>Linux/WSL，从源码或集成包根目录：</p>
-<pre><code class="language-bash">python3 -m venv integrations/.venv
+<pre><code class="language-bash">python3.11 -m venv integrations/.venv
 source integrations/.venv/bin/activate
 GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
 python3 integrations/fmcw_adapter.py --algorithm doppler_icp --check

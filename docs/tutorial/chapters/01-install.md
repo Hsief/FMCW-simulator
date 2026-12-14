@@ -10,7 +10,7 @@
 | Windows 本地网页与原生生成器 | `FMCW-Sim-Windows-x64.zip` | Python 3.11+；原生程序另需 Microsoft Visual C++ x64 运行库 | 已编译网页、Windows x64 原生可执行程序、桥接与适配器源码 |
 | Ubuntu / WSL 本地网页与原生生成器 | `FMCW-Sim-Ubuntu22-x86_64.tar.gz` | Ubuntu 22.04+ x86_64、Python 3.11+、`libgomp1`、`libstdc++6` | 与统一 Release 对应的 Linux 原生工具和网页 |
 | 仅部署离线网页 | `FMCW-Sim-Web.zip` | Python；统一手册建议 3.11+ | 编译完成的前端与内置算法；不含上游算法运行环境 |
-| 为自己的主机安装上游算法 | `FMCW-Sim-Integrations.zip` 或完整源码 | Git、Python 3.11+ 和指定上游依赖；FMCW-LIO 另需 ROS1 Linux 环境 | 真实 DICP、Dynamic-ICP、FMCW-LIO 的适配、回放与地图输出 |
+| 为自己的主机安装上游算法 | `FMCW-Sim-Integrations.zip` 或完整源码 | Git；DICP 和 Dynamic-ICP 建议 CPython 3.11，x86_64 上亦可用 3.12；FMCW-LIO 另需 Linux ROS 1 环境 | 真实 DICP、Dynamic-ICP、FMCW-LIO 的适配、回放与地图输出 |
 | 修改代码或自建网站 | Git 源码 | Node.js 22.12+、Bun，或 npm；C++ 部分另装编译链 | 开发、测试、网页构建、原生编译 |
 
 发布资产从 [v1.0.0 Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) 下载。文件名、源代码版本和完整性校验分别见 `README-RELEASE.txt`、`REVISION.txt`、`build.json` 与 `SHA256SUMS.txt`。上游依赖是可选安装项，未包含在浏览器执行环境中。
