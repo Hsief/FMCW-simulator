@@ -145,7 +145,8 @@ jobs:
           python -m pip install numpy==1.26.4 scipy==1.13.1
           cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
           cmake --build build --target fmcw_dataset --parallel 2
-          build/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv --scene street --frames 200 --rate 10 --columns 180 --threads 2 --level 0 --out native-data
+          # Match the job's OMP_NUM_THREADS=1; the generator rejects larger teams.
+          build/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv --scene street --frames 200 --rate 10 --columns 180 --threads 1 --level 0 --out native-data
           python research/fmcw_lio.py native-data runs/true --reserve-tail
           cp -r runs/true runs/false
       - name: Build and replay unmodified official FMCW-LIO
