@@ -134,3 +134,17 @@ See [Urban traffic: recording and evaluation](https://github.com/Hsief/FMCW-simu
 [S36]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/StudioTools.tsx
 [S37]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/components/MotionCapturePanel.tsx
 [S38]: https://github.com/Hsief/FMCW-simulator/blob/v1.0.0/src/core/motionComparison.ts
+
+### 4.7 Save and reuse a custom scene
+
+The web application adds vehicles and pedestrians to a built-in scene. Each actor has an independent ID and timed trajectory. Opening a saved scene restores the simulation settings at time zero rather than resuming a previous session. The original preset remains unchanged.
+
+1. Select **Large City (5×5 km)** in the top toolbar. Stop recording, open **My scenes**, and enter **Crossing 01**. Select **+ Vehicle** and name it **Car A**.
+2. In **t, X, Y, Z, Yaw** order, enter **(0, 9, −4, 0, 0)** and **(3, 15, −4, 0, 0)**. Time is in seconds, position in metres and yaw in degrees. The car travels along world +X at 2 m/s for 3 s and then stops.
+3. Select **+ Pedestrian**. Enter **(0, 18, −8, 0, 90)** and **(6, 18, 0, 0, 90)**. Switch between actors and drag the preview slider to inspect horizontal position and speed. **+ Keyframe** copies the previous pose one second later to insert a dwell. Edit the new row to define another segment.
+4. Select **Save & apply**. Reload the page and select **My scenes → Open** next to **Crossing 01**. The preset, sensor settings and actor tracks are restored. Select **Rec** to collect a sequence. To edit a track, return to **My scenes** and select the actor. Enter a new scene name to save a copy. Replacing a scene of the same name requires confirmation. **Apply only** does not write to the library.
+5. Select **Export project** to download a `.fmcwproj.json` file. On another device, use **My scenes → Import project**, inspect the tracks and select **Save & apply**. The local library is specific to the browser profile and site origin. Back up projects before clearing site data. A project does not contain recorded scans, external mesh assets or datasets. Save full recordings separately as `.fmcw4d.json`.
+
+**Trajectory conventions.** Time refers to simulation start, not recording start. Each track has 2–256 keys, begins at 0 s and increases by at least 0.001 s between keys, up to 86400 s. Coordinates specify the centre of the actor base in the world frame. Z does not follow terrain automatically. Yaw is measured counterclockwise from +X and interpolated along the shortest arc. Position is piecewise linear. Velocity at a key is that of the following segment and is zero at and after the last key. Scripted actors do not avoid obstacles. Inspect the road height, walls and other actors in the 3D view.
+
+**Recording check.** In a full recording, `metadata.recordingConfig.timedActors` lists the custom actor names, IDs, types and trajectories. Match these IDs to each frame's `groundTruthState.dynamicObjectsSnapshot` and per-point `truthLabels[i].objectId`. The example car has base coordinates (12, −4, 0) m at 1.5 s. If there is no frame at exactly this time, compute the reference position at the available frame timestamp. An actor can be present without returning a point. Exclude flagged outliers when counting returns.
