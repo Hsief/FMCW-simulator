@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Box3, Matrix4, Vector3 } from 'three';
+import { OBB } from 'three/examples/jsm/math/OBB.js';
+import { MeshBvhRegistry } from './meshBvh';
+import { createZeroDrivingInput, initRapierPhysics, PhysicsWorldManager } from './physics';
+import { spawnHeight } from './carriers';
 import { SeededRandom } from './math';
 import {
   buildDynamicActorsForPreset, createDefaultEgoConfig, createDefaultLidarConfig,
@@ -7,7 +12,7 @@ import {
 } from './scenes';
 import { simulateFmcwScan } from './sensor';
 import { WORLD_PRESET_META } from './world';
-import { loadModeledSite } from './modeledSites';
+import { builtInAssetId, loadModeledSite } from './modeledSites';
 import type { SceneObject } from './types';
 
 const preset = 'urbanTraffic';
@@ -18,8 +23,8 @@ const state = (o: SceneObject, t: number) =>
 
 test('urban traffic: repeatable identities, moving vehicles and pedestrians, bounded tracks', () => {
   const objects = actors();
-  assert.ok(objects.filter(o => o.kind === 'vehicle').length >= 48);
-  assert.ok(objects.filter(o => o.kind === 'pedestrian').length >= 60);
+  assert.equal(objects.filter(o => o.kind === 'vehicle').length, 76);
+  assert.equal(objects.filter(o => o.kind === 'pedestrian').length, 80);
   const ids = new Set(objects.map(o => o.id));
   assert.equal(ids.size, objects.length);
   assert.ok(!ids.has(''));
@@ -121,3 +126,96 @@ test('urban traffic: point labels join dynamic snapshots without leaking into ob
   }
 });
 
+// Sample beyond one lap of the slower lane. This checks prescribed paths,
+// not continuous contact resolution or driver reactions.
+test('urban traffic: sampled actor envelopes clear one another and the street mesh', async () => {
+  await loadModeledSite(preset);
+  const mesh = MeshBvhRegistry.getByKey('imported_' + builtInAssetId(preset));
+  assert.ok(mesh);
+  const boxes = actors().map(actor => {
+    const {x, y, z} = actor.dimensions;
+    // Omit the lowest 3 cm so lane paint and the supporting deck are not obstacles.
+    const local = new Box3(new Vector3(-x/2, -y/2, .03), new Vector3(x/2, y/2, z));
+    return {actor, local, bounds: new OBB(), matrix: new Matrix4()};
+  });
+  for (let t = 0; t <= 520; t++) {
+    for (const {actor, local, bounds, matrix} of boxes) {
+      const {position, quaternion: q} = state(actor, t).pose;
+      matrix.makeRotationZ(2 * Math.atan2(q.z, q.w)).setPosition(position.x, position.y, position.z);
+      bounds.fromBox3(local).applyMatrix4(matrix);
+      if (t % 10 === 0) {
+        assert.ok(!mesh.bvh.intersectsBox(local, matrix), `${actor.id} intersects street mesh at ${t}s`);
+      }
+    }
+    // World X sweep: maximum summed horizontal half-diagonals are below 6 m.
+    boxes.sort((a, b) => a.bounds.center.x - b.bounds.center.x);
+    for (let i = 0; i < boxes.length; i++) {
+      const a = boxes[i];
+      for (let j = i + 1; j < boxes.length; j++) {
+        const b = boxes[j];
+        if (b.bounds.center.x - a.bounds.center.x > 6) break;
+        assert.ok(!a.bounds.intersectsOBB(b.bounds), `${a.actor.id} overlaps ${b.actor.id} at ${t}s`);
+      }
+    }
+  }
+});
+
+test('urban traffic: Rapier tracks the authored poses and velocities at 10 Hz', async () => {
+  await initRapierPhysics();
+  const {object} = await loadModeledSite(preset);
+  const physics = new PhysicsWorldManager({enableGroundPlane: false, terrainPreset: preset});
+  const traffic = actors();
+  try {
+    physics.spawnEgo({x: 30, y: 0, z: spawnHeight('vehicle', preset)});
+    physics.addStaticObject(object);
+    physics.syncDynamicActors(traffic);
+    for (let frame = 1; frame <= 12; ++frame) {
+      physics.stepFixedSubsteps(12, createZeroDrivingInput());
+      const snapshots = new Map(physics.getDynamicObjectStates().map(s => [s.id, s]));
+      assert.equal(snapshots.size, traffic.length);
+      for (const actor of traffic) {
+        const actual = snapshots.get(actor.id)!;
+        const expected = state(actor, frame / 10);
+        const p = actual.pose.position, ref = expected.pose.position;
+        const q = actual.pose.quaternion, r = expected.pose.quaternion;
+        const v = actual.linearVelocityWorld, w = expected.linearVelocityWorld;
+        const tag = `${actor.id} at frame ${frame}`;
+        // Compare the single-precision Rapier pose and the scripted velocity
+        // independently; differencing float positions near 1 km loses precision.
+        assert.ok(Math.hypot(p.x-ref.x, p.y-ref.y, p.z-ref.z) < 1e-4, tag + ' position');
+        assert.ok(Math.abs(q.x*r.x + q.y*r.y + q.z*r.z + q.w*r.w) > .999999, tag + ' orientation');
+        assert.ok(Math.hypot(v.x-w.x, v.y-w.y, v.z-w.z) < 1e-8, tag + ' velocity');
+        const a = actual.angularVelocityWorld, b = expected.angularVelocityWorld;
+        assert.ok(Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z) < 1e-8, tag + ' angular velocity');
+      }
+    }
+    assert.equal(physics.getTelemetry().collisionCount, 0);
+  } finally {
+    physics.dispose();
+  }
+});
+
+
+test('urban traffic: longitudinal pruning preserves every ray and full actor snapshots', () => {
+  const traffic = actors();
+  const zero = {x:0, y:0, z:0};
+  const capture = (prune: boolean, physics: boolean) => simulateFmcwScan({
+    frameIndex: 9, frameTimestamp: .9, sceneObjects: traffic,
+    lidarConfig: {...createDefaultLidarConfig(), rings: 8, azimuthSamples: 180, maxRange: 70},
+    egoConfig: createDefaultEgoConfig(preset), rng: new SeededRandom(917),
+    terrainPreset: prune ? preset : undefined, disableFlatGround: true,
+    physicsDynamicStates: physics ? traffic.map(o => state(o, .9)) : undefined,
+    egoTruthAtStart: {frameIndex: 9, timestamp: .9,
+      pose: {position:{x:30,y:0,z:1.65},quaternion:{x:0,y:0,z:0,w:1}},
+      velocityWorld: {x:10,y:0,z:0}, velocityBody: {x:10,y:0,z:0},
+      angularVelocityBody: zero, accelBody: zero, trueImuAccelBias: zero, trueImuGyroBias: zero},
+  });
+  for (const physics of [true, false]) {
+    const reference = capture(false, physics);
+    assert.ok(reference.scan.length > 0);
+    const bounded = capture(true, physics);
+    assert.deepEqual(bounded.scan, reference.scan);
+    assert.deepEqual(bounded.truth, reference.truth);
+    assert.deepEqual(bounded.dynamicStatesAtFrame, reference.dynamicStatesAtFrame);
+  }
+});
