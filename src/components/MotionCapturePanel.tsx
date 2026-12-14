@@ -31,6 +31,7 @@ export function MotionCapturePanel(props: Props) {
   const v = truth.velocityWorld;
   const speed = Math.hypot(v.x, v.y, v.z);
   const current = props.replayIndex === null ? bundle?.scans[selected] : undefined;
+  const showingScene = props.replayIndex === null && !!bundle && selected < 0;
   const button = 'rounded border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs hover:bg-slate-700 disabled:opacity-40';
   return <>
     <header className="absolute inset-x-0 top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b border-slate-600 bg-slate-950/95 px-4 py-3 text-slate-100">
@@ -66,7 +67,7 @@ export function MotionCapturePanel(props: Props) {
       <div className="font-mono text-xl font-semibold tabular-nums">{speed.toFixed(3)} <span className="text-sm font-normal">m/s</span></div>
       <div className="mt-1 font-mono text-xs tabular-nums">t = {truth.timestamp.toFixed(3)} s · frame {truth.frameIndex}</div>
       <div className="mt-1 font-mono text-[11px] text-slate-300">x = {truth.pose.position.x.toFixed(3)} · y = {truth.pose.position.y.toFixed(3)} · z = {truth.pose.position.z.toFixed(3)} m</div>
-      <div className="mt-2 text-xs">{current?.label ?? (bundle ? 'Dynamic 3D scene' : 'Raster FMCW')} · {scan.length.toLocaleString()} returns</div>
+      <div className="mt-2 text-xs">{showingScene ? 'Dynamic 3D scene' : `${current?.label ?? 'Raster FMCW'} · ${scan.length.toLocaleString()} returns`}</div>
       {current && <div className="mt-1 text-[11px] text-slate-300">
         {current.modality === 'fmcw' ? `${current.stats.negativePoints} negative / ${current.stats.nearZeroPoints} near zero / ${current.stats.positivePoints} positive`
           : 'No Doppler measurement · neutral colour'}
