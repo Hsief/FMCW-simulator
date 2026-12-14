@@ -6,6 +6,7 @@ const scenarios=[
  ['mech_360_32','Mechanical ToF','tof','mechanical_spinning','mechanical_360',32,160,360,-25,15,120],
  ['aeva_fmcw_style','Raster FMCW','fmcw','bidirectional_raster','solid_state_fov',24,140,120,-15,15,200],
  ['solid_state_fmcw','MEMS FMCW','fmcw','mems_lissajous','oscillating_non_repetitive',20,120,110,-16,16,160],
+ ['long_range_fmcw','Adaptive ROI FMCW','fmcw','adaptive_roi','solid_state_fov',24,150,90,-12,10,260],
  ['livox_avia_style','Risley ToF','tof','risley_prism','oscillating_non_repetitive',18,140,70.4,-38.6,38.6,190],
 ];
 const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
