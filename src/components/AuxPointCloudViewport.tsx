@@ -9,10 +9,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Compass, Radar, ZoomIn, ZoomOut } from 'lucide-react';
+import { DopplerLegend } from './DopplerLegend';
+import { displayRgbCss, pointDopplerDisplayColor } from '../core/dopplerDisplay';
 import type {
   DopplerSignConvention,
   FrameEvaluation,
   GroundTruthState,
+  LidarModality,
   LidarPoint,
   PointColorMode,
   Pose6D,
@@ -34,23 +37,7 @@ interface AuxPointCloudViewportProps {
   layers?: ViewportLayers;
   externalTrajectory?: Pose6D[];
   dopplerSignConvention?: DopplerSignConvention;
-}
-
-function dopplerCssColor(v: number, isDyn: boolean): string {
-  if (isDyn && Math.abs(v) > 0.6) return '#FF5238';
-  const s = Math.max(-1, Math.min(1, v / 12));
-  if (s < 0) {
-    const k = -s;
-    const r = Math.round(235 * (1 - k) + 20 * k);
-    const g = Math.round(242 * (1 - k) + 184 * k);
-    const b = Math.round(250 * (1 - k) + 250 * k);
-    return `rgb(${r},${g},${b})`;
-  }
-  const k = s;
-  const r = Math.round(235 * (1 - k) + 249 * k);
-  const g = Math.round(242 * (1 - k) + 84 * k);
-  const b = Math.round(250 * (1 - k) + 46 * k);
-  return `rgb(${r},${g},${b})`;
+  lidarModality?: LidarModality;
 }
 
 // Reuse a quantized visual palette between frames. Numeric observations remain untouched.
@@ -81,6 +68,7 @@ export const AuxPointCloudViewport: React.FC<AuxPointCloudViewportProps> = ({
   layers,
   externalTrajectory,
   dopplerSignConvention = 'approaching_negative',
+  lidarModality,
 }) => {
   const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mapCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -93,9 +81,6 @@ export const AuxPointCloudViewport: React.FC<AuxPointCloudViewportProps> = ({
   const showGt = (layers?.showGtTrajectory ?? true) && gtTrajectory.length > 0 && latestEval?.gtAvailable !== false;
   const showEst = layers?.showEstTrajectory ?? true;
   const pointSize = Math.max(1, Math.min(5, (layers?.pointSize ?? 0.36) * 6));
-  const approachingPositive = dopplerSignConvention === 'approaching_positive';
-  const nearLabel = locale === 'zh' ? '靠近' : 'Approach';
-  const farLabel = locale === 'zh' ? '远离' : 'Recede';
 
   // A paused frame must be redrawn after docking panels or changing the window size.
   useEffect(() => {
@@ -179,7 +164,7 @@ export const AuxPointCloudViewport: React.FC<AuxPointCloudViewportProps> = ({
       } else if (colorMode === 'residual') {
         ctx.fillStyle = isDyn ? '#F43F5E' : residuals && i < residuals.length ? paletteColor(Math.abs(residuals[i]) / 1.5) : '#64748b';
       } else {
-        ctx.fillStyle = pt.sensorId === 'tof_aux' ? '#64748b' : dopplerCssColor(pt.doppler, isDyn);
+        ctx.fillStyle = displayRgbCss(pointDopplerDisplayColor(pt, lidarModality));
       }
       ctx.fillRect(sx - pointSize / 2, sy - pointSize / 2, pointSize, pointSize);
     }
@@ -194,7 +179,7 @@ export const AuxPointCloudViewport: React.FC<AuxPointCloudViewportProps> = ({
     ctx.fill();
 
     ctx.restore();
-  }, [latestScan, latestSlamOutput, colorMode, scanRangeM, resizeVersion, showScan, pointSize]);
+  }, [latestScan, latestSlamOutput, colorMode, lidarModality, scanRangeM, resizeVersion, showScan, pointSize]);
 
   // 2. Render SLAM Accumulated Map + GT (Emerald) vs Estimated (Rose) Trajectory
   useEffect(() => {
@@ -355,12 +340,14 @@ export const AuxPointCloudViewport: React.FC<AuxPointCloudViewportProps> = ({
           {(!showScan || !latestScan.length) && <div className="pointer-events-none absolute inset-x-0 top-3 text-center text-[11px] text-slate-400">
             {!showScan ? (locale === 'zh' ? '点云图层已关闭' : 'Scan layer hidden') : (locale === 'zh' ? '本帧暂无点云' : 'No returns for this frame')}
           </div>}
-          <div className="pointer-events-none absolute bottom-1.5 left-2 right-2 flex items-center justify-between font-mono text-[10px] text-slate-400">
-            <span className="text-sky-400">{colorMode === 'doppler' ? `−v (${approachingPositive ? farLabel : nearLabel})` : ''}</span>
+          <div className="pointer-events-none absolute bottom-1.5 left-2 right-2 text-center font-mono text-[10px] text-slate-400">
             <span>R={scanRangeM}m · Dyn={latestSlamOutput?.dynamicRejectedCount ?? 0}</span>
-            <span className="text-orange-400">{colorMode === 'doppler' ? `+v (${approachingPositive ? nearLabel : farLabel})` : ''}</span>
           </div>
         </div>
+        {colorMode === 'doppler' && showScan && <DopplerLegend
+          locale={locale} points={latestScan} modality={lidarModality}
+          signConvention={dopplerSignConvention} compact className="mx-2 mb-2 shrink-0"
+        />}
       </div>
 
       {/* Tertiary Viewport: SLAM Accumulated Map & GT vs Est Trajectory */}

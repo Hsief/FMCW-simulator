@@ -2,6 +2,8 @@ import { DriveView, ChaseAngles } from '../core/driveView';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SoftwareViewport } from './SoftwareViewport';
+import { DopplerLegend } from './DopplerLegend';
+import { dopplerRangeRate, hasDopplerMeasurement, pointDopplerDisplayColor } from '../core/dopplerDisplay';
 import { isHillSite } from '../core/hillSites';
 import { MeshBvhRegistry } from '../core/meshBvh';
 import { meshRelief } from '../core/meshRelief';
@@ -34,7 +36,9 @@ import { evaluateTerrainHeight, WORLD_PRESET_META } from '../core/world';
 import type {
   CameraMode,
   CarrierType,
+  DopplerSignConvention,
   GroundTruthState,
+  LidarModality,
   LidarPoint,
   ObjectStateAtTime,
   PhysicsColliderDebugItem,
@@ -67,6 +71,9 @@ export interface Viewport3DProps {
   onSelectObject: (id: string | null) => void;
   egoTruth: GroundTruthState;
   latestScan: LidarPoint[];
+  dopplerSignConvention?: DopplerSignConvention;
+  lidarModality?: LidarModality;
+  showDopplerLegend?: boolean;
   latestSlamOutput: SlamOutput | null;
   sampledRaysWorld: Float32Array;
   accumulatedMapPoints: Float32Array;
@@ -106,26 +113,16 @@ function colorTurbo(val01: number): [number, number, number] {
   return [r, g, b];
 }
 
-function colorDivergingDoppler(vMps: number, maxAbs = 14): [number, number, number] {
-  const s = Math.max(-1, Math.min(1, vMps / maxAbs));
-  if (s < 0) {
-    const k = -s;
-    return [0.95 * (1 - k) + 0.08 * k, 0.96 * (1 - k) + 0.62 * k, 0.98 * (1 - k) + 0.98 * k];
-  }
-  const k = s;
-  return [0.95 * (1 - k) + 0.96 * k, 0.96 * (1 - k) + 0.28 * k, 0.98 * (1 - k) + 0.16 * k];
-}
-
 function colorPoint(
   pt: LidarPoint,
   residual: number,
   isDynamic: boolean,
   mode: PointColorMode,
-  scanPeriod: number
+  scanPeriod: number,
+  modality?: LidarModality,
 ): [number, number, number] {
   if (mode === 'doppler') {
-    if (isDynamic && Math.abs(pt.doppler) > 0.6) return [1.0, 0.36, 0.22];
-    return colorDivergingDoppler(pt.doppler, 12);
+    return pointDopplerDisplayColor(pt, modality);
   }
   if (mode === 'height') {
     return colorTurbo((pt.z + 2.5) / 18.0);
@@ -203,20 +200,26 @@ export function Viewport3D(props: Viewport3DProps) {
   }, [type]);
   const carrierRig = rig?.type === type ? rig : undefined;
   const id = builtInAssetId(props.scenePreset);
-  const street = id && props.layers.sceneMode !== 'hidden'
-    && props.staticObjects.some(obj => obj.importedAssetId === id)
+  const street = id && props.staticObjects.some(obj => obj.importedAssetId === id)
     && props.importedMeshes[id];
-  return <>
+  return <div className="relative h-full w-full">
     {webgl
       ? <WebglViewport {...props} carrierRig={carrierRig} softwareGl={backend === 'software'} />
       : <SoftwareViewport {...props} street={street || undefined} carrierRig={carrierRig} colorPoint={colorPoint} />}
+    {props.showDopplerLegend !== false && (props.layers.colorMode === 'doppler' || props.layers.showDopplerField)
+      && (props.layers.showLiveScan || props.layers.showDopplerField) && <DopplerLegend
+        locale={props.locale} points={props.latestScan} modality={props.lidarModality}
+        signConvention={props.dopplerSignConvention}
+        className={'pointer-events-none absolute right-3 z-20 w-64 max-w-[calc(100%-1.5rem)] '
+          + (props.playMode || props.drivingMode ? 'top-16 max-[1341px]:top-[100px] max-[841px]:top-[156px]' : 'top-14')}
+      />}
     {!carrierRig && failed !== type && <span role="status" className="pointer-events-none absolute inset-x-0 bottom-28 text-center text-xs text-cyan-50">
       <span className="rounded bg-slate-950/80 px-3 py-1.5">{props.locale === 'zh' ? '正在载入载体模型…' : 'Loading carrier…'}</span>
     </span>}
     {failed === type && <span role="alert" className="absolute left-3 top-16 bg-amber-950 px-2 py-1 text-xs text-amber-200">
       {props.locale === 'zh' ? '载体模型加载失败，请检查模型文件' : 'Carrier model unavailable. Check the GLB file.'}
     </span>}
-  </>;
+  </div>;
 
 }
 
@@ -236,6 +239,8 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
   onSelectObject,
   egoTruth,
   latestScan,
+  dopplerSignConvention = 'approaching_negative',
+  lidarModality,
   latestSlamOutput,
   sampledRaysWorld,
   accumulatedMapPoints,
@@ -483,7 +488,7 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
 
     // Live scan point cloud
     const scanGeo = new THREE.BufferGeometry();
-    const scanMat = new THREE.PointsMaterial({ size: 0.28, vertexColors: true, sizeAttenuation: true });
+    const scanMat = new THREE.PointsMaterial({ size: 0.28, vertexColors: true, sizeAttenuation: true, toneMapped: false, fog: false });
     const scanPoints = new THREE.Points(scanGeo, scanMat);
     scanPoints.frustumCulled = false;
     worldRoot.add(scanPoints);
@@ -507,7 +512,7 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
 
     // Doppler velocity vector field overlay
     const dopGeo = new THREE.BufferGeometry();
-    const dopMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.88 });
+    const dopMat = new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
     const dopLine = new THREE.LineSegments(dopGeo, dopMat);
     dopLine.frustumCulled = false;
     worldRoot.add(dopLine);
@@ -1176,6 +1181,7 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
 
         const qThree = new THREE.Quaternion(q.x, q.y, q.z, q.w);
         const vTmp = new THREE.Vector3();
+        const displayColor = new THREE.Color();
         const residuals = latestSlamOutput?.pointResiduals;
         const dynMask = latestSlamOutput?.dynamicMask;
 
@@ -1191,17 +1197,24 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
 
           const res = residuals && i < residuals.length ? residuals[i] : 0;
           const isDyn = dynMask && i < dynMask.length ? dynMask[i] === 1 : false;
-          const [r, g, b] = colorPoint(pt, res, isDyn, layers.colorMode, 0.1);
-          col[i * 3] = r;
-          col[i * 3 + 1] = g;
-          col[i * 3 + 2] = b;
+          const [r, g, b] = colorPoint(pt, res, isDyn, layers.colorMode, 0.1, lidarModality);
+          if (layers.colorMode === 'doppler') {
+            displayColor.setRGB(r, g, b, THREE.SRGBColorSpace);
+            col[i * 3] = displayColor.r;
+            col[i * 3 + 1] = displayColor.g;
+            col[i * 3 + 2] = displayColor.b;
+          } else {
+            col[i * 3] = r;
+            col[i * 3 + 1] = g;
+            col[i * 3 + 2] = b;
+          }
 
-          if (layers.showDopplerField && i % 4 === 0 && Math.abs(pt.doppler) > 0.35) {
+          if (layers.showDopplerField && i % 4 === 0 && hasDopplerMeasurement(pt, lidarModality) && Math.abs(pt.doppler) > 0.35) {
             const len = Math.max(0.01, Math.hypot(vTmp.x, vTmp.y, vTmp.z));
-            const scale = Math.max(-4.5, Math.min(4.5, pt.doppler * 0.25));
+            const scale = Math.max(-4.5, Math.min(4.5, dopplerRangeRate(pt.doppler, dopplerSignConvention) * 0.25));
             dopPos.push(wx, wy, wz, wx + (vTmp.x / len) * scale, wy + (vTmp.y / len) * scale, wz + (vTmp.z / len) * scale);
-            const [dr, dg, db] = colorDivergingDoppler(pt.doppler, 10);
-            dopCol.push(dr, dg, db, dr, dg, db);
+            displayColor.setRGB(...pointDopplerDisplayColor(pt, lidarModality), THREE.SRGBColorSpace);
+            dopCol.push(displayColor.r, displayColor.g, displayColor.b, displayColor.r, displayColor.g, displayColor.b);
           }
         }
         scanPoints.geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -1403,6 +1416,8 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
     view,
     angles,
     latestScan,
+    dopplerSignConvention,
+    lidarModality,
     latestSlamOutput,
     sampledRaysWorld,
     accumulatedMapPoints,
@@ -1964,14 +1979,8 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] text-slate-300">
-            {layers.colorMode === 'doppler' ? (
-              <>
-                <span className="text-cyan-300">-12</span>
-                <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#149EF8] via-[#F1F5F9] to-[#F44729]" />
-                <span className="text-rose-400">+12 m/s</span>
-              </>
-            ) : (
+          {(layers.colorMode !== 'doppler' || (layers.showReconstructedSurfels && reconstructedSurfels.length > 0)) && <div className="flex items-center gap-2 rounded border border-slate-800/80 bg-[#0B101A]/95 px-2.5 py-1 font-mono text-[10px] text-slate-300">
+            {layers.colorMode !== 'doppler' && (
               <>
                 <span>LOW</span>
                 <div className="h-2 w-20 rounded-sm bg-gradient-to-r from-[#30123B] via-[#1AE4B6] to-[#7A0403]" />
@@ -1984,7 +1993,7 @@ const WebglViewport: React.FC<Viewport3DProps & {softwareGl: boolean}> = ({
                 <span className="text-violet-400">■补全</span>
               </span>
             )}
-          </div>
+          </div>}
         </div>
       )}
     </div>

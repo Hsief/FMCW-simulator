@@ -1014,23 +1014,40 @@ export class PhysicsWorldManager {
         }
       }
 
-      // Bounded cruise-control force (gentle enough that collisions with Ego produce genuine velocity changes!)
+      // Land traffic needs enough actuator authority to overcome contact
+      // friction at walking speeds. The old 1.2/s gain could not even start a
+      // slow pedestrian on a flat road. Apply bounded forces (never set the
+      // solved velocity), so obstacles and collisions still stop or deflect it.
       const desVx = rec.dirVec.x * baseSpeed;
       const desVy = rec.dirVec.y * baseSpeed;
-      const maxCruiseF = Math.min(9000, mass * 4.2);
-      const fx = Math.max(-maxCruiseF, Math.min(maxCruiseF, (desVx - linVel.x) * mass * 1.2));
-      const fy = Math.max(-maxCruiseF, Math.min(maxCruiseF, (desVy - linVel.y) * mass * 1.2));
-      body.addForce({ x: fx, y: fy, z: 0 }, true);
+      const landTraffic = obj.kind === 'vehicle' || obj.kind === 'pedestrian';
+      const speedGain = obj.kind === 'pedestrian' ? 10 : obj.kind === 'vehicle' ? 6 : 1.2;
+      const maxCruiseF = Math.min(9000, mass * (landTraffic ? 6 : 4.2));
+      const fx = (desVx - linVel.x) * mass * speedGain;
+      const fy = (desVy - linVel.y) * mass * speedGain;
+      // Cap the vector norm rather than each axis: diagonal routes must not
+      // get sqrt(2) times the acceleration budget or a changed heading.
+      const forceScale = Math.min(1, maxCruiseF / Math.max(1e-9, Math.hypot(fx, fy)));
+      body.addForce({ x: fx * forceScale, y: fy * forceScale, z: 0 }, true);
 
       // Keep traffic upright on roll/pitch
       const qRaw = body.rotation();
       const q = quatNormalize({ x: qRaw.x, y: qRaw.y, z: qRaw.z, w: qRaw.w });
       const up = quatRotateVec(q, { x: 0, y: 0, z: 1 });
       const align = vecCross(up, { x: 0, y: 0, z: 1 });
+      // A tall pedestrian hull needs active balance while its ground contact
+      // resists the driving force. Keep the controller torque-bounded so an
+      // impact still changes the solved state; do not pin its orientation.
+      const walking = obj.kind === 'pedestrian';
+      const alignGain = walking ? 16 : 4;
+      const angularDamping = walking ? 3 : .9;
+      const tx = align.x * mass * alignGain - angVel.x * mass * angularDamping;
+      const ty = align.y * mass * alignGain - angVel.y * mass * angularDamping;
+      const balanceScale = walking ? Math.min(1, mass * 10 / Math.max(1e-9, Math.hypot(tx, ty))) : 1;
       body.addTorque(
         {
-          x: align.x * mass * 4.0 - angVel.x * mass * 0.9,
-          y: align.y * mass * 4.0 - angVel.y * mass * 0.9,
+          x: tx * balanceScale,
+          y: ty * balanceScale,
           z: -angVel.z * mass * 0.8,
         },
         true

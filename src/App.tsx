@@ -38,6 +38,8 @@ import { PlayModeHud } from './components/PlayModeHud';
 import { RightSlamPanel } from './components/RightSlamPanel';
 import { SensorDesignerView } from './components/SensorDesignerView';
 import { Viewport3D } from './components/Viewport3D';
+import { MotionCapturePanel } from './components/MotionCapturePanel';
+import { buildMotionComparison, type MotionComparisonBundle } from './core/motionComparison';
 import {
   checkAlgorithmDatasetCompatibility,
   DEFAULT_ALGORITHM_PLUGINS,
@@ -146,6 +148,8 @@ type TopViewId = 'workbench' | 'sensors' | 'datasets' | 'algorithms' | 'experime
 type AppMode = 'play' | 'research';
 
 const launchParams = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+const motionCaptureMode = ['1', 'motion'].includes(launchParams.get('capture') ?? '');
+const MOTION_TRIAL_THROTTLE = 0.35;
 const requestedSite = launchParams.get('scene') as ScenePresetId | null;
 const INITIAL_PRESET: ScenePresetId = requestedSite && Object.hasOwn(WORLD_PRESET_META, requestedSite)
   ? requestedSite : 'bistro_exterior';
@@ -261,6 +265,23 @@ export default function App() {
 
   // Simulation runtime state
   const [isRunning, setIsRunning] = useState(false);
+  const [motionComparison, setMotionComparison] = useState<MotionComparisonBundle | null>(null);
+  const [motionComparisonIndex, setMotionComparisonIndex] = useState(-1);
+  const [motionCaptureBusy, setMotionCaptureBusy] = useState(false);
+  const [motionCaptureError, setMotionCaptureError] = useState<string | null>(null);
+  const [motionReplayIndex, setMotionReplayIndex] = useState<number | null>(null);
+  const [motionReplayActive, setMotionReplayActive] = useState(false);
+  const motionDriveRemainingRef = useRef(0);
+  const motionEvidenceRef = useRef<RecordedFrame[]>([]);
+  useEffect(() => {
+    if (!motionReplayActive) return;
+    const timer = window.setInterval(() => setMotionReplayIndex(previous => {
+      const next = (previous ?? -1) + 1;
+      if (next >= motionEvidenceRef.current.length) return 0;
+      return next;
+    }), 200);
+    return () => window.clearInterval(timer);
+  }, [motionReplayActive]);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
   const [recordedFrames, setRecordedFrames] = useState<RecordedFrame[]>([]);
   const [viewFrameIndex, setViewFrameIndex] = useState(0);
@@ -787,20 +808,24 @@ export default function App() {
     bootedRef.current = true;
     void (async () => {
       const shared = typeof window !== 'undefined' ? decodeShareableProjectHash(window.location.hash) : null;
-      const preset = shared && Object.hasOwn(WORLD_PRESET_META, shared.scene) ? shared.scene : INITIAL_PRESET;
+      const demo = motionCaptureMode
+        ? parseProjectSnapshotJson(await (await fetch(`${import.meta.env.BASE_URL}motion-demo.fmcwproj.json`)).text()) : null;
+      const preset = demo?.scenePreset ?? (shared && Object.hasOwn(WORLD_PRESET_META, shared.scene) ? shared.scene : INITIAL_PRESET);
       const dims = { ...WORLD_PRESET_META[preset].defaultDims };
-      const actors = await prepareSceneObjects(preset, buildDynamicActorsForPreset(preset, dims));
+      const actors = await prepareSceneObjects(preset, demo?.customSceneObjects ?? buildDynamicActorsForPreset(preset, dims));
       if (!actors) return;
       const requested = shared?.carrier ?? (launchParams.get('carrier') as CarrierType | null);
       const defaults = createDefaultEgoConfig(preset);
       const initial = requested && Object.hasOwn(CARRIER_PRESETS, requested) && requested !== defaults.carrierType
         ? switchCarrier(defaults, requested, preset) : defaults;
-      const ego: EgoMotionConfig = shared ? {
+      const ego: EgoMotionConfig = demo?.egoConfig ?? (shared ? {
         ...initial, mode: shared.trajMode, targetSpeed: shared.speed,
-      } : initial;
+      } : initial);
       setRouteDefaultAltM((isPackagedSite(preset) || isHillSite(preset)) ? spawnHeight('uav', preset) : 14);
       setRouteTargetSpeedMps(ego.targetSpeed);
-      const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar };
+      const lidar = { ...createDefaultLidarConfig(), ...shared?.lidar, ...demo?.lidarConfig,
+        ...(motionCaptureMode ? { dopplerNoiseStd: 0, dopplerBiasMps: 0, outlierRate: 0,
+          maxUnambiguousVelMps: 0, velocityQuantizationMps: 0 } : {}) };
       const mode = shared?.mode ?? appModeRef.current;
       setScenePreset(preset);
       setWorldDims(dims);
@@ -825,6 +850,8 @@ export default function App() {
         const phys = await syncPhysicsWorldFromCurrentScene({
           preset, dims, carrier: ego.carrierType, objects: actors, spawnPose,
         });
+        if (motionCaptureMode) resetSimulation({ preset, dims, ego, objects: actors, lidar,
+          mode: 'synthetic_sim', drivingTruth: phys.getEgoGroundTruthState(0, 0) });
         if (pin) resetSimulation({ preset, dims, ego, objects:actors, lidar, mode:'synthetic_sim',
           drivingTruth:phys.getEgoGroundTruthState(0,0) });
         if (hills && launchParams.get('cruise') === '1') {
@@ -834,13 +861,17 @@ export default function App() {
           routeAutopilotActiveRef.current = true;
         }
         setDrivingMode(true);
-        setIsRunning(true);
+        setIsRunning(!motionCaptureMode);
       }
       setLayers((prev) => ({ ...prev,
         cameraMode: mode === 'play' || (isPackagedSite(preset) || isHillSite(preset)) ? 'third_person' : prev.cameraMode,
         sceneMode: shared?.blindDriving ? 'hidden' : prev.sceneMode,
         showLiveScan: shared?.blindDriving || mode !== 'play' || !isModeledSite(preset),
         showAccumulatedMap: mode !== 'play' || !isModeledSite(preset),
+        ...(motionCaptureMode ? { cameraMode: 'lidar_view', showLiveScan: true,
+          showAccumulatedMap: false, showGtTrajectory: false, showEstTrajectory: false,
+          showSensorFrustum: false, showContactPoints: false, showDynamicVectors: false,
+          colorMode: 'doppler', pointSize: 0.26 } as Partial<ViewportLayers> : {}),
       }));
     })().catch((err) => {
       setSceneLoading(null);
@@ -1294,9 +1325,9 @@ export default function App() {
       const vBody = phys.getEgoGroundTruthState(fIdx, fIdx * dt).velocityBody;
       const fwdVel = vBody.x;
 
-      const wantAccel = k.has('w') || k.has('arrowup');
+      const wantAccel = k.has('w') || k.has('arrowup') || motionDriveRemainingRef.current > 0;
       const wantDecelOrRev = k.has('s') || k.has('arrowdown');
-      let throttleVal = wantAccel ? 1 : 0;
+      let throttleVal = wantAccel ? (motionDriveRemainingRef.current > 0 ? MOTION_TRIAL_THROTTLE : 1) : 0;
       let brakeVal = wantDecelOrRev && fwdVel > 0.6 ? 1 : 0;
       let reverseVal = wantDecelOrRev && fwdVel <= 0.6 ? 1 : 0;
       let steerVal = (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0);
@@ -1515,6 +1546,12 @@ export default function App() {
         dynamicObjectsSnapshot: dynStates,
         gtQuality: 'exact_gt',
       };
+
+      if (motionCaptureMode && motionDriveRemainingRef.current > 0) {
+        motionEvidenceRef.current.push(rec);
+        motionDriveRemainingRef.current -= 1;
+        if (motionDriveRemainingRef.current === 0) setIsRunning(false);
+      }
 
       captureRecordedFrame(rec);
 
@@ -2112,6 +2149,80 @@ export default function App() {
     activeFrame?.dynamicObjectsSnapshot ??
     dynamicObjectsForViewport.map((o) => evaluateObjectStateAtTime(o, 0, scenePreset, worldDims.terrainAmplitudeM));
 
+  const selectedComparisonScan = motionComparison?.scans[motionComparisonIndex];
+  const replayFrame = motionReplayIndex === null ? null : motionEvidenceRef.current[motionReplayIndex];
+  const shownTruth = replayFrame?.truth ?? motionComparison?.truth ?? fallbackTruth;
+  const shownActors = replayFrame?.dynamicObjectsSnapshot ?? motionComparison?.actors ?? fallbackDynStates;
+  const shownScan = replayFrame?.scan ?? selectedComparisonScan?.scan ?? activeFrame?.scan ?? [];
+  const shownLidar = replayFrame ? lidarConfig : selectedComparisonScan?.config ?? lidarConfig;
+
+  const startMotionTrial = () => {
+    if (!drivingModeRef.current || !physicsMgrRef.current || motionCaptureBusy) return;
+    setMotionComparison(null);
+    setMotionReplayActive(false);
+    setMotionReplayIndex(null);
+    setMotionComparisonIndex(-1);
+    setMotionCaptureError(null);
+    keysPressedRef.current.clear();
+    motionEvidenceRef.current = activeFrame ? [activeFrame] : [];
+    motionDriveRemainingRef.current = Math.round(2 * lidarConfig.scanRateHz);
+    setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: true,
+      showAccumulatedMap: false, colorMode: 'doppler', cameraMode: 'lidar_view' }));
+    setIsRunning(true);
+  };
+
+  const freezeMotionComparison = () => {
+    if (!activeFrame || motionCaptureBusy) return;
+    const source = replayFrame ?? activeFrame;
+    setIsRunning(false);
+    setMotionReplayActive(false);
+    setMotionReplayIndex(null);
+    motionDriveRemainingRef.current = 0;
+    keysPressedRef.current.clear();
+    setMotionCaptureBusy(true);
+    setMotionCaptureError(null);
+    window.setTimeout(() => {
+      try {
+        if (motionEvidenceRef.current.length < 2) throw new Error('Run the moving carrier first.');
+        const bundle = buildMotionComparison({ frame: source,
+          sceneObjects: [...new Map([...streamedStaticObjects, ...customObjects].map(object => [object.id, object])).values()], egoConfig,
+          terrainPreset: scenePreset, terrainAmpM: worldDims.terrainAmplitudeM,
+          baseLidarConfig: lidarConfig, seed });
+        setMotionComparison(bundle);
+        setMotionComparisonIndex(-1);
+        setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: false,
+          showAccumulatedMap: false, showDynamicVectors: false, colorMode: 'doppler' }));
+      } catch (error) {
+        setMotionCaptureError(error instanceof Error ? error.message : String(error));
+      } finally { setMotionCaptureBusy(false); }
+    }, 50);
+  };
+
+  const selectMotionPanel = (index: number) => {
+    setMotionReplayActive(false);
+    setMotionReplayIndex(null);
+    setMotionComparisonIndex(index);
+    setLayers(prev => ({ ...prev, sceneMode: index < 0 ? 'solid' : 'hidden',
+      showLiveScan: index >= 0, showAccumulatedMap: false, colorMode: 'doppler' }));
+  };
+
+  const exportMotionEvidence = () => {
+    if (!motionComparison) return;
+    const evidence = { ...motionComparison, scene: scenePreset,
+      motionFrames: motionEvidenceRef.current.map(frame => ({
+        frameIndex: frame.frameIndex, timestamp: frame.timestamp,
+        truth: frame.truth, actors: frame.dynamicObjectsSnapshot.map(({ triMeshData, ...actor }) => actor),
+        scan: frame.scan, scanTruth: frame.scanTruth,
+      })),
+      capture: { mode: 'actual_physics_drive_then_matched_frame_rescan',
+        noise: 'doppler noise, bias, ambiguity, quantization and injected outliers disabled',
+        physicsHz: 120, cameraMode: layers.cameraMode,
+        requestedThrottle: MOTION_TRIAL_THROTTLE, driveDurationSec: 2,
+        note: 'Per-ray constant-twist propagation from the same physics snapshot for every sensor.' },
+    };
+    triggerTextDownload(`FMCW-Sim-motion-f${motionComparison.frameIndex}.json`, JSON.stringify(evidence), 'application/json');
+  };
+
   const bvhStats = MeshBvhRegistry.getStats();
   const perfSnapshot: RuntimePerformanceSnapshot = {
     renderFps,
@@ -2174,12 +2285,15 @@ export default function App() {
           drivingMode={true}
           staticObjects={staticObjectsForViewport}
           dynamicObjects={dynamicObjectsForViewport}
-          dynamicStates={fallbackDynStates}
+          dynamicStates={shownActors}
           selectedObjectId={selectedObjectId}
           onSelectObject={setSelectedObjectId}
-          egoTruth={fallbackTruth}
-          latestScan={activeFrame?.scan ?? []}
-          latestSlamOutput={activeFrame?.slamOutput ?? null}
+          egoTruth={shownTruth}
+          latestScan={shownScan}
+          dopplerSignConvention={shownLidar.dopplerSignConvention}
+          lidarModality={shownLidar.modality}
+          showDopplerLegend={!motionCaptureMode}
+          latestSlamOutput={motionComparison ? null : activeFrame?.slamOutput ?? null}
           sampledRaysWorld={sampledRaysWorld}
           accumulatedMapPoints={accumulatedMapPoints}
           reconstructedSurfels={reconstructedWorld?.surfels ?? []}
@@ -2209,7 +2323,23 @@ export default function App() {
           onPickRoutePoint={handleAddRouteWaypoint}
         />
 
-        <PlayModeHud
+        {motionCaptureMode && <MotionCapturePanel
+          truth={shownTruth} scan={shownScan} config={shownLidar}
+          running={isRunning} busy={motionCaptureBusy} bundle={motionComparison}
+          replaying={motionReplayActive} replayIndex={motionReplayIndex}
+          replayCount={motionEvidenceRef.current.length}
+          selected={motionComparisonIndex} error={motionCaptureError}
+          onDrive={startMotionTrial} onFreeze={freezeMotionComparison}
+          onSelect={selectMotionPanel} onExport={exportMotionEvidence}
+          onLiveCloud={() => setLayers(prev => ({ ...prev, sceneMode: 'hidden', showLiveScan: true }))}
+          onStop={() => { motionDriveRemainingRef.current = 0; setIsRunning(false); setMotionReplayActive(false); }}
+          onReplay={() => { setMotionReplayIndex(0); setMotionReplayActive(true);
+            setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: true })); }}
+          onReplayFrame={index => { setMotionReplayActive(false); setMotionReplayIndex(index);
+            setLayers(prev => ({ ...prev, sceneMode: 'solid', showLiveScan: true })); }}
+        />}
+
+        {!motionCaptureMode && <PlayModeHud
           onHillJump={isHillSite(scenePreset) && !sceneLoading && !recordingSaving
             ? fraction=>void handleTeleportToSpawn(hillPin(scenePreset, fraction)) : undefined}
           studio={studio}
@@ -2350,7 +2480,7 @@ export default function App() {
           onToggleRoutePickMode={() => setRoutePickMode((v) => !v)}
           onApplyRouteTemplate={handleApplyRouteTemplate}
           onToggleRouteAutopilot={handleToggleRouteAutopilot}
-        />
+        />}
 
         {dualLidarOpen && (
           <DualLidarComparePanel
@@ -2666,6 +2796,8 @@ export default function App() {
                     onSelectObject={setSelectedObjectId}
                     egoTruth={fallbackTruth}
                     latestScan={activeFrame?.scan ?? []}
+                    dopplerSignConvention={lidarConfig.dopplerSignConvention}
+                    lidarModality={lidarConfig.modality}
                     latestSlamOutput={activeFrame?.slamOutput ?? null}
                     sampledRaysWorld={sampledRaysWorld}
                     accumulatedMapPoints={accumulatedMapPoints}
@@ -2750,6 +2882,7 @@ export default function App() {
                     layers={layers}
                     externalTrajectory={externalComparison?.poses}
                     dopplerSignConvention={lidarConfig.dopplerSignConvention}
+                    lidarModality={lidarConfig.modality}
                     locale={locale}
                     egoTruth={fallbackTruth}
                     latestScan={activeFrame?.scan ?? []}

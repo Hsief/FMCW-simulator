@@ -1,0 +1,154 @@
+name: Publish Doppler motion preview
+
+on:
+  push:
+    branches: ['fix/doppler-motion-figure-v18']
+
+permissions:
+  contents: read
+  actions: read
+
+# Share the lock used by the existing stable and /next/ Pages deployments.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  BASE_PAGES_RUN: '49107576916'
+  BASE_PAGES_ARTIFACT: '16672864169'
+  BASE_PAGES_DIGEST: '188b494162c895b260d1e02ffbfdf82fae1178f81b0bfd9c83d47f679eeb457e'
+  BASE_NEXT_REVISION: 'fb229244cb5a48f7e76e3fb384c515c3c47dc94a'
+  LIVE_SITE: 'https://hsief.github.io/FMCW-simulator'
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://hsief.github.io/FMCW-simulator/doppler-v18/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Check and build only the new preview
+        env:
+          VITE_BASE_PATH: /FMCW-simulator/doppler-v18/
+          VITE_FMCW_PREVIEW: 'true'
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun run lint
+          node --import tsx --test src/core/dopplerDisplay.test.ts src/core/motionComparison.test.ts src/core/trafficMotion.test.ts
+          bun run build
+          printf '%s\n' "$GITHUB_SHA" > dist/revision.txt
+
+      - name: Restore the exact currently published Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          live_revision=$(curl -fsS --retry 3 --max-time 30 -H 'Cache-Control: no-cache' "$LIVE_SITE/next/revision.txt?guard=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          test "$live_revision" = "$BASE_NEXT_REVISION"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE_PAGES_RUN/artifacts" > "$RUNNER_TEMP/doppler-base-artifacts.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$BASE_PAGES_ARTIFACT/zip" > "$RUNNER_TEMP/doppler-base.zip"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, tarfile, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          artifacts = json.loads((temp / 'doppler-base-artifacts.json').read_text())['artifacts']
+          artifact = next(a for a in artifacts if a['id'] == int(os.environ['BASE_PAGES_ARTIFACT']))
+          assert artifact['name'] == 'github-pages' and not artifact['expired'], 'Pinned Pages artifact is unavailable'
+          assert artifact['workflow_run']['id'] == int(os.environ['BASE_PAGES_RUN']), 'Unexpected source run'
+          assert artifact['workflow_run']['head_sha'] == os.environ['BASE_NEXT_REVISION'], 'Unexpected source revision'
+          assert artifact['digest'] == 'sha256:' + os.environ['BASE_PAGES_DIGEST'], 'Unexpected artifact digest'
+          archive = temp / 'doppler-base.zip'
+          assert hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest() == os.environ['BASE_PAGES_DIGEST'], 'Downloaded archive differs from pinned artifact'
+          with zipfile.ZipFile(archive) as bundle:
+              assert [entry.filename for entry in bundle.infolist() if not entry.is_dir()] == ['artifact.tar'], 'Unexpected Pages archive layout'
+              with bundle.open('artifact.tar') as source, (temp / 'doppler-base.tar').open('wb') as target:
+                  shutil.copyfileobj(source, target)
+          site = pathlib.Path('site')
+          site.mkdir(exist_ok=False)
+          with tarfile.open(temp / 'doppler-base.tar') as bundle:
+              for entry in bundle.getmembers():
+                  name = pathlib.PurePosixPath(entry.name)
+                  assert not name.is_absolute() and '..' not in name.parts, 'Unsafe archived path'
+                  assert entry.isdir() or entry.isfile(), 'Pages archive must contain only directories and regular files'
+              bundle.extractall(site, filter='data')
+          assert (site / 'index.html').is_file() and (site / 'next/index.html').is_file(), 'Stable or /next/ entry missing'
+          assert (site / 'next/revision.txt').read_text().strip() == os.environ['BASE_NEXT_REVISION'], 'Archived /next/ revision mismatch'
+          assert not (site / 'doppler-v18').exists(), 'Pinned source already contains the new destination'
+          files = {p.relative_to(site).as_posix(): hashlib.file_digest(p.open('rb'), 'sha256').hexdigest()
+                   for p in sorted(site.rglob('*')) if p.is_file()}
+          evidence = pathlib.Path('preview-evidence')
+          evidence.mkdir()
+          (evidence / 'base-files-sha256.json').write_text(json.dumps(files, indent=2) + '\n')
+          print(f'Restored {len(files)} original files; all original directories are retained.')
+          PY
+          curl -fsS --retry 3 --max-time 30 -H 'Cache-Control: no-cache' "$LIVE_SITE/?guard=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/doppler-live-root.html"
+          curl -fsS --retry 3 --max-time 30 -H 'Cache-Control: no-cache' "$LIVE_SITE/next/?guard=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/doppler-live-next.html"
+          cmp site/index.html "$RUNNER_TEMP/doppler-live-root.html"
+          cmp site/next/index.html "$RUNNER_TEMP/doppler-live-next.html"
+
+      - name: Append the preview and verify every original file
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil
+          site, evidence = pathlib.Path('site'), pathlib.Path('preview-evidence')
+          original = json.loads((evidence / 'base-files-sha256.json').read_text())
+          shutil.copytree('dist', site / 'doppler-v18')
+          assert (site / 'doppler-v18/index.html').is_file(), 'Preview entry missing'
+          for name, expected in original.items():
+              path = site / name
+              assert path.is_file() and not path.is_symlink(), f'Original file missing: {name}'
+              actual = hashlib.file_digest(path.open('rb'), 'sha256').hexdigest()
+              assert actual == expected, f'Original file changed: {name}'
+          for path in site.rglob('*'):
+              if path.is_file():
+                  name = path.relative_to(site).as_posix()
+                  assert name in original or name.startswith('doppler-v18/'), f'Unexpected addition: {name}'
+          report = {'baseRun': int(os.environ['BASE_PAGES_RUN']), 'baseArtifact': int(os.environ['BASE_PAGES_ARTIFACT']),
+                    'baseArtifactSha256': os.environ['BASE_PAGES_DIGEST'], 'preservedNextRevision': os.environ['BASE_NEXT_REVISION'],
+                    'previewRevision': os.environ['GITHUB_SHA'], 'originalFilesVerified': len(original),
+                    'modifiedOriginalFiles': 0, 'addedSubdirectory': 'doppler-v18/'}
+          (evidence / 'preservation.json').write_text(json.dumps(report, indent=2) + '\n')
+          print(json.dumps(report, indent=2))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doppler-v18-preservation-evidence
+          path: preview-evidence/
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 14
+
+      - name: Refuse to overwrite a newer site or branch revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+          live_revision=$(curl -fsS --retry 3 --max-time 30 -H 'Cache-Control: no-cache' "$LIVE_SITE/next/revision.txt?before_deploy=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          test "$live_revision" = "$BASE_NEXT_REVISION"
+          curl -fsS --retry 3 --max-time 30 -H 'Cache-Control: no-cache' "$LIVE_SITE/?before_deploy=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/doppler-live-root.html"
+          curl -fsS --retry 3 --max-time 30 -H 'Cache-Control: no-cache' "$LIVE_SITE/next/?before_deploy=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/doppler-live-next.html"
+          cmp site/index.html "$RUNNER_TEMP/doppler-live-root.html"
+          cmp site/next/index.html "$RUNNER_TEMP/doppler-live-next.html"
+
+      - name: Deploy the preserved site with the new preview
+        id: deploy
+        uses: actions/deploy-pages@v4

@@ -3,20 +3,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Crosshair, Layers, Minus, Plus, ScanLine } from 'lucide-react';
 import * as THREE from 'three';
 import { StreetRasterizer } from '../core/softwareStreet';
+import { buildHighFidelityObjectMesh, disposeObject3DResources } from '../core/pbrAssets';
 import { chaseView } from '../core/carrierMesh';
 import { ChaseAngles, DriveView } from '../core/driveView';
 import { hillRoute, isHillSite } from '../core/hillSites';
 import { MeshBvhRegistry } from '../core/meshBvh';
 import { evaluateTerrainHeight } from '../core/world';
 import { axes, meshRelief } from '../core/meshRelief';
-import type { LidarPoint, PointColorMode, Quat, Vec3 } from '../core/types';
+import { displayRgbCss, dopplerRangeRate, hasDopplerMeasurement, pointDopplerDisplayColor } from '../core/dopplerDisplay';
+import type { LidarModality, LidarPoint, PointColorMode, Quat, Vec3 } from '../core/types';
 import type { Viewport3DProps } from './Viewport3D';
 
 /** CPU display for browsers without WebGL 2. Both projections share the 3D
  * viewport's poses, observations and palette. Neither advances the simulation. */
 type Props = Viewport3DProps & {
   street?: THREE.Object3D;
-  colorPoint: (point: LidarPoint, residual: number, dynamic: boolean, mode: PointColorMode, period: number) => [number, number, number];
+  colorPoint: (point: LidarPoint, residual: number, dynamic: boolean, mode: PointColorMode, period: number, modality?: LidarModality) => [number, number, number];
 };
 type XY = Pick<Vec3, 'x' | 'y'>;
 type View = { width: number; height: number; center: XY; scale: number; dpr: number };
@@ -185,15 +187,19 @@ function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: bool
   }
   if (layers.sceneMode !== 'hidden') {
     for (const actor of props.dynamicStates) {
-      ctx.fillStyle = actor.id === props.selectedObjectId ? '#fff' : '#fbbf24';
-      dot(actor.pose.position, 7);
+      // The perspective renderer draws the same vehicle/pedestrian meshes as
+      // WebGL. Small markers are useful only in the overhead schematic.
+      if (overhead) {
+        ctx.fillStyle = actor.id === props.selectedObjectId ? '#fff' : '#fbbf24';
+        dot(actor.pose.position, 7);
+      }
       if (layers.showDynamicVectors) {
         const { x, y, z } = actor.pose.position, velocity = actor.linearVelocityWorld;
         path([actor.pose.position, { x: x + velocity.x, y: y + velocity.y, z: z + velocity.z }], '#fbbf24');
       }
     }
   }
-  if (layers.showLiveScan) {
+  if (layers.showLiveScan || layers.showDopplerField) {
     const r = axes(pose.quaternion), origin = pose.position;
     const size = clamp(layers.pointSize * 9, 1.8, 7);
     const step = Math.max(1, Math.ceil(latestScan.length / 32000));
@@ -201,12 +207,13 @@ function drawLayers(ctx: Drawing, props: Props, project: Project, overhead: bool
       const pt = latestScan[i], { x, y, z } = pt;
       const dx = r[0]*x + r[1]*y + r[2]*z, dy = r[3]*x + r[4]*y + r[5]*z, dz = r[6]*x + r[7]*y + r[8]*z;
       const world = { x: origin.x + dx, y: origin.y + dy, z: origin.z + dz };
-      const [red, green, blue] = props.colorPoint(pt, latestSlamOutput?.pointResiduals?.[i] ?? 0, latestSlamOutput?.dynamicMask?.[i] === 1, layers.colorMode, .1);
-      ctx.fillStyle = 'rgb(' + Math.round(red * 255) + ',' + Math.round(green * 255) + ',' + Math.round(blue * 255) + ')';
-      dot(world, size);
-      if (layers.showDopplerField && i % 4 === 0 && Math.abs(pt.doppler) > .35) {
-        const k = clamp(pt.doppler * .25, -4.5, 4.5) / Math.max(.01, Math.hypot(dx, dy, dz));
-        path([world, { x: world.x + dx * k, y: world.y + dy * k, z: world.z + dz * k }], ctx.fillStyle, 1);
+      ctx.fillStyle = displayRgbCss(props.colorPoint(pt, latestSlamOutput?.pointResiduals?.[i] ?? 0,
+        latestSlamOutput?.dynamicMask?.[i] === 1, layers.colorMode, .1, props.lidarModality));
+      if (layers.showLiveScan) dot(world, size);
+      if (layers.showDopplerField && i % 4 === 0 && hasDopplerMeasurement(pt, props.lidarModality) && Math.abs(pt.doppler) > .35) {
+        const k = clamp(dopplerRangeRate(pt.doppler, props.dopplerSignConvention) * .25, -4.5, 4.5) / Math.max(.01, Math.hypot(dx, dy, dz));
+        path([world, { x: world.x + dx * k, y: world.y + dy * k, z: world.z + dz * k }],
+          displayRgbCss(pointDopplerDisplayColor(pt, props.lidarModality)), 1);
       }
     }
   }
@@ -240,6 +247,10 @@ class StreetView {
   private readonly point = new THREE.Vector3();
   private readonly terrain?: THREE.MeshStandardMaterial;
   private readonly angles = new ChaseAngles();
+  private readonly actorMeshes = new Map<string, THREE.Group>();
+  private actorSources?: Props['dynamicObjects'];
+  private actorImports?: Props['importedMeshes'];
+  private actorLighting = '';
   private lastKey = '';
 
   constructor(readonly root: THREE.Object3D, readonly width: number, readonly height: number, readonly carrier: Props['carrierType'], readonly cruising: boolean) {
@@ -251,12 +262,42 @@ class StreetView {
     this.raster = new StreetRasterizer(this.back.width, this.back.height);
   }
 
+  dispose() {
+    for (const mesh of this.actorMeshes.values()) disposeObject3DResources(mesh);
+    this.actorMeshes.clear();
+  }
+
+  private updateActors(props: Props) {
+    const lighting = `${props.environment.timeOfDay}/${props.environment.weather}`;
+    if (this.actorSources === props.dynamicObjects && this.actorImports === props.importedMeshes && this.actorLighting === lighting) return;
+    this.dispose();
+    for (const object of props.dynamicObjects) {
+      const mesh = buildHighFidelityObjectMesh(object, props.importedMeshes, {
+        wireframe: false, translucent: false, env: props.environment, anisotropy: 1,
+      });
+      mesh.position.set(object.position.x, object.position.y, object.position.z);
+      mesh.rotation.set(object.rotationEuler.x, object.rotationEuler.y, object.rotationEuler.z, 'ZYX');
+      this.actorMeshes.set(object.id, mesh);
+    }
+    this.actorSources = props.dynamicObjects;
+    this.actorImports = props.importedMeshes;
+    this.actorLighting = lighting;
+    this.lastKey = '';
+  }
+
   draw(ctx: Drawing, props: Props, now: number, look: {yaw:number; pitch:number}, drive?: DriveView) {
+    this.updateActors(props);
     const display = drive?.sample(now) ?? props.egoTruth;
     const pos = display.pose.position;
     const q = drive ? (display.carrierPose ?? display.pose).quaternion : display.pose.quaternion;
     const mode = props.layers.cameraMode, light = props.environment.timeOfDay;
-    const key = [props.carrierRig?.group.uuid, this.terrain?.version, mode, light, look.yaw, look.pitch, pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w].join('/');
+    const hidden = props.layers.sceneMode === 'hidden';
+    const actorPoses = props.dynamicStates.map(state => {
+      const { position: p, quaternion: r } = state.pose;
+      return [state.id, p.x, p.y, p.z, r.x, r.y, r.z, r.w].join(',');
+    }).join(';');
+    const key = [props.carrierRig?.group.uuid, this.terrain?.version, mode, hidden, light, look.yaw, look.pitch,
+      pos.x, pos.y, pos.z, q.x, q.y, q.z, q.w, actorPoses].join('/');
     if (this.lastKey !== key) {
       const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w));
       if (drive) {
@@ -284,15 +325,28 @@ class StreetView {
         }
       }
       this.raster.begin(eye, target, light);
-      this.raster.draw(this.root);
-      if (mode !== 'first_person' && props.carrierRig) {
-        props.carrierRig.pose(display);
-        this.raster.draw(props.carrierRig.group);
+      if (!hidden) {
+        this.raster.draw(this.root);
+        for (const state of props.dynamicStates) {
+          const mesh = this.actorMeshes.get(state.id);
+          if (!mesh) continue;
+          const { position: p, quaternion: r } = state.pose;
+          mesh.position.set(p.x, p.y, p.z);
+          mesh.quaternion.set(r.x, r.y, r.z, r.w);
+          this.raster.draw(mesh);
+        }
+        if (mode !== 'first_person' && props.carrierRig) {
+          props.carrierRig.pose(display);
+          this.raster.draw(props.carrierRig.group);
+        }
+        this.back.getContext('2d')!.putImageData(this.raster.pixels, 0, 0);
       }
-      this.back.getContext('2d')!.putImageData(this.raster.pixels, 0, 0);
       this.lastKey = key;
     }
-    ctx.drawImage(this.back, 0, 0, this.width, this.height);
+    if (hidden) {
+      ctx.fillStyle = '#070B13';
+      ctx.fillRect(0, 0, this.width, this.height);
+    } else ctx.drawImage(this.back, 0, 0, this.width, this.height);
     // Keep observations at their committed scan pose, even between scans.
     drawLayers(ctx, props, (p, checkVisibility) => {
       const v = this.raster.project(this.point.copy(p), checkVisibility);
@@ -310,7 +364,7 @@ export function SoftwareViewport(props: Props) {
   const [center, setCenter] = useState<XY | null>(null);
   const look = useRef({yaw:0, pitch:0, pointer:-1, x:0, y:0, dirty:false});
   const pan = useRef<{ from: XY; center: XY; moved: boolean } | null>(null);
-  const perspective = !!street && !routePickMode && layers.sceneMode === 'solid'
+  const perspective = !!street && !routePickMode && ['solid', 'hidden'].includes(layers.sceneMode)
     && ['third_person', 'first_person', 'lidar_view'].includes(layers.cameraMode);
   const latest = useRef({ props, scale, center, perspective });
   useEffect(() => { latest.current = { props, scale, center, perspective }; });
@@ -365,11 +419,13 @@ export function SoftwareViewport(props: Props) {
       if (perspective && p.street) {
         view.current = null;
         if (streetView?.root !== p.street || streetView.width !== width || streetView.height !== height || streetView.carrier !== p.carrierType || streetView.cruising !== cruising) {
+          streetView?.dispose();
           streetView = new StreetView(p.street, width, height, p.carrierType, cruising);
         }
         streetView.draw(ctx!, p, now, look.current, drive);
         look.current.dirty = false;
       } else {
+        streetView?.dispose();
         streetView = undefined;
         const v = { width, height, dpr, scale, center: center ?? p.egoTruth.pose.position };
         view.current = v;
@@ -383,7 +439,7 @@ export function SoftwareViewport(props: Props) {
       }
     }
     frame = requestAnimationFrame(refresh);
-    return () => { resize.disconnect(); cancelAnimationFrame(frame); };
+    return () => { resize.disconnect(); cancelAnimationFrame(frame); streetView?.dispose(); };
   }, []);
   useEffect(() => { setCenter(null); }, [props.scenePreset]);
   const zoom = (factor: number) => setScale(s => clamp(s * factor, .15, 65));
