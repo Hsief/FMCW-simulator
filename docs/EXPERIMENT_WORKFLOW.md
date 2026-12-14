@@ -20,6 +20,12 @@ The browser and native generator are separate implementations. Browser interacti
 2. Select **Rec**, move the carrier, then select **Stop**. Under **Save**, download **Complete 4D sequence**. Check the download list for a complete `.fmcw4d.json` file.
 3. Reopen the archive in **Research → Dataset Center**. Check that the reported frame count is nonzero and that consecutive scans can be replayed. A `.fmcwproj.json` file stores settings, not the recorded sensor stream. See [data formats and browser storage](datasets.md).
 
+### 1.1 Run a built-in method in the browser
+
+Open the Research workbench and switch to the metrics panel. Use the active SLAM algorithm selector to choose a built-in estimator such as **Doppler-Vel**. Inspect the estimated trajectory and accumulated point cloud while running or replaying the sequence. When a reference trajectory is available, the panel reports absolute trajectory error, relative pose error and endpoint drift. Without a reference, unavailable error metrics display N/A. For a method comparison, reuse the same observations and keep the time association and alignment fixed.
+
+To repeat an actor trajectory in a new acquisition, store it under [My scenes](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html#ch-world-s1-7). Save the recording separately.
+
 ## 2. Check one physical effect before interpreting a sequence
 
 Download the v1.0.0 source archive from the release page or check out its tag. From the directory containing `docs`, run `python docs/reliability/hand_check.py` (Windows can use `py -3`; Ubuntu can use `python3`). No compiled simulator or third-party Python package is required.
