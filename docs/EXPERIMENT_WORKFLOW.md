@@ -9,6 +9,7 @@ FMCW-Sim generates controlled LiDAR test data for research on odometry, mapping 
 | Configure, observe and record an interactive scan | [Browser workbench](https://hsief.github.io/FMCW-simulator/?lang=en) | Portable `.fmcw4d.json` recording |
 | Generate a dataset with specified motion and scan timing | Native C++17 executable | LiDAR and IMU observations plus separate reference files |
 | Check measured fields without building the simulator | Six-beam Python example | Independent prediction checked against the distributed observations |
+| Evaluate built-in odometry | Research workbench, metrics panel | Estimated poses, accumulated cloud and available errors |
 | Run an external method | [Pinned integration instructions](../integrations/README.md) | Estimated trajectory and, where supported, accumulated map |
 
 The browser and native generator are separate implementations. Browser interaction is useful for inspection; a numerical check of a native fixture is not a claim that every browser scan is identical.

@@ -19,6 +19,8 @@ The 36 inner-loop cars cruise at 12 m/s and the 40 outer-loop cars at 8 m/s. Bot
 
 To prescribe a vehicle's velocity, select it in Research Mode. In the right-hand object properties, switch **Scripted urban route** to constant velocity, then enter the three velocity components in m/s. Velocity fields are locked on the scripted route because the [trajectory function](../src/core/urbanTraffic.ts) computes both pose and velocity at simulation time. Save the modified project and make a new recording so the two configurations remain distinct.
 
+To add new vehicles or pedestrians without overwriting the preset, open [My scenes](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html#ch-world-s1-7). Enter timed waypoints, world positions and headings. Select **Save & apply** to keep the scene in the local library. Added actors retain independent instance IDs. Export a project to transfer the scene and save the full observation sequence separately.
+
 ## 2. Separate observations from references
 
 | Purpose | Fields in a frame | How to use them |

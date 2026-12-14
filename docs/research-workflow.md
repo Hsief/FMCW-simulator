@@ -1,4 +1,4 @@
-# FMCW-Sim 功能分支上手指南
+# FMCW-Sim 网页科研工作台上手指南
 
 [English overview](../README.md) · [数据格式](datasets.md) · [算法接入](algorithm-integration.md)
 
@@ -16,12 +16,12 @@
 
 ## 启动
 
-本分支独立于主站。已下载预览 ZIP 的用户解压整个目录，安装 Python 3.8 或更高版本后，在 Windows 双击 `start.cmd`，在 Linux 或 macOS 运行 `python3 start.py`。访问 [本地体验模式](http://127.0.0.1:3000/) 或 [科研工作台](http://127.0.0.1:3000/?mode=research)。预览包包含网页与内置算法。开发和外部桥接需要源码。
+[在线版](https://hsief.github.io/FMCW-simulator/)可直接使用。离线运行与外部桥接属于不同入口。已下载网页预览 ZIP 的用户解压整个目录，安装 Python 3.8 或更高版本后，在 Windows 双击 `start.cmd`，在 Linux 或 macOS 运行 `python3 start.py`。访问 [本地体验模式](http://127.0.0.1:3000/) 或 [科研工作台](http://127.0.0.1:3000/?mode=research)。预览包包含网页与内置算法。开发和外部桥接需要源码。
 
 使用源码时建议 Node.js 22.12 或更新版本。在新目录运行以下命令，避免覆盖已有工作。
 
 ```bash
-git clone --single-branch --branch feat/web-carriers-and-scenes https://github.com/Hsief/FMCW-simulator.git FMCW-preview
+git clone --single-branch --branch main https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
 npm install
 npm run dev
@@ -57,7 +57,7 @@ npm run dev
 python3 bridge/run_dataset.py --input recording.fmcw4d.json --output outputs/reference.tum
 ```
 
-可在“桥接导出”将 TUM 作为**外部估计轨迹**导入。示例固定姿态，只根据多普勒估计平移。自有 C++ 或 Python 算法可按[协议](algorithm-integration.md)封装，使用离线回放或本地 HTTP 桥接。官方 FMCW-LIO、FAST-LIO2、KISS-ICP 和完整 ROS 2 Bag 转换仍需适配。
+可在“桥接导出”将 TUM 作为**外部估计轨迹**导入。示例固定姿态，只根据多普勒估计平移。自有 C++ 或 Python 算法可按[协议](algorithm-integration.md)封装，使用离线回放或本地 HTTP 桥接。DICP、Dynamic-ICP 和 FMCW-LIO 的现有回放方式见[算法接入说明](../integrations/README.md)。FMCW-LIO 使用其中的离线 ROS 1 流程，不从网页自动启动。
 
 ## 验证
 
