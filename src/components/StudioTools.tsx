@@ -105,6 +105,11 @@ export function StudioTools(p: Props) {
           <div className="studio-line">F{p.frame}　·　{p.lidar.modality?.toUpperCase() || 'FMCW'}　{p.lidar.scanRateHz} Hz　·　SEED {p.seed}</div>
           <div className="studio-grid">
             <div><h3>{pick('切换场景并重置轨迹','Change scene and reset trajectory')}</h3>
+              <button type="button" className="studio-row" disabled={p.locked || p.scene === 'urbanTraffic'}
+                title={pick(XL_SITES.urbanTraffic.zh, XL_SITES.urbanTraffic.en)}
+                onClick={()=>action(()=>p.select('urbanTraffic'))}>
+                <b>2 km</b> {pick(XL_SITES.urbanTraffic.name, XL_SITES.urbanTraffic.nameEn)}
+              </button>
               {open && (Object.keys(HILL_SITES) as HillId[]).map(id=>{
                 const meta = HILL_SITES[id], chart = hillChart(id);
                 return <button key={id} type="button" disabled={p.locked || p.scene === id} className="studio-row"

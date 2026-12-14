@@ -15,6 +15,7 @@
  */
 
 import { hillRoute, isHillSite } from './hillSites';
+import { sampleUrbanRoute } from './urbanTraffic';
 import { isXLSite, XL_SITES } from './xlSites';
 import { CARRIER_PRESETS, physicsMount, spawnHeight } from './carriers';
 import {
@@ -630,13 +631,16 @@ export class PhysicsWorldManager {
         ? 75
         : 5);
 
-    const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(center.x, center.y, center.z + (obj.kind === 'drone' ? 0 : .05))
+    // A scripted actor can deflect the ego vehicle but is not deflected
+    // by it. User-authored dynamic actors retain their force controller.
+    const scripted = obj.motionPattern === 'urban_route' && obj.urbanRoute;
+    const bodyDesc = (scripted ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic())
+      .setTranslation(center.x, center.y, center.z + (scripted || obj.kind === 'drone' ? 0 : .05))
       .setRotation(q)
       .setLinvel(vCenter.x, vCenter.y, vCenter.z)
       .setAngvel(obj.angularVelocity)
-      .setLinearDamping(0.25)
-      .setAngularDamping(2.2)
+      .setLinearDamping(scripted ? 0 : 0.25)
+      .setAngularDamping(scripted ? 0 : 2.2)
       .setCcdEnabled(true);
     if (obj.kind === 'drone') {
       bodyDesc.setGravityScale(0);
@@ -992,6 +996,12 @@ export class PhysicsWorldManager {
   private applyDynamicTrafficForces(): void {
     for (const rec of this.dynamicActors.values()) {
       const { body, obj, baseSpeed, startPos, patrolRange } = rec;
+      if (obj.motionPattern === 'urban_route' && obj.urbanRoute) {
+        const { pose } = sampleUrbanRoute(obj.urbanRoute, this.simTime + this.fixedDt);
+        body.setNextKinematicTranslation({ ...pose.position, z: pose.position.z + rec.halfExtents.z });
+        body.setNextKinematicRotation(pose.quaternion);
+        continue;
+      }
       body.resetForces(true);
       body.resetTorques(true);
 
@@ -1246,6 +1256,10 @@ export class PhysicsWorldManager {
       const w = rec.body.angvel();
       const q = quatNormalize({ x: r.x, y: r.y, z: r.z, w: r.w });
       // SceneObject pivot is grounded bottom-center; body CoM is at +halfHeight
+      // Rapier derives kinematic speeds by differencing float32 positions;
+      // use the prescribed derivative for Doppler, not that quantized delta.
+      const script = rec.obj.motionPattern === 'urban_route' && rec.obj.urbanRoute
+        ? sampleUrbanRoute(rec.obj.urbanRoute, this.simTime) : undefined;
       const bottomOffset = rec.obj.kind === 'drone' ? 0 : rec.halfExtents.z;
       const upVec = quatRotateVec(q, { x: 0, y: 0, z: bottomOffset });
       out.push({
@@ -1256,8 +1270,8 @@ export class PhysicsWorldManager {
           quaternion: q,
         },
         // Doppler uses the pose pivot, which is below the COM on land.
-        linearVelocityWorld: vecSub(v, vecCross(w, upVec)),
-        angularVelocityWorld: { x: w.x, y: w.y, z: w.z },
+        linearVelocityWorld: script?.linearVelocityWorld ?? vecSub(v, vecCross(w, upVec)),
+        angularVelocityWorld: script?.angularVelocityWorld ?? { x: w.x, y: w.y, z: w.z },
         colliders: rec.obj.colliders,
         assetPreset: rec.obj.assetPreset,
         dimensions: rec.obj.dimensions,

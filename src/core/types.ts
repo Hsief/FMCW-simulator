@@ -37,6 +37,7 @@ export type ScenePresetId =
   | 'gallery_t04'
   | 'alpine_pass'
   | 'ridge_loop'
+  | 'urbanTraffic'
   | 'urban_xl'
   | 'garage_xl'
   | 'warehouse_xl'
@@ -78,6 +79,7 @@ export type ObjectKind =
   | 'custom_mesh';
 
 export type MotionPattern =
+  | 'urban_route'
   | 'static'
   | 'constant_velocity'
   | 'ping_pong'
@@ -162,6 +164,7 @@ export interface SceneObject {
   color: string;
   reflectivity: number;
   motionPattern: MotionPattern;
+  urbanRoute?: import('./urbanTraffic').UrbanRoute;
   velocity: Vec3;
   acceleration?: Vec3;
   angularVelocity: Vec3;

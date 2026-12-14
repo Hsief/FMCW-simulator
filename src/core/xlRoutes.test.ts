@@ -12,6 +12,7 @@ import type { XLSite } from './xlSites';
 // Independent contract for the open street grid. Coordinates are metres in
 // the mesh itself, not the dimensions of a minimap or far clipping plane.
 const corridors = {
+  urbanTraffic: { east: 900, north: 400, blockX: 180, blockY: 200 },
   urban_xl:     { east: 900, north: 400, blockX: 180, blockY: 200 },
   garage_xl:    { east: 280, north: 100, blockX: 140, blockY: 100 },
   warehouse_xl: { east: 280, north: 100, blockX: 140, blockY: 100 },

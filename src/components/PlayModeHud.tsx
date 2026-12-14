@@ -750,6 +750,7 @@ export const PlayModeHud: React.FC<PlayModeHudProps> = ({
               {(Object.keys(HILL_SITES) as HillId[]).map(id=><option key={id} value={id}>{sceneLabel(id)}</option>)}
             </optgroup>
             <optgroup label={locale === 'zh' ? 'XL · 大场景' : 'XL · Large sites'}>
+              <option value="urbanTraffic">{sceneLabel('urbanTraffic')}</option>
               {SCENE_PAIRS.map(({xl:id}) => <option key={id} value={id}>{sceneLabel(id)}</option>)}
             </optgroup>
             <optgroup label={locale === 'zh' ? '紧凑场景' : 'Compact sites'}>

@@ -635,6 +635,27 @@ export function simulateFmcwScan(params: {
     physicsDynamicStates ??
     dynamicObjs.map((o) => evaluateObjectStateAtTime(o, frameTimestamp, terrainPreset, terrainAmpM));
 
+  // Bound scripted traffic for this scan, without dropping any truth states.
+  // A ray can only reach actors within maxRange of its actual sensor origin.
+  // Enclose every rotation of the frame-start box in a sphere, then expand
+  // by the maximum possible travel over one scan. Keep arbitrary edits.
+  const corridor = terrainPreset === 'urbanTraffic' && dynamicObjs.every(
+    (o, i) => o.motionPattern === 'urban_route' && o.urbanRoute && o.id === dynamicStatesAtFrame[i]?.id
+  ) && dynamicObjs.length === dynamicStatesAtFrame.length;
+  const reach = corridor ? dynamicStatesAtFrame.map((state, i) => {
+    const p = state.pose.position;
+    const bounds = computeObjectWorldAabb(p, state.pose.quaternion, state.colliders,
+      state.triMeshData, resolveMeshBvhForState(state));
+    const radius = Math.hypot(
+      Math.max(p.x - bounds.minX, bounds.maxX - p.x),
+      Math.max(p.y - bounds.minY, bounds.maxY - p.y),
+      Math.max(p.z - bounds.minZ, bounds.maxZ - p.z));
+    const route = dynamicObjs[i].urbanRoute!;
+    const speed = physicsDynamicStates ? Math.abs(state.linearVelocityWorld.x)
+      : route.kind === 'walk' ? Math.abs(route.speed) : Math.max(route.cruise, Math.sqrt(2 * route.radius));
+    return lidarConfig.maxRange + radius + speed * scanPeriod;
+  }) : null;
+
   // Build the static geometry/surfel acceleration once. Dynamic actors are a
   // separate, usually small BVH evaluated at each actual beam time.
   const staticAccel = buildRayWorldAccel(staticStates, terrainPreset, terrainAmpM, reconstructedSurfels, disableFlatGround);
@@ -661,10 +682,14 @@ export function simulateFmcwScan(params: {
       : usePhysicsEgoKinematics || !trajectoryController
         ? extrapolatePhysicsEgoState(egoTruthAtStart, dt)
         : trajectoryController.evaluateState(frameTimestamp + dt, frameIndex, egoConfig, dt);
-    const dynamicStates = dt === 0 ? dynamicStatesAtFrame
-      : physicsDynamicStates
-        ? physicsDynamicStates.map((state) => extrapolatePhysicsObjectState(state, dt))
-        : dynamicObjs.map((object) => evaluateObjectStateAtTime(object, frameTimestamp + dt, terrainPreset, terrainAmpM));
+    const dynamicStates: ObjectStateAtTime[] = [];
+    for (let i = 0; i < dynamicStatesAtFrame.length; i++) {
+      const state = dynamicStatesAtFrame[i];
+      if (reach && Math.abs(state.pose.position.x - ego.pose.position.x) > reach[i]) continue;
+      dynamicStates.push(dt === 0 ? state
+        : physicsDynamicStates ? extrapolatePhysicsObjectState(state, dt)
+        : evaluateObjectStateAtTime(dynamicObjs[i], frameTimestamp + dt, terrainPreset, terrainAmpM));
+    }
     const dynamicAccel = dynamicStates.length > 0 ? buildRayWorldAccel(dynamicStates, undefined, 0, undefined, true) : null;
     const sample = { ego, dynamicAccel };
     if (slices !== null) sliceCache.set(dt, sample);

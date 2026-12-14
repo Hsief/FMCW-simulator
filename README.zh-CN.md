@@ -10,9 +10,9 @@
 
 # FMCW-Sim
 
-### **Drive Anywhere. Scan Everything. Build Your SLAM.**
+### **FMCW LiDAR · 定位建图 · 多类型目标感知**
 
-*打开网址即可自由驾驶、飞行、碰撞、扫描、建图并采集仿真四维激光雷达数据的开源交互式仿真沙盒与 SLAM 科研平台。*
+*FMCW-Sim 是面向定位建图、车辆与行人检测及跟踪研究的开源仿真平台。可在浏览器中驾驶和飞行，采集同步点云与惯性数据，并依据自车参考轨迹和逐点命中标签评价算法输出。*
 
 <p>
   <a href="https://hsief.github.io/FMCW-simulator/">
@@ -49,7 +49,7 @@
 
 ## 科研工作台
 
-[中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
+[都市交通走廊：采集与验证](docs/URBAN_RESEARCH.zh-CN.md) · [中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
 
 模拟器默认进入 Bistro 写实街区。科研工作台支持完整序列录制、浏览器本地恢复、外部算法回放，以及基于同一观测序列的算法对比。
 
