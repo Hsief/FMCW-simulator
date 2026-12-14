@@ -1,16 +1,12 @@
-<p align="center">
+<div align="center">
+
+<img src="docs/media/banner.svg" alt="FMCW-Sim Banner" width="100%" />
+
+<p>
   <a href="https://hsief.github.io/FMCW-simulator/tutorial/en/index.html"><img src="docs/media/manual-en.svg" alt="English user manual (HTML)" width="201" height="46" /></a>
   &nbsp;
   <a href="https://hsief.github.io/FMCW-simulator/tutorial/index.html"><img src="docs/media/manual-zh.svg" alt="中文使用手册（HTML）" width="190" height="46" /></a>
 </p>
-
-<div align="center">
-
-<img src="docs/media/logo.svg" alt="FMCW-Sim Logo" width="108" height="108" />
-
-<br />
-
-<img src="docs/media/banner.svg" alt="FMCW-Sim Banner" width="100%" />
 
 # FMCW-Sim
 
