@@ -10,9 +10,9 @@
 
 # FMCW-Sim
 
-### **Drive Anywhere. Scan Everything. Build Your SLAM.**
+### **FMCW LiDAR · Localization and Mapping · Object Perception**
 
-*An interactive 4D LiDAR simulation sandbox & SLAM research workbench — play instantly in your browser or benchmark full 4D Doppler LiDAR-inertial pipelines.*
+*An open-source simulator for localization, mapping, vehicle and pedestrian detection, and tracking research. Drive or fly in the browser, record synchronized point clouds and inertial measurements, and evaluate algorithms against reference trajectories and per-return instance labels.*
 
 <p>
   <a href="https://hsief.github.io/FMCW-simulator/">
@@ -49,7 +49,7 @@
 
 ## Research Workbench
 
-[Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
+[Urban traffic: recording and evaluation](docs/URBAN_RESEARCH.md) · [Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
 
 The simulator opens in the Bistro street scene. The research workbench supports recoverable local recordings, portable sequence archives, external algorithm replay, and benchmarks that compare algorithms on identical observations.
 

@@ -492,6 +492,7 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                         }
                         className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px]"
                       >
+                        {selectedObject.urbanRoute && <option value="urban_route">{locale === 'zh' ? '城市预设轨迹' : 'Scripted urban route'}</option>}
                         <option value="constant_velocity">匀速直线</option>
                         <option value="ping_pong">往返巡逻 (Ping-Pong)</option>
                         <option value="circular_orbit">圆周轨道</option>
@@ -504,6 +505,7 @@ export const RightSlamPanel: React.FC<RightSlamPanelProps> = ({
                             <input
                               type="number"
                               step={0.5}
+                              disabled={selectedObject.motionPattern === 'urban_route'}
                               value={selectedObject.velocity[ax]}
                               onChange={(e) =>
                                 onUpdateObject(selectedObject.id, {

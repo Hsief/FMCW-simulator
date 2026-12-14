@@ -3,6 +3,12 @@ import type { ScenePresetId, Vec3 } from './types';
 /** These are distinct, versioned experiments. Never change the dimensions of a recording
  * that refers to a historic GLB. X is east, Y north, ground Z = 0, all lengths in m. */
 export const XL_SITES = {
+  urbanTraffic: {
+    name: '都市交通走廊', nameEn: 'Urban traffic corridor', width: 2000, length: 1000,
+    halfRoute: 900, triangles: 193072, returnY: 400, speed: 10, indoor: false, color: '#168574',
+    zh: '合成城市路网：76 辆车在主干道双向行驶，80 名行人沿两侧人行道往返。交通参与者沿预设轨迹运动。',
+    en: 'Synthetic city grid with 76 vehicles in two-way traffic and 80 pedestrians on the sidewalks. Actors follow scripted routes.',
+  },
   urban_xl: {
     name: 'XL · 城市路网 2 km', nameEn: 'XL · City grid 2 km', width: 2000, length: 1000,
     halfRoute: 900, triangles: 193072, returnY: 400, speed: 10, indoor: false, color: '#4e7582',

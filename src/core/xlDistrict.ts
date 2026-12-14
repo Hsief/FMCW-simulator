@@ -155,7 +155,7 @@ export class District {
   }
 }
 
-const layouts = { urban_xl: urban, garage_xl: garage, warehouse_xl: warehouse, port_xl: port, tunnel_xl: tunnel };
+const layouts = { urbanTraffic: urban, urban_xl: urban, garage_xl: garage, warehouse_xl: warehouse, port_xl: port, tunnel_xl: tunnel };
 export function createDistrict(id: XLSite) {
   const d = new District();
   const { width, length, indoor } = XL_SITES[id];

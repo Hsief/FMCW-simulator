@@ -11,6 +11,7 @@
  */
 
 import { CARRIER_PRESETS, switchCarrier } from './carriers';
+import { attachRoute, sampleUrbanRoute } from './urbanTraffic';
 import { isHillSite } from './hillSites';
 import { isIndoorSite, isModeledSite } from './modeledSites';
 import {
@@ -426,6 +427,33 @@ export function rebuildCollidersForObject(obj: SceneObject): SceneObject {
 
 /** Build persistent dynamic traffic & landmark actors for each of the 9 kilometer-scale worlds */
 export function buildDynamicActorsForPreset(preset: ScenePresetId, worldDims?: WorldDimensionsConfig): SceneObject[] {
+  if (preset === 'urbanTraffic') {
+    const objects: SceneObject[] = [];
+    const id = (n: number) => String(n).padStart(2, '0');
+    const paint = ['#e0e6eb', '#1e3c63', '#a6b1bd', '#9e332a', '#3a5150', '#d3cfbb', '#424650'];
+    const zero = { x: 0, y: 0, z: 0 };
+    for (const [count, radius, cruise, offset] of [[36, 4.5, 12, .37], [40, 7.8, 8, .83]]) {
+      for (let i = 0; i < count; i++) {
+        const n = objects.length;
+        const asset = n % 3 === 1 ? 'suv' : 'sedan';
+        const car = createVehicleObject('ut_car_' + id(n), (asset === 'suv' ? 'SUV ' : 'Sedan ') + id(n),
+          zero, 0, zero, 'urban_route', 0, paint[n % paint.length], zero, asset);
+        objects.push(attachRoute(car, { kind: 'loop', radius, cruise, phase: (i + offset) / count }));
+      }
+    }
+    // Walk between the lamp line (13.55 m) and the planters (14.75 m).
+    const coats = ['#cf6454', '#32729c', '#dfaa43', '#41806d', '#735595'];
+    let n = 0;
+    for (const side of [-1, 1]) for (let block = 0; block < 10; block++) {
+      for (let slot = 0; slot < 4; slot++, n++) {
+        const ped = createPedestrianObject('ut_ped_' + id(n), 'Pedestrian ' + id(n),
+          zero, zero, 'urban_route', 0, coats[n % coats.length]);
+        objects.push(attachRoute(ped, { kind: 'walk', x: -810 + 180 * block + (slot - 1.5) * 33,
+          y: 14.16 * side, speed: 1.2 + (n % 5) * .12, phase: (.12 + n * .38196601125) % 1 }));
+      }
+    }
+    return objects;
+  }
   if (isModeledSite(preset)) return [];
   const amp = worldDims?.terrainAmplitudeM ?? WORLD_PRESET_META[preset].defaultDims.terrainAmplitudeM;
 
@@ -543,6 +571,12 @@ export function evaluateObjectStateAtTime(
       colliders: obj.colliders,
       ...meshMeta,
     };
+  }
+
+  if (obj.motionPattern === 'urban_route' && obj.urbanRoute) {
+    const { pose, linearVelocityWorld, angularVelocityWorld } = sampleUrbanRoute(obj.urbanRoute, t);
+    return { id: obj.id, isDynamic: true, pose, linearVelocityWorld, angularVelocityWorld,
+      colliders: obj.colliders, ...meshMeta };
   }
 
   if (obj.motionPattern === 'constant_velocity') {
