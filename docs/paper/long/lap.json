@@ -1,0 +1,40 @@
+{
+  "alignment": "first body pose",
+  "poses": 11686,
+  "path_m": 6971.471471413542,
+  "ate_rmse_m": 1243.7483945143483,
+  "orientation_rmse_deg": 136.76666899919806,
+  "velocity_rmse_mps": 7.005799677794437,
+  "endpoint_error_m": 725.7186578494801,
+  "endpoint_error_deg": 120.85793921251141,
+  "endpoint_error_per_path": 0.1040983472176976,
+  "rpe_lag_frames": 10,
+  "rpe_pairs": 11676,
+  "rpe_rmse_m": 4.816395431947808,
+  "rpe_rmse_deg": 7.831295324080691,
+  "horizontal_m": 1234.3997722208123,
+  "vertical_m": 152.2079866440187,
+  "endpoint_m_per_km": 104.09834721769761,
+  "severe_drift": true,
+  "rpe10_m": 45.23077515942983,
+  "rpe10_deg": 38.11360884039289,
+  "rpe10_pairs": 11586,
+  "coverage": 1,
+  "timestamps": [
+    0,
+    1168.5
+  ],
+  "estimate_sha256": "74ff5fc576c312e6baf741fa4a810563dd95f7e6a0bddc82b7a657f5845c953e",
+  "plot_columns": "t,distance,x,y,z,est_x,est_y,est_z,error",
+  "hashes": {
+    "native/tof.csv": "deb9fc037dee56ecfb16ac7095b98dd7d453403ff71fb86e170a1be03adc7a9c",
+    "route.csv": "4ab942c0355f0033e1ad05042437f14b7a974e89a6bf655e376f8d6a17e7ecc2",
+    "geometry/site.ply": "9c071192260551a83f846f208a133f1c60c6062014570d3d9bcc69a9d152ae92",
+    "native/config.json": "f873c9e38819fd897c6eceb85161d29584bba76211ac9405a5cc277e9c661ea3"
+  },
+  "wall_s": 777.066233188,
+  "registration_s": 737.7068305970027,
+  "revision": "38b7d137a7825ae6c8d6c00b9c6acbdd7615066e",
+  "run": "49119079330",
+  "algorithm": "b16835283aee62f7d5e2bdf6c1c3bb2930de74ff"
+}

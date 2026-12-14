@@ -1,0 +1,72 @@
+{
+  "schema": "fmcwsim-optical-grid-v1",
+  "status": "pass",
+  "git": "7cf69e4c811652cb5423e505d9df6a8c57b66939",
+  "platform": "Windows",
+  "machine": "AMD64",
+  "cpu": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+  "python": "3.12.7",
+  "numpy": "1.26.4",
+  "default_ramp": {
+    "wavelength_m": 1.55e-06,
+    "bandwidth_hz": 2000000000.0,
+    "ramp_s": 5e-05,
+    "rate_hz": 250000000.0,
+    "blank": 0.1
+  },
+  "inputs": {
+    "receiver": "94b75e58fc32463d730940b5fe99fa9ad4f5f14035cf3db3d9828a4891c3e73e",
+    "grid": "6d616fd30313dbc067cf5a7f78d0543d8ab410f0d39e5d64d22f42ff8b9f24cc",
+    "native_optics": "b79af6e8ec4fd61c97e005ba2045da07c62c6eeb337a93b3195cc69444d2f7b5"
+  },
+  "bandwidth_ghz": [
+    1,
+    2,
+    4
+  ],
+  "rate_mhz": [
+    125,
+    250,
+    500
+  ],
+  "range_m": [
+    5,
+    30,
+    120
+  ],
+  "speed_mps": [
+    -15,
+    0,
+    15
+  ],
+  "snr_db": [
+    null,
+    10,
+    -10,
+    -20
+  ],
+  "seeds": [
+    17,
+    43,
+    113,
+    271,
+    997
+  ],
+  "separation_bins": [
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    4.0
+  ],
+  "phase_count": 16,
+  "outputs": {
+    "boundary.csv": "2508ad32e40c57d7131a3e4bd86ab0a92ed094bb7dad551808d7c878ca3d603a",
+    "edge.csv": "2e294941c7833ca37943480c2a2f68f76a164e83f50d214c3c49bfbd7649ee3e",
+    "pairs.csv": "87709dae8e60a8de2629e9ae3aaa027460fdfe670fc197666ddac08f6722b9c4",
+    "summary.csv": "2ea39a2a65cc5c8aeae3876fcc3f804d25b41e17a07a1485ce8bd3bf1b0ab4ff",
+    "trials.csv": "d291eeac1b11d1fdda49b6704ba820477f5e69df29891626b7861f3e24b32f0b"
+  }
+}

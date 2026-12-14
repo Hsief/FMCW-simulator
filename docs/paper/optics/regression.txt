@@ -1,0 +1,140 @@
+Running main() from <GoogleTest>/src/gtest_main.cc
+[==========] Running 32 tests from 7 test suites.
+[----------] Global test environment set-up.
+[----------] 7 tests from P1
+[ RUN      ] P1.StaticPlaneAndSphereRange
+range_max_fp64_m=2.344791028008e-13
+range_max_fp32_m=1.808857874153e-06
+[       OK ] P1.StaticPlaneAndSphereRange (1 ms)
+[ RUN      ] P1.PureTranslationStaticDoppler
+translation_max_mps=2.664535259100e-15
+[       OK ] P1.PureTranslationStaticDoppler (0 ms)
+[ RUN      ] P1.PureRotationLeverArmDoppler
+lever_arm_max_mps=4.440892098501e-16
+[       OK ] P1.PureRotationLeverArmDoppler (0 ms)
+[ RUN      ] P1.DynamicRotatingRigidTarget
+box_range_max_m=7.105427357601e-15
+box_velocity_max_mps=3.782912880146e-15
+box_doppler_max_mps=1.776356839400e-15
+[       OK ] P1.DynamicRotatingRigidTarget (1 ms)
+[ RUN      ] P1.ContinuousTimeRollingShutterConsistency
+rolling_corrected_max_m=1.065814103640e-14
+rolling_frame_start_max_m=8.038979155192e-01
+[       OK ] P1.ContinuousTimeRollingShutterConsistency (0 ms)
+[ RUN      ] P1.AnalyticalIMURK4Convergence
+RK4 h=1.000000000000e-02 position_m=2.055951969976e-07 velocity_mps=6.001010257388e-08 rotation_frobenius=2.663201503015e-09
+RK4 h=5.000000000000e-03 position_m=1.271345775490e-08 velocity_mps=3.681338974988e-09 rotation_frobenius=1.661542174745e-10
+observed_order=4.015378194279e+00
+RK4 h=2.500000000000e-03 position_m=7.903968177888e-10 velocity_mps=2.279296149115e-10 rotation_frobenius=1.038005483331e-11
+observed_order=4.007635513348e+00
+[       OK ] P1.AnalyticalIMURK4Convergence (1 ms)
+[ RUN      ] P1.SamePlatformThreadDeterminism
+team=1/2 hits=3603 point_bytes=115296 truth_bytes=432360
+[       OK ] P1.SamePlatformThreadDeterminism (5 ms)
+[----------] 7 tests from P1 (10 ms total)
+
+[----------] 4 tests from Trajectory
+[ RUN      ] Trajectory.CubicSplineCentralDifferences
+[       OK ] Trajectory.CubicSplineCentralDifferences (0 ms)
+[ RUN      ] Trajectory.CubicSplineScrewAndSmallAngles
+[       OK ] Trajectory.CubicSplineScrewAndSmallAngles (0 ms)
+[ RUN      ] Trajectory.CubicSplineKnotsAndSupport
+[       OK ] Trajectory.CubicSplineKnotsAndSupport (0 ms)
+[ RUN      ] Trajectory.SinusoidalBodyRateAndAcceleration
+[       OK ] Trajectory.SinusoidalBodyRateAndAcceleration (0 ms)
+[----------] 4 tests from Trajectory (0 ms total)
+
+[----------] 3 tests from PoseTrack
+[ RUN      ] PoseTrack.RejectsMalformedAmbiguousOrUnsupportedData
+[       OK ] PoseTrack.RejectsMalformedAmbiguousOrUnsupportedData (0 ms)
+[ RUN      ] PoseTrack.NonuniformInterpolationAndAnalyticRates
+[       OK ] PoseTrack.NonuniformInterpolationAndAnalyticRates (0 ms)
+[ RUN      ] PoseTrack.OpticalLeverDopplerAndBodyImuOnRotatingTrack
+[       OK ] PoseTrack.OpticalLeverDopplerAndBodyImuOnRotatingTrack (0 ms)
+[----------] 3 tests from PoseTrack (0 ms total)
+
+[----------] 4 tests from Contract
+[ RUN      ] Contract.ImuGridAndSplineLowerBound
+[       OK ] Contract.ImuGridAndSplineLowerBound (0 ms)
+[ RUN      ] Contract.BVHBoundaryVisibilityAndClipping
+[       OK ] Contract.BVHBoundaryVisibilityAndClipping (0 ms)
+[ RUN      ] Contract.CounterAndScanTables
+[       OK ] Contract.CounterAndScanTables (0 ms)
+[ RUN      ] Contract.OutOfSupportRayPropagatesException
+[       OK ] Contract.OutOfSupportRayPropagatesException (0 ms)
+[----------] 4 tests from Contract (1 ms total)
+
+[----------] 6 tests from Measurement
+[ RUN      ] Measurement.IdentityAndImmutableTruth
+[       OK ] Measurement.IdentityAndImmutableTruth (0 ms)
+[ RUN      ] Measurement.GaussianMomentsDropoutAndGeometry
+kept=8.015400000000e+04/100000 sigma_range_m=3.998618055357e-02 sigma_doppler_mps=2.002088767131e-01 rho=-6.507531830194e-01 geometry_max_m=7.688768153410e-07
+[       OK ] Measurement.GaussianMomentsDropoutAndGeometry (19 ms)
+[ RUN      ] Measurement.RayKeysAndOutliers
+[       OK ] Measurement.RayKeysAndOutliers (0 ms)
+[ RUN      ] Measurement.QuantizationGateAndVelocityAmbiguity
+[       OK ] Measurement.QuantizationGateAndVelocityAmbiguity (0 ms)
+[ RUN      ] Measurement.ImuBiasClockWalkAndReplay
+[       OK ] Measurement.ImuBiasClockWalkAndReplay (23 ms)
+[ RUN      ] Measurement.RejectInvalidSettingsAndInputs
+[       OK ] Measurement.RejectInvalidSettingsAndInputs (0 ms)
+[----------] 6 tests from Measurement (43 ms total)
+
+[----------] 2 tests from Emission
+[ RUN      ] Emission.SimultaneousRingsMatchInterleavedRaysByteForByte
+[       OK ] Emission.SimultaneousRingsMatchInterleavedRaysByteForByte (0 ms)
+[ RUN      ] Emission.ConsecutiveRepresentableTimesAreNotMerged
+[       OK ] Emission.ConsecutiveRepresentableTimesAreNotMerged (0 ms)
+[----------] 2 tests from Emission (0 ms total)
+
+[----------] 6 tests from Optics
+[ RUN      ] Optics.SignedComplexIFPreservesBothVelocityConventions
+[       OK ] Optics.SignedComplexIFPreservesBothVelocityConventions (0 ms)
+[ RUN      ] Optics.RejectsAliasedWindowTurnaroundAndInvalidInputs
+[       OK ] Optics.RejectsAliasedWindowTurnaroundAndInvalidInputs (0 ms)
+[ RUN      ] Optics.CurvatureBiasMatchesIntegratedRamp
+[       OK ] Optics.CurvatureBiasMatchesIntegratedRamp (0 ms)
+[ RUN      ] Optics.FootprintUsesOpaqueFirstHitsAndMergesUnresolvedEdges
+[       OK ] Optics.FootprintUsesOpaqueFirstHitsAndMergesUnresolvedEdges (0 ms)
+[ RUN      ] Optics.DiffusePowerAttenuatesAndMissingEnergyIsNotRedistributed
+[       OK ] Optics.DiffusePowerAttenuatesAndMissingEnergyIsNotRedistributed (0 ms)
+[ RUN      ] Optics.SpeckleRepeatabilityMeanAndContrast
+[       OK ] Optics.SpeckleRepeatabilityMeanAndContrast (7 ms)
+[----------] 6 tests from Optics (7 ms total)
+
+[----------] Global test environment tear-down
+[==========] 32 tests from 7 test suites ran. (65 ms total)
+[  PASSED  ] 32 tests.
+
+test_alias_turnaround_and_invalid_inputs (validation.test_chirps.ChirpTests.test_alias_turnaround_and_invalid_inputs) ... ok
+test_direct_phase_difference (validation.test_chirps.ChirpTests.test_direct_phase_difference) ... ok
+test_fft_wrap_and_dc (validation.test_chirps.ChirpTests.test_fft_wrap_and_dc) ... ok
+test_fixed_delay_signed_peaks (validation.test_chirps.ChirpTests.test_fixed_delay_signed_peaks) ... ok
+test_native_sign_and_aggregate (validation.test_chirps.ChirpTests.test_native_sign_and_aggregate) ... ok
+test_noise_and_seed (validation.test_chirps.ChirpTests.test_noise_and_seed) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.496s
+
+OK
+
+frames=200 rays=576000 ideal_hits=551830 measured_hits=551830 dynamic_hits=0 imu=4000 elapsed_s_including_io=1.90543
+street-ideal 576000 551830 551830 0
+frames=200 rays=576000 ideal_hits=575839 measured_hits=575839 dynamic_hits=0 imu=4000 elapsed_s_including_io=1.41092
+tunnel-noisy 576000 575839 575839 0
+frames=50 rays=34400 ideal_hits=33070 measured_hits=33070 dynamic_hits=838 imu=1000 elapsed_s_including_io=0.0969965
+dynamic 34400 33070 33070 838
+frames=65 rays=38480 ideal_hits=36789 measured_hits=33164 dynamic_hits=1648 imu=1000 elapsed_s_including_io=0.151925
+grid 38480 36789 33164 1648
+frames=26 rays=8736 ideal_hits=7201 measured_hits=7122 dynamic_hits=835 imu=743 elapsed_s_including_io=0.126759
+risley 8736 7201 7122 835
+frames=12 rays=48 ideal_hits=48 measured_hits=48 dynamic_hits=0 imu=240 elapsed_s_including_io=0.0030739
+custom 48 48 48 0
+PASS 6 cases, 15 negative controls
+
+SHA-256, local binaries and independent replays
+f28e073f85f634e9a4c3000816282d42e56693597c8e6e579c9d704cf4d1ea54  p1_verification.exe
+c4041644c1fcf63c833ca9f6be78f9bb4abee71bb4879b0011af863a143db05c  fmcw_dataset.exe
+b79af6e8ec4fd61c97e005ba2045da07c62c6eeb337a93b3195cc69444d2f7b5  fmcw_optics.exe
+fc61790f2aa67ba19bc79c94f9375d18b78d4920d2e15990d1534eb181aa5116  verify.json  matches docs/reliability/native-windows.json
+013c1fd680519ed96d796d154ff3d82e8a7ac6200ab966f5c08f499d90509b20  iq.json  matches docs/reliability/chirps.json

@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 import sys
 import time
-from typing import Any, Dict, Iterator, Tuple
+from typing import Any, Dict, Iterator, Optional, Tuple
 
 import bridge_server
 from protocol import clean_calibration, clean_frame, clean_worker_response
@@ -83,6 +83,34 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def load_parameters(value: Optional[str]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Accept a JSON object or a JSON file; keep the exact configuration in the run report."""
+    if not value:
+        return {}, {"kind": "default"}
+    text = value.strip()
+    if text.startswith(("{", "[")):
+        parameters = json.loads(text)
+        origin = {"kind": "inline"}
+    else:
+        path = Path(value).resolve()
+        parameters = json.loads(path.read_text(encoding="utf-8"))
+        origin = {"kind": "file", "path": str(path), "sha256": file_sha256(path)}
+    if not isinstance(parameters, dict):
+        raise ValueError("--params must contain a JSON object")
+    # json.loads accepts NaN/Infinity by default, but the NDJSON transport must not.
+    json.dumps(parameters, allow_nan=False)
+    return parameters, origin
+
+
+def artifact_state(path: Path) -> Optional[Tuple]:
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise ValueError(f"Expected an artifact file, not a directory: {path}")
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
 def run(args: argparse.Namespace) -> Dict[str, Any]:
     source = Path(args.input).resolve()
     output = Path(args.output).resolve()
@@ -115,9 +143,20 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     command = args.command or 'python3 bridge/sample_external_slam.py'
     argv = bridge_server.validate_command_argv(command)
     working_dir = bridge_server.validate_working_dir(args.working_dir)
-    output.parent.mkdir(parents=True, exist_ok=True)
+    parameters, parameters_source = load_parameters(getattr(args, 'params', None))
+    report_path = output.with_suffix(output.suffix + '.run.json')
     partial = output.with_suffix(output.suffix + '.partial')
-    worker = bridge_server.SubprocessAlgorithmWorker(argv, calibration, working_dir)
+    artifact_paths = list(dict.fromkeys(
+        (Path(working_dir) / value).resolve() for value in (getattr(args, 'artifact', None) or [])
+    ))
+    protected_paths = {source, output, partial, report_path}
+    if parameters_source.get('path'):
+        protected_paths.add(Path(parameters_source['path']))
+    if any(path in protected_paths for path in artifact_paths):
+        raise ValueError('Adapter artifact paths must differ from the input, parameters, trajectory and run report')
+    artifact_before = {path: artifact_state(path) for path in artifact_paths}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    worker = bridge_server.SubprocessAlgorithmWorker(argv, calibration, working_dir, parameters)
     count = 0
     t0 = time.perf_counter()
     try:
@@ -130,16 +169,31 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
                 row = [frame['timestamp'], p['x'], p['y'], p['z'], q['x'], q['y'], q['z'], q['w']]
                 handle.write(' '.join(f'{value:.9f}' for value in row) + '\n')
                 count += 1
+        if artifact_paths:
+            # A file-producing adapter must flush its outputs before acknowledging shutdown.
+            # Do not rely on close()'s short cancellation timeout for a potentially large map.
+            response = worker.send_and_recv({'cmd': 'shutdown', 'protocolVersion': 2})
+            if response.get('ok') is not True:
+                raise RuntimeError(f"Adapter failed to finalize artifacts: {response.get('error', response)}")
     finally:
         worker.close()
+    artifacts = []
+    for path in artifact_paths:
+        after = artifact_state(path)
+        if after is None:
+            raise ValueError(f'Requested adapter artifact was not produced: {path}')
+        if after == artifact_before[path]:
+            raise ValueError(f'Requested adapter artifact was not updated by this run: {path}')
+        artifacts.append({'path': str(path), 'bytes': path.stat().st_size, 'sha256': file_sha256(path)})
     partial.replace(output)
     report = {'schemaVersion': 'offline-run-v1', 'status': 'completed',
               'sourceFile': source.name, 'sourceFileSha256': file_sha256(source),
               'declaredDatasetHash': metadata.get('dataHash'), 'requestedFrames': len(data['frames']),
               'processedFrames': count, 'calibration': calibration, 'command': command,
+              'workingDirectory': working_dir, 'parameters': parameters,
+              'parametersSource': parameters_source, 'artifacts': artifacts,
               'elapsedSeconds': time.perf_counter() - t0, 'warnings': warnings,
               'estimateFile': output.name, 'estimateFileSha256': file_sha256(output)}
-    report_path = output.with_suffix(output.suffix + '.run.json')
     report_path.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n', encoding='utf-8')
     return report
 
@@ -150,6 +204,9 @@ def main() -> int:
     parser.add_argument('--output', required=True, help='Estimated TUM trajectory, e.g. outputs/reference.tum')
     parser.add_argument('--calibration', help='Optional SensorCalibration JSON, overriding archived nominal calibration')
     parser.add_argument('--command', help='NDJSON adapter command inside --exec-dir; default is the reference Doppler translation worker')
+    parser.add_argument('--params', help='Adapter parameters: a JSON object or a path to a JSON object file')
+    parser.add_argument('--artifact', action='append', default=[],
+                        help='Expected adapter-produced file, relative to --working-dir; repeat for map/manifest files. Records actual paths, sizes and SHA-256; missing or unchanged files fail.')
     parser.add_argument('--exec-dir', default=str(Path(__file__).resolve().parents[1]))
     parser.add_argument('--working-dir', default='.', help='Working directory inside --exec-dir')
     args = parser.parse_args()

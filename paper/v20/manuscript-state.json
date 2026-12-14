@@ -1,0 +1,61 @@
+{
+  "release": "v1.0.0",
+  "development_branch": "main",
+  "urls": {
+    "code": "https://github.com/Hsief/FMCW-simulator/tree/v1.0.0",
+    "main": "https://github.com/Hsief/FMCW-simulator/tree/main",
+    "release": "https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0",
+    "manual": "https://github.com/Hsief/FMCW-simulator/blob/main/README.md",
+    "model": "https://github.com/Hsief/FMCW-simulator/blob/main/docs/SPEC_CONTRACT.md",
+    "benchmarks": "https://github.com/Hsief/FMCW-simulator/blob/main/benchmarks/README.md",
+    "integration": "https://github.com/Hsief/FMCW-simulator/blob/main/integrations/README.md",
+    "dicp": "https://github.com/isl-org/Open3D/tree/v0.19.0",
+    "dynamic": "https://github.com/JMUWRobotics/Dynamic-ICP/tree/4e01713e6c74df20dd1ce9c7bebad268f1f96168",
+    "lio": "https://github.com/IMRL/FMCW-LIO/tree/5c21d1bef29a63946c2ef556dc0882fb7868c57e"
+  },
+  "figure5_pdf_sha256": "d59e919bc0d8ab0ac4a134f11f78a52bfe1243baadac050554cb846b6d007ae1",
+  "figure5_png_sha256": "92eb47ea87ca34c561666c6c505d697d029e021f31110a243ab4ece0cae2c6d0",
+  "integration_scope": "Odometry and accumulated estimated-pose maps; no loop-closure or global SLAM claims.",
+  "local_execution": "DICP and Dynamic-ICP executed on small synthetic replay; these are integration checks, not an accuracy benchmark.",
+  "fmcw_lio_execution": "Pinned offline ROS replay adapter; release CI rerun status must be reported separately.",
+  "docx_edits": {
+    "EN": {
+      "docx_changed_members": [
+        "word/document.xml",
+        "word/_rels/document.xml.rels",
+        "word/media/rId27.png"
+      ],
+      "figure5_png_unchanged": true,
+      "body_edits": [
+        43,
+        54
+      ],
+      "metadata_rows": [
+        "C1",
+        "C2",
+        "C3",
+        "C6",
+        "C7"
+      ]
+    },
+    "CN": {
+      "docx_changed_members": [
+        "word/document.xml",
+        "word/_rels/document.xml.rels",
+        "word/media/rId27.png"
+      ],
+      "figure5_png_unchanged": true,
+      "body_edits": [
+        43,
+        54
+      ],
+      "metadata_rows": [
+        "C1",
+        "C2",
+        "C3",
+        "C6",
+        "C7"
+      ]
+    }
+  }
+}

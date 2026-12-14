@@ -8,6 +8,10 @@
 
 # FMCW-Sim
 
+[Release v1.0.0](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) · [Open the workbench](https://hsief.github.io/FMCW-simulator/) · [CPU replay](benchmarks/README.md) · [Uninterrupted odometry](docs/paper/long/README.md) · [Evidence index](docs/paper/CLAIM_EVIDENCE_MATRIX.md)
+
+**Unified release** · [Run the Windows kit](docs/VERIFIED_KIT.zh-CN.md) · [Physical model](docs/CHIRPS.md) · [Reproduce the experiments](docs/p0/README.md) · [SoftwareX manuscript](paper/README.md)
+
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
 *An interactive 4D LiDAR simulation sandbox & SLAM research workbench — play instantly in your browser or benchmark full 4D Doppler LiDAR-inertial pipelines.*
@@ -45,7 +49,7 @@
 
 </div>
 
-## Integrated development build
+## Unified simulator on main
 
 **Before testing a new algorithm, read the [data validity and reproduction guide](docs/reliability/README.md).** The built-in native measurements can be checked against a second implementation. The tested statistical model did not reproduce the magnitude of the improvements measured on real Doppler data. Run `python docs/reliability/hand_check.py` to verify both six-ray examples without simulator dependencies. See the [held-out evaluation](docs/DATA_VALIDITY.zh-CN.md).
 
@@ -55,15 +59,15 @@
 - [Official FMCW-LIO](docs/OFFICIAL_LIO.md) ran 12 matched pairs. Translation improved consistently in the extruded tunnel while rotational RPE worsened. Street ATE effects varied. [KISS-ICP and Open3D](docs/EXTERNAL_ODOMETRY.md) show substantial drift on a sparse mountain sequence.
 - [Controlled interventions](docs/CONTROLLED.md) isolate translation-only mechanisms. [Native performance](docs/SITE_PERFORMANCE.md) and [chase camera measurements](docs/CHASE_VIEW.md) separate data generation from display timing.
 
-[Drive Cloud Pass · 6.97 km](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1&lang=en) · [Drive Pine Creek · 4.36 km](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1&lang=en) · [Terrain, data provenance and checks](docs/HILL_ROUTES.md) · [Live screenshots](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
+[Drive Cloud Pass · 6.97 km](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1&lang=en) · [Drive Pine Creek · 4.36 km](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&cruise=1&lang=en) · [Terrain, data provenance and checks](docs/HILL_ROUTES.md) · [Live screenshots](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
 
 The two banked loops use adapted open route coordinates with synthetic elevations. Click the profile to start at a crest or dip. Finish recording before changing position. Use WASD for manual control.
 
-[Drive the XL city](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl&lang=en) · [Five XL sites, circuits and geometry checks](docs/XL_SITES.md)
+[Drive the XL city](https://hsief.github.io/FMCW-simulator/?scene=urban_xl&lang=en) · [Five XL sites, circuits and geometry checks](docs/XL_SITES.md)
 
 [Validation and outstanding work (中文)](docs/VALIDATION.zh-CN.md) · [T04 mesh parity](docs/SITE_PARITY.md)
 
-The link above opens the stable deployment. This branch ships the interactive Three.js/Rapier simulator, a separate C++17 measurement library and the Python evaluation kit. Use **Alt+K** to pause, switch views, download the active frame’s nominal beam schedule or inspect a native report. For English navigation append `?lang=en` to the local URL. Some advanced views still use Chinese labels.
+The online workbench is built from `main`. This release includes the interactive Three.js/Rapier simulator, a separate C++17 measurement library and the Python evaluation kit. Use **Alt+K** to pause, switch views, download the active frame’s nominal beam schedule or inspect a native report. For English navigation append `?lang=en` to the local URL. Some advanced views still use Chinese labels.
 
 | Task | Entry point |
 | --- | --- |
@@ -77,11 +81,11 @@ The CLI operates on independent test fixtures. The exchange transfers one nomina
 
 ## Web preview with six carrier models and 21 scenes
 
-[Carrier and scene guide](asset_packs/README.md) · The vehicle menu now includes a mapping car, hexacopter, rover, handheld scanner, quadruped and backpack. Three additional textured meshes cover a parking garage, logistics warehouse and freight yard. Each contributes geometry to scanning, physics and batch evaluation. Run the branch locally to see these changes. T04 adds a fourth site with a covered section, industrial yards and suspended cables.
+[Carrier and scene guide](asset_packs/README.md) · The vehicle menu now includes a mapping car, hexacopter, rover, handheld scanner, quadruped and backpack. Three additional textured meshes cover a parking garage, logistics warehouse and freight yard. Each contributes geometry to scanning, physics and batch evaluation. Open the online workbench or run `main` locally. T04 adds a fourth site with a covered section, industrial yards and suspended cables.
 
 [Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
 
-This branch starts in the Bistro street scene. It adds recoverable local recordings, portable archives, external replay and shared-input benchmarks. The online button above opens the main deployment. Open the [development preview](https://hsief.github.io/FMCW-simulator/next/?lang=en) or use the branch checkout below.
+The unified `main` version starts in Bistro and includes recoverable recordings, portable archives, external replay and shared-input benchmarks. The old `/next/` address redirects to the same deployment.
 
 [![Bistro driving view](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
 
@@ -264,6 +268,20 @@ Design, inspect, compare, and share custom 4D FMCW or ToF sensors across **11 ph
 
 ---
 
+[Moving-platform Doppler demonstration](https://hsief.github.io/FMCW-simulator/?capture=motion&lang=en) · [Capture settings and provenance](docs/DOPPLER_MOTION_FIGURE.md)
+
+## Open-source FMCW odometry and mapping
+
+Three adapters run the actual upstream algorithms. They are separate from the seven browser reference solvers. Open **Algorithms** in Research Mode to see the runtime, input requirements and command for each adapter. Export the complete `.fmcw4d.json` sequence to replay it locally.
+
+| Algorithm | Runtime | Outputs |
+|---|---|---|
+| [FMCW-LIO](https://github.com/IMRL/FMCW-LIO) | Pinned ROS 1 Noetic C++ implementation; offline Linux/Docker replay | Estimated trajectory and accumulated map |
+| [Doppler-ICP](https://github.com/aevainc/Doppler-ICP) | Official Open3D 0.19 implementation; Python worker | TUM trajectory and PLY map |
+| [Dynamic-ICP](https://github.com/JMUWRobotics/Dynamic-ICP) | Pinned author implementation, NumPy backend; Python worker | TUM trajectory and PLY map |
+
+The adapters use observations and calibration. Reference trajectories and true velocities are excluded from estimator input. Map points are transformed by estimated poses; the ICP adapters do not add loop closure. See **[installation, replay commands, licenses and limits](integrations/README.md)**. Download the [compiled release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) for Windows or Ubuntu/WSL, or the standalone web package.
+
 ## Quick Start
 
 ### Option 1: Play Online Immediately (Recommended)
@@ -273,9 +291,10 @@ Open **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-si
 ### Option 2: Run Locally (3 Commands)
 
 ```bash
-git clone --single-branch --branch feat/next-gen-fmcw-simulator https://github.com/Hsief/FMCW-simulator.git FMCW-preview
-cd FMCW-preview
-npm install && npm run dev
+git clone --single-branch --branch main https://github.com/Hsief/FMCW-simulator.git FMCW-simulator
+cd FMCW-simulator
+bun install --frozen-lockfile
+bun run dev
 ```
 
 Open **[http://localhost:3000](http://localhost:3000)** (Node.js 22.12+ required; zero API keys).

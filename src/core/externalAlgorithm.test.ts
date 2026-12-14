@@ -80,6 +80,7 @@ test('external runner processes all 365 archived frames with backpressure and cl
   const plugin = DEFAULT_ALGORITHM_PLUGINS.find((p) => p.id === 'ref_external_doppler')!;
   const run = await runExternalDataset(client, plugin, dataset(365), calibration);
   assert.equal(run.processedFrames, 365); assert.equal(run.status, 'completed'); assert.ok(stopped);
+  assert.equal(run.command, plugin.command); assert.deepEqual(run.parameters, {});
   assert.equal(sent[0].dt, 0); assert.equal(sent[1].dt, .125);
   assert.equal((sent[0] as any).referencePose, undefined);
   assert.deepEqual(sent[0].imuSamples, sample.imuSamples);

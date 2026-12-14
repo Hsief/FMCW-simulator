@@ -1,7 +1,5 @@
 name: Capture Paper Real Scenes
 on:
-  push:
-    branches: ['feat/paper-realistic-screenshots']
   workflow_dispatch:
 
 permissions:

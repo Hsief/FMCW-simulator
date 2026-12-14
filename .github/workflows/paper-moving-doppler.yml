@@ -1,8 +1,7 @@
 name: Paper Moving LiDAR Velocity Captures
 on:
-  push:
-    branches: ['paper/velocity-lidar-captures']
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

@@ -8,6 +8,10 @@
 
 # FMCW-Sim
 
+[统一发布版 v1.0.0](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) · [直接进入工作台](https://hsief.github.io/FMCW-simulator/) · [一键复核](benchmarks/README.md) · [公里级定位](docs/paper/long/README.md) · [论文证据索引](docs/paper/CLAIM_EVIDENCE_MATRIX.md)
+
+**统一发布版** · [Windows 运行手册](docs/VERIFIED_KIT.zh-CN.md) · [物理模型与实测结果](docs/p0/RESULTS.zh-CN.md) · [实验复现](docs/p0/README.md) · [SoftwareX 英文稿](paper/README.md)
+
 ### **Drive Anywhere. Scan Everything. Build Your SLAM.**
 
 *打开网址即可自由驾驶、飞行、碰撞、扫描、建图并采集仿真四维激光雷达数据的开源交互式仿真沙盒与 SLAM 科研平台。*
@@ -55,15 +59,15 @@
 - [官方 FMCW-LIO 配对实验](docs/OFFICIAL_LIO.md)包含 12 对输入。隧道中平移改善而旋转 RPE 变差，街道上 ATE 改善不稳定。[KISS-ICP 与 Open3D](docs/EXTERNAL_ODOMETRY.md)在稀疏山路序列上出现明显漂移。
 - [平移受控实验](docs/CONTROLLED.md)与完整六自由度里程计分开评价。[原生生成性能](docs/SITE_PERFORMANCE.md)和[第三人称跟车测试](docs/CHASE_VIEW.md)分别记录生成吞吐量和显示更新间隔。
 
-[云岭 6.97 km · 发卡弯自动驾驶](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1) · [松溪 4.36 km · 丘陵连弯](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1) · [高程、来源与测试](docs/HILL_ROUTES.md) · [公网实测截图](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
+[云岭 6.97 km · 发卡弯自动驾驶](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1) · [松溪 4.36 km · 丘陵连弯](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&cruise=1) · [高程、来源与测试](docs/HILL_ROUTES.md) · [公网实测截图](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916/artifacts/16674165069)
 
 两条山路改编自开放路线数据，采用合成高程。点击高程图可在不同坡段试车，WASD 随时接管。跳转会重置轨迹，采集期间锁定。
 
-[直接驾驶 2 公里城市路网](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl) · [五个大场景、环线与测试](docs/XL_SITES.md)
+[直接驾驶 2 公里城市路网](https://hsief.github.io/FMCW-simulator/?scene=urban_xl) · [五个大场景、环线与测试](docs/XL_SITES.md)
 
 [本轮验证报告与未完成项](docs/VALIDATION.zh-CN.md) · [T04 三角网格逐点核验](docs/SITE_PARITY.md)
 
-上方在线按钮仍指向稳定站。此分支把网页工作台、C++17 双精度物理核心和 Python 评价程序放在同一仓库。启动后按 **Alt+K** 暂停，选择场景、切换点云视图、下载名义扫描表或查看原生实验结果。
+在线工作台统一由 `main` 构建。当前版本把网页工作台、C++17 双精度物理核心和 Python 评价程序放在同一仓库。启动后按 **Alt+K** 暂停，选择场景、切换点云视图、下载名义扫描表或查看原生实验结果。
 
 | 我想做什么 | 从哪里开始 |
 |---|---|
@@ -81,7 +85,7 @@
 
 [中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
 
-本分支以 Bistro 写实街区为默认场景，支持完整序列录制、浏览器本地恢复、外部算法回放与同输入对比。上方在线链接指向主分支的部署版本。点击[在线开发版](https://hsief.github.io/FMCW-simulator/next/)打开本分支，或按运行指南在本地启动。
+`main` 以 Bistro 写实街区为默认场景，包含完整序列录制、浏览器本地恢复、外部算法回放与同输入对比。原 `/next/` 入口重定向到同一个主站。
 
 [![Bistro 街区驾驶实机截图](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
 
@@ -245,6 +249,20 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 
 ---
 
+[移动平台多普勒演示](https://hsief.github.io/FMCW-simulator/?capture=motion) · [截图配置与观测来源](docs/DOPPLER_MOTION_FIGURE.md)
+
+## 开源 FMCW 定位建图算法
+
+三个适配器调用各自真实的上游程序。在科研模式打开**算法中心**，可以查看依赖、输入条件和运行命令。先录制并导出完整 `.fmcw4d.json` 序列，再在本地回放。网页中的七个参考求解器继续保留。
+
+| 算法 | 实际运行环境 | 输出 |
+|---|---|---|
+| [FMCW-LIO](https://github.com/IMRL/FMCW-LIO) | 固定提交的 ROS 1 Noetic C++ 程序；Linux/Docker 整段回放 | 估计轨迹与累积点云地图 |
+| [Doppler-ICP](https://github.com/aevainc/Doppler-ICP) | 官方 Open3D 0.19 实现；Python worker | TUM 轨迹、PLY 地图 |
+| [Dynamic-ICP](https://github.com/JMUWRobotics/Dynamic-ICP) | 固定提交的作者 NumPy 实现；Python worker | TUM 轨迹、PLY 地图 |
+
+算法输入只包含观测与标定，参考轨迹和真实速度不参与求解。地图由估计位姿累积生成，两个 ICP 适配器不增加闭环功能。**[安装、执行命令、许可证与适用范围](integrations/README.md)** 中给出了完整用法。[Release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0) 提供 Windows、Ubuntu/WSL 可执行程序及独立网页包。
+
 ## 快速开始
 
 ### 方式一：浏览器直接在线体验（推荐）
@@ -254,9 +272,10 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 ### 方式二：本地 3 条命令运行
 
 ```bash
-git clone --single-branch --branch feat/next-gen-fmcw-simulator https://github.com/Hsief/FMCW-simulator.git FMCW-preview
-cd FMCW-preview
-npm install && npm run dev
+git clone --single-branch --branch main https://github.com/Hsief/FMCW-simulator.git FMCW-simulator
+cd FMCW-simulator
+bun install --frozen-lockfile
+bun run dev
 ```
 
 打开 **[http://localhost:3000](http://localhost:3000)** 即可运行（需 Node.js 22.12+，无需任何 API Key）。

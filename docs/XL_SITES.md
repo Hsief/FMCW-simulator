@@ -6,11 +6,11 @@ Use **Explore XL** in the driving toolbar to enter a larger, separate environmen
 
 | 场地 / Site | 边界尺寸 / Extent (m) | 直线 / Straight (m) | 北环 / Circuit (m) | 车速设定 / Target (m/s) |
 |---|---:|---:|---:|---:|
-| [城市路网 / City](https://hsief.github.io/FMCW-simulator/next/?scene=urban_xl) | 2000 × 1000 | 1800 | 4379 | 10 |
-| [集装箱港 / Port](https://hsief.github.io/FMCW-simulator/next/?scene=port_xl) | 2000 × 800 | 1920 | 4459 | 9 |
-| [地下车库 / Garage](https://hsief.github.io/FMCW-simulator/next/?scene=garage_xl) | 600 × 260 | 560 | 1299 | 4 |
-| [物流中心 / Warehouse](https://hsief.github.io/FMCW-simulator/next/?scene=warehouse_xl) | 600 × 260 | 560 | 1299 | 4 |
-| [长隧道 / Tunnel](https://hsief.github.io/FMCW-simulator/next/?scene=tunnel_xl) | 4000 × 120 | 3960 | 7999 | 14 |
+| [城市路网 / City](https://hsief.github.io/FMCW-simulator/?scene=urban_xl) | 2000 × 1000 | 1800 | 4379 | 10 |
+| [集装箱港 / Port](https://hsief.github.io/FMCW-simulator/?scene=port_xl) | 2000 × 800 | 1920 | 4459 | 9 |
+| [地下车库 / Garage](https://hsief.github.io/FMCW-simulator/?scene=garage_xl) | 600 × 260 | 560 | 1299 | 4 |
+| [物流中心 / Warehouse](https://hsief.github.io/FMCW-simulator/?scene=warehouse_xl) | 600 × 260 | 560 | 1299 | 4 |
+| [长隧道 / Tunnel](https://hsief.github.io/FMCW-simulator/?scene=tunnel_xl) | 4000 × 120 | 3960 | 7999 | 14 |
 
 在默认汽车起点点击 **设路线 → 北侧大环线 → 开始沿路线物理自动驾驶**。点击 **采集** 可录制观测，WASD 随时接管。只需测直线漂移时选 **长距离直行**。环线表内长度是含闭合边的航点折线长度，圆整到米。车体实际路程会受进场、转向和到点判定影响。任意位置临时选路和非汽车载体尚未做完整环线验收。
 
@@ -29,7 +29,7 @@ bun install --frozen-lockfile
 node --import tsx --test src/core/xlRoutes.test.ts src/core/xlDrive.test.ts
 ~~~
 
-The first suite checks swept clearances across the grid, both reference circuit directions, wheel-track ground probes, first returns, wall impacts and tunnel geometry. The second uses the car from the west spawn, 120 Hz Rapier, 10 Hz control, through route and first circuit rollover. It logs distance at the body origin, collision count and elapsed simulated time. This isolated drive test excludes frame rendering and scan computation. Browser smoke checks in `scripts/validate_pages.cjs` separately open each site with an empty browser profile and require nonzero point counts. They start the tunnel circuit and capture a route screenshot. The published build is identified by [revision.txt](https://hsief.github.io/FMCW-simulator/next/revision.txt).
+The first suite checks swept clearances across the grid, both reference circuit directions, wheel-track ground probes, first returns, wall impacts and tunnel geometry. The second uses the car from the west spawn, 120 Hz Rapier, 10 Hz control, through route and first circuit rollover. It logs distance at the body origin, collision count and elapsed simulated time. This isolated drive test excludes frame rendering and scan computation. Browser smoke checks in `scripts/validate_pages.cjs` separately open each site with an empty browser profile and require nonzero point counts. They start the tunnel circuit and capture a route screenshot. The published build is identified by [revision.txt](https://hsief.github.io/FMCW-simulator/revision.txt).
 
 ### 实测记录
 

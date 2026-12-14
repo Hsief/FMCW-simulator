@@ -1,0 +1,211 @@
+% FMCW-Sim | SoftwareX | Original Software Publication
+\documentclass[final,5p,twocolumn]{elsarticle}
+\usepackage{amsmath,amssymb,graphicx,tabularx,booktabs,xcolor}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{url,balance}
+\usepackage[T1]{fontenc}\usepackage{lmodern}
+\usepackage[expansion=false]{microtype}
+\linespread{1.065}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,allcolors=black}
+\urlstyle{same}
+\makeatletter
+\let\ps@pprintTitle\ps@plain
+\def\UrlBreaks{\do\/\do\.\do\-\do\_}
+\makeatother
+\setlength{\emergencystretch}{1.5em}
+\setlength{\columnsep}{6mm}
+\setlength{\parindent}{1.35em}
+\setlength{\bibsep}{1.8pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 1pt}
+\setlength{\dbltextfloatsep}{13pt plus 2pt minus 1pt}
+\setlength{\intextsep}{10pt plus 1pt minus 1pt}
+\renewcommand{\topfraction}{.91}
+\renewcommand{\dbltopfraction}{.91}
+\renewcommand{\textfraction}{.06}
+
+\raggedbottom
+\journal{SoftwareX}
+\begin{document}
+\begin{frontmatter}
+\title{FMCW-Sim: An open-source simulation platform for frequency-modulated continuous-wave LiDAR}
+\author[a,b]{Xie Yixiong}
+\author[a]{Yang Xuebo\corref{cor1}}
+\ead{yangxb@aircas.ac.cn}
+\author[a,b]{Ye Jinghan}
+\author[a]{Ke Changjun}
+\author[a]{Mo Di}
+\author[d]{Hu Xiaobo}
+\author[a,c]{Xin Ruifeng}
+\author[a,b]{Wu Zhuang}
+\author[a,b]{Xiao Hongyu}
+\author[a,b]{Wu Shaobo}
+\author[a,b]{Zhu Haibitao}
+\author[a,b]{Li Zhenxiao}
+\author[a,b]{Jiao Yiheng}
+\author[a]{Liang Yunsong}
+\address[a]{Aerospace Information Research Institute, Chinese Academy of Sciences, Beijing 100094, China}
+\address[b]{School of Optoelectronics, University of Chinese Academy of Sciences, Beijing 100049, China}
+\address[c]{University of Chinese Academy of Sciences, Beijing 100049, China}
+\address[d]{Leishen Intelligent System Co., Ltd., Shenzhen 518104, China}
+\cortext[cor1]{Corresponding author: Yang Xuebo, Aerospace Information Research Institute, Chinese Academy of Sciences, No. 9 Dengzhuang South Road, Haidian District, Beijing 100094, China.}
+
+\begin{abstract}
+Frequency-modulated continuous-wave (FMCW) LiDAR provides range and radial-velocity measurements that are useful for robotic localization, mapping and dynamic-scene perception. This article presents FMCW-Sim, an open-source simulation platform incorporating FMCW and time-of-flight LiDAR, configurable scanning mechanisms, heterogeneous mobile platforms and three-dimensional environments containing independently moving objects. Its browser workbench supports scenario construction, interactive operation and point-cloud recording. A complementary C++17 library evaluates continuous-time trajectories at individual firing times, determines visible surface intersections using accelerated ray tracing, and computes radial velocity from the instantaneous motion of the LiDAR optical centre and illuminated material point. Synchronized inertial measurements, configurable sensor errors and separate per-return ground truth support controlled algorithm development. Optional coherent chirp simulation and data interfaces connect the sensor model to external localization and perception workflows.
+\end{abstract}
+\begin{keyword}
+FMCW LiDAR \sep simulation platform \sep moving objects \sep continuous-time sensing \sep LiDAR--inertial odometry
+\end{keyword}
+\end{frontmatter}
+
+\section{Motivation and significance}
+Frequency-modulated continuous-wave (FMCW) LiDAR uses coherent detection to measure both the distance and line-of-sight radial velocity of an illuminated surface. Compared with range-only sensing, the additional motion observation is relevant to LiDAR odometry, inertial state estimation and moving-object perception, as demonstrated by DICP \cite{ref2} and FMCW-LIO \cite{ref3}. Developing these methods requires not only point clouds but also controllable acquisition timing, platform motion, target motion and reference states. Public recordings, such as Boreas Road Trip \cite{ref4} and 4DLidarOpen \cite{ref5}, provide valuable real-sensor measurements; however, acquired trajectories, environmental dynamics and scanning configurations cannot be independently modified. A simulation environment is therefore needed to isolate the effects of sensor design and scene dynamics while retaining accurate reference information.
+
+Established simulators provide complementary capabilities. MVSim \cite{ref7} emphasizes mobile-robot dynamics and sensor simulation, and MVSim-SLAM-Bench \cite{ref8} supplies synchronized sensor data and reference trajectories. CARLA \cite{ref9} supports interactive dynamic scenes; its Aeva extension already generates FMCW LiDAR radial velocities and configurable scanning patterns \cite{ref10}. Other work addresses synthetic scene flow \cite{ref6} or optical FMCW signal formation \cite{ref11,ref12}. Building on these developments, a useful platform for FMCW LiDAR research should connect heterogeneous robots and scan mechanisms to a consistent measurement-generation process, rather than treating range, velocity and time as unrelated point attributes. In dynamic environments, this requires the simulator to evaluate visibility and the motions of the sensor and the illuminated surface at each firing time.
+
+We developed \textit{FMCW-Sim} to provide this workflow in a reproducible research package. It combines FMCW and time-of-flight (ToF) LiDAR configurations, mechanical and non-repetitive scan patterns, and multiple carrier types, including cars, ground robots, multicopters, quadrupeds and portable mapping systems. Urban streets, parking structures, industrial sites, warehouses, tunnels and mountain routes supply diverse geometry and independently moving objects. A browser application supports interactive scene design, sensor configuration and data inspection; an independent C++17 library provides continuous-time simulation and offline dataset generation. The two implementations exchange defined scene, trajectory and scan representations instead of claiming a shared runtime.
+
+The principal contribution is a software framework in which (i) per-beam timing, rigid-body kinematics and dynamic visibility jointly determine FMCW LiDAR measurements; (ii) multiple sensors, platforms and environments can be configured within interactive and offline workflows; and (iii) measurement sequences are accompanied by separate, traceable per-return motion ground truth and synchronized inertial data. These capabilities support controlled investigations of sensing configurations, motion compensation, dynamic-point handling and localization. The following sections describe the implementation and its research applications.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.76\textwidth]{figures/Fig1-EN.pdf}
+\caption{Representative FMCW-Sim environments captured from the running simulator: (a) urban district, (b) parking garage, (c) logistics warehouse, and (d) freight yard. The scenes are rendered from their geometric simulation models.}\label{fig:1}
+\end{figure*}
+
+\section{Software description}
+\subsection{Architecture and scene representation}
+FMCW-Sim comprises a browser workbench, a native sensor library and Python-based data interfaces (Fig.~\ref{fig:2}). The browser combines Three.js visualization with Rapier rigid-body dynamics for interactive driving, flying and scanning. Scene geometry is represented by indexed triangle meshes; the same geometric surfaces can be used for rendering, collision handling and ray intersections. The native library accepts a scene, trajectories and a firing schedule to produce deterministic LiDAR and IMU sequences. Static geometry is accelerated by a surface-area-heuristic bounding-volume hierarchy (BVH); moving objects retain local BVHs queried through time-dependent rigid transformations. This avoids rebuilding the underlying geometry for every object pose.
+
+The software supports different carrier controllers and mount configurations. The vehicle model includes steering, longitudinal actuation and contact constraints; the multicopter controller applies thrust and attitude control, whereas wheeled, quadruped and portable configurations represent their respective motion characteristics. These models can be used interactively or replaced by prescribed six-degree-of-freedom trajectories for controlled sensing experiments. Available scan mechanisms include spinning multibeam, raster, Lissajous, oscillating-mirror and dual-prism patterns, with custom beam schedules defined by direction, time offset and channel index. Figure~\ref{fig:1} shows four of the modeled environments.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.68\textwidth]{figures/Fig2-EN.pdf}
+\caption{Software modules: interactive simulation, data interfaces and C++17 continuous-time sensor library.}\label{fig:2}
+\vspace{2pt}
+\includegraphics[width=.88\textwidth]{figures/Fig3-EN.pdf}
+\caption{External odometry adapters. NDJSON workers connect recorded observations to DICP and Dynamic-ICP; ROS bag conversion and replay connect them to FMCW-LIO. Estimated poses produce TUM trajectories and accumulated PLY maps. Independent references enter only post-run evaluation.}\label{fig:3}
+\end{figure*}
+
+\subsection{Continuous-time LiDAR and inertial measurements}
+A scan is described by beam tuples $(u_{L,i},\delta_i,c_i)$, comprising the unit direction in the sensor frame, a firing-time offset and a channel identifier. Given frame time $t_k$ and synchronization offset $\Delta t_s$, firing $i$ occurs at $t_i=t_k+\delta_i+\Delta t_s$. The native trajectory interface returns the platform pose, velocity, acceleration and angular rate at $t_i$; analytical models, cumulative cubic $SE(3)$ B-splines and timestamped pose interpolation are supported. The state of each moving object is evaluated at the same instant. Thus a scan is assembled from distinct poses and visibility states rather than a single frozen scene.
+
+Let $B$ and $L$ denote body/IMU and LiDAR frames, and $W$ the world frame. With extrinsic rotation $R_{BL}$ and optical-centre offset $p_{BL}$, the world-frame beam origin and direction are
+\begin{equation}\label{eq:beam}
+ p_L=p_B+R_{WB}p_{BL},\qquad u_i=R_{WB}R_{BL}u_{L,i}.
+\end{equation}
+The optical-centre velocity incorporates the rotational lever arm,
+\begin{equation}\label{eq:lever}
+ v_L=v_B+R_{WB}(\omega_B\times p_{BL}).
+\end{equation}
+The simulator intersects each outgoing ray with static and moving geometry. The nearest valid intersection defines range $r_i$ and illuminated point $q_i=p_L+r_i u_i$. For an object with origin $p_O$, linear velocity $v_O$ and world-frame angular velocity $\omega_O$, the velocity of the material point is
+\begin{equation}\label{eq:target}
+ v_{q_i}=v_O+\omega_O\times(q_i-p_O).
+\end{equation}
+With recession defined as positive, the ideal radial-velocity measurement is
+\begin{equation}\label{eq:doppler}
+ d_i=u_i^{\mathsf T}(v_{q_i}-v_L).
+\end{equation}
+Equations~\eqref{eq:beam}, \eqref{eq:lever}, \eqref{eq:target} and \eqref{eq:doppler} account for sensor and object translation, rotation and occlusion. In particular, they distinguish the physical velocity of an illuminated material point from the apparent displacement of the scanning spot on a static surface. Figure~\ref{fig:4} depicts the quantities appearing in the radial-velocity model.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.72\textwidth]{figures/Fig4-EN.pdf}
+\caption{Geometric quantities used to compute the instantaneous radial velocity of an illuminated material point on a moving object.}\label{fig:4}
+\end{figure*}
+
+The IMU is sampled independently on the same trajectory clock. Its ideal angular rate is $\omega_B$ and its specific-force observation is
+\begin{equation}\label{eq:imu}
+ f_B=R_{WB}^{\mathsf T}(\ddot p_B-g_W),
+\end{equation}
+where $g_W=(0,0,-9.80665)^{\mathsf T}$ m/s$^2$. Equation~\eqref{eq:imu} provides the ideal IMU specific force before the observation error model is applied. Each valid return retains its firing index and time, geometric intersection, object identifier and material-point velocity in a double-precision reference record. The algorithm-facing point cloud contains coordinates, radial velocity, beam timing and channel information; missing returns are excluded without changing the order of remaining firings.
+
+\subsection{Measurement models and FMCW signal processing}
+An optional observation layer perturbs ideal range, radial velocity and inertial measurements while keeping their reference records unchanged. It supports correlated range--velocity errors, quantization, outliers, detection dropout, velocity wrapping and IMU bias and drift. Counter-based random sampling associates perturbations with beam, frame and error-source identifiers, making the output reproducible across thread schedules.
+
+For experiments requiring signal-level analysis, selected ideal returns can be passed to a coherent triangular-chirp model. With chirp slope $S$, range $r_i$, wavelength $\lambda$ and speed of light $c$, the approximate signed beat frequencies of the up- and down-sweeps are \cite{ref1}
+\begin{equation}\label{eq:chirp}
+ f_{\pm}=\pm 2Sr_i/c+2d_i/\lambda.
+\end{equation}
+The beat-frequency relation in Eq.~\eqref{eq:chirp} is used to sample the complex baseband signal and recover range and radial velocity by Fourier analysis. An additional finite-beam model samples a Gaussian angular power distribution using multiple sub-rays; return amplitudes incorporate incidence angle, reflectance and two-way attenuation \cite{ref13}. These modules supplement the primary point-cloud generator and may be applied to selected returns without synthesizing full waveforms for every point.
+
+\subsection{Data handling and external algorithm interfaces}
+The browser workbench records and replays scans; the native generator exports time-stamped LiDAR and IMU observations with separate motion references. A common interface connects these observations to three external methods. \href{https://github.com/isl-org/Open3D/tree/v0.19.0}{Open3D 0.19 DICP}~\cite{ref2} and the authors' \href{https://github.com/JMUWRobotics/Dynamic-ICP/tree/4e01713e6c74df20dd1ce9c7bebad268f1f96168}{Dynamic-ICP} implementation receive NDJSON scan records through a Python worker; \href{https://github.com/IMRL/FMCW-LIO/tree/5c21d1bef29a63946c2ef556dc0882fb7868c57e}{FMCW-LIO}~\cite{ref3}, pinned to revision 5c21d1b, uses offline ROS bag replay. The adapters write estimated trajectories in TUM format and accumulate point clouds into PLY maps using those estimates. The integration scope is odometry and estimated-pose map accumulation. Small synthetic replay checks exercise the DICP and Dynamic-ICP workers and verify that changes to held-out reference fields leave their estimated outputs unchanged. Reference poses and object labels are reserved for post-run evaluation (Fig.~\ref{fig:3}).
+
+
+\section{Illustrative examples}
+Figure~\ref{fig:5} illustrates FMCW-Sim in a single modeled city scene containing a moving vehicle and pedestrian. The scene view in Fig.~\ref{fig:5}(a) provides geometric context; Figs.~\ref{fig:5}(b)--(f) show individual point-cloud displays from five LiDAR configurations, using the same environment and sensor-carrier setup while the carrier is moving. FMCW returns are coloured by measured signed radial velocity, revealing the combined motion of the sensor and visible surfaces. Time-of-flight (ToF) scanners do not measure radial velocity and are therefore displayed in a single neutral colour. Differences in angular coverage and sample density arise from each configuration's firing schedule, not from changes to the underlying scene.
+
+The moving objects are represented as time-varying rigid bodies during ray intersections. Their illuminated surface positions and instantaneous velocities are recorded separately from noisy measurements, so the same scene can support dynamic-point identification, motion compensation and evaluation of localization and perception methods.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.86\textwidth]{figures/Fig5-SixPanel.pdf}
+\caption{Six views from one FMCW-Sim scene: (a) modeled street and moving targets; (b) 32-channel spinning ToF; (c) raster FMCW; (d) MEMS FMCW; (e) adaptive-ROI FMCW; and (f) Risley-prism ToF. Point clouds are captured during carrier motion. Signed radial velocity determines the colour of FMCW returns; ToF returns are displayed uniformly.}\label{fig:5}
+\end{figure*}
+
+\section{Impact}
+The software provides a reusable environment for studying how LiDAR modality, beam scheduling and mobile-platform motion influence measurements used in robotic mapping and navigation. Its key property is the association of each observation with a well-defined firing time, visible surface and independent motion reference. It therefore supports investigations in which object motion, sensor mounting, geometric structure or noise conditions are varied separately and the resulting measurements remain traceable to their physical source. The lightweight web application facilitates inspection of a configuration, while the native backend produces longer sequences for repeatable analysis. These capabilities are relevant to sensor design, LiDAR--inertial estimation, dynamic-object processing and algorithm education.
+
+\section{Conclusions}
+FMCW-Sim integrates configurable FMCW and ToF LiDAR, multiple scanning mechanisms and mobile platforms, three-dimensional dynamic scenes, continuous-time geometric and radial-velocity measurements, inertial simulation and external software interfaces. Its observation-generation pipeline evaluates both the optical centre and illuminated surface at each firing time and separates measured data from their reference quantities. The open-source implementation provides a basis for reproducible research on robotic localization and perception using FMCW LiDAR.
+
+\subsection*{Code availability}
+FMCW-Sim v1.0.0 is distributed under the MIT licence; upstream algorithms and assets retain their respective notices. Development and documentation use \href{https://github.com/Hsief/FMCW-simulator/tree/main}{main}. The immutable \href{https://github.com/Hsief/FMCW-simulator/tree/v1.0.0}{v1.0.0 code tag} and the \href{https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0}{v1.0.0 release} identify the source and downloadable packages for this article.
+
+\subsection*{Funding and declarations}
+This work is supported by the National Natural Science Foundation of China (No. 42671444) and the National Key Research and Development Program of China (No. 2024YFF0810400). Author contributions and competing-interest declarations are to be confirmed by the authors.
+
+\subsection*{Declaration of generative AI and AI-assisted technologies}
+During the preparation of this manuscript, the authors used ChatGPT to assist with language editing and improving readability. The authors reviewed and revised the text and take full responsibility for the content of the article.
+
+\onecolumn\nobalance
+
+\subsection*{Code metadata}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.24}
+\noindent\begin{tabularx}{\linewidth}{|l|>{\raggedright\arraybackslash}p{.31\linewidth}|>{\raggedright\arraybackslash}X|}\hline
+\textbf{Nr} & \textbf{Code metadata description} & \textbf{Metadata} \\ \hline
+C1 & Current code version & v1.0.0 \\ \hline
+C2 & Permanent link to code/repository used for this code version & \href{https://github.com/Hsief/FMCW-simulator/tree/v1.0.0}{github.com/Hsief/FMCW-simulator/tree/v1.0.0} \\ \hline
+C3 & Legal code license & MIT for FMCW-Sim; upstream algorithms and assets retain their own notices. \\ \hline
+C4 & Code versioning system used & Git \\ \hline
+C5 & Software code languages, tools and services used & C++17, TypeScript, Python, Bash, WebGL, ROS \\ \hline
+C6 & Compilation requirements, operating environments and dependencies & Simulator: Windows x64 or Ubuntu 22.04; CMake 3.20+, Eigen 3.4, optional OpenMP; Node.js 22/Bun. NDJSON workers: Python 3.11+, NumPy, SciPy, Open3D 0.19, HDBSCAN. FMCW-LIO: ROS1 Noetic, PCL, Eigen, TBB; Ceres for optional FreeInit. \\ \hline
+C7 & If available, link to developer documentation/manual & \href{https://github.com/Hsief/FMCW-simulator/blob/main/README.md}{User manual}, \href{https://github.com/Hsief/FMCW-simulator/blob/main/docs/SPEC\_CONTRACT.md}{measurement model} and \href{https://github.com/Hsief/FMCW-simulator/blob/main/benchmarks/README.md}{benchmark guide}, \href{https://github.com/Hsief/FMCW-simulator/blob/main/integrations/README.md}{algorithm integration} \\ \hline
+C8 & Support email for questions & yangxb@aircas.ac.cn   \\ \hline
+\end{tabularx}\par\endgroup
+
+\begin{thebibliography}{99}\small
+
+\bibitem{ref1} Bianconi S, Ribes-Pleguezuelo P, Silvestri F. Requirements for next-generation integrated photonic FMCW LiDAR sources. Nat Commun 2025;16:6739. \href{https://doi.org/10.1038/s41467-025-62027-y}{doi:\nolinkurl{10.1038/s41467-025-62027-y}}
+
+\bibitem{ref2} Hexsel B, Vhavle H, Chen Y. DICP: Doppler iterative closest point algorithm. Robotics: Science and Systems XVIII. 2022. \href{https://doi.org/10.15607/RSS.2022.XVIII.015}{doi:\nolinkurl{10.15607/RSS.2022.XVIII.015}}
+
+\bibitem{ref3} Zhao M, Wang J, Gao T, Xu C, Kong H. FMCW-LIO: A Doppler LiDAR-inertial odometry. IEEE Robot Autom Lett 2024;9(6):5727--34. \href{https://doi.org/10.1109/LRA.2024.3396636}{doi:\nolinkurl{10.1109/LRA.2024.3396636}}
+
+\bibitem{ref4} Lisus D, Papais KM, Le Gentil C, Preston-Krebs E, Lambert A, Leung KYK, et al. Boreas road trip: A multi-sensor autonomous driving dataset on challenging roads. Int J Robot Res 2026. \href{https://doi.org/10.1177/02783649261479362}{doi:\nolinkurl{10.1177/02783649261479362}}
+
+\bibitem{ref5} Qian K, Zhao X, Shi Y, Yan R, Pan Z, Zhu K, et al. 4DLidarOpen: An open 4D FMCW lidar dataset for motion-aware autonomous driving. arXiv 2026;2605.18074. \href{https://doi.org/10.48550/arXiv.2605.18074}{doi:\nolinkurl{10.48550/arXiv.2605.18074}}
+
+\bibitem{ref6} Zhang Q, Zhu X, Jiang C, Jensfelt P. SynFlow: Scaling up LiDAR scene flow estimation with synthetic data. arXiv 2026;2604.09411. \href{https://doi.org/10.48550/arXiv.2604.09411}{doi:\nolinkurl{10.48550/arXiv.2604.09411}}
+
+\bibitem{ref7} Blanco-Claraco JL, Tymchenko B, Mañas-Alvarez FJ, Cañadas-Aránega F, López-Gázquez Á, Moreno JC. MultiVehicle Simulator (MVSim): Lightweight dynamics simulator for multiagents and mobile robotics research. SoftwareX 2023;23:101443. \href{https://doi.org/10.1016/j.softx.2023.101443}{doi:\nolinkurl{10.1016/j.softx.2023.101443}}
+
+\bibitem{ref8} Gómez-Espinosa A, Torres-Moreno JL, Blanco-Claraco JL. MVSim-SLAM-Bench: A simulated LiDAR, visual and inertial benchmark with exact trajectory and map ground truth. arXiv 2026;2611.35334v2. \href{https://doi.org/10.48550/arXiv.2611.35334}{doi:\nolinkurl{10.48550/arXiv.2611.35334}}
+
+\bibitem{ref9} Dosovitskiy A, Ros G, Codevilla F, Lopez A, Koltun V. CARLA: An open urban driving simulator. Proc Mach Learn Res 2017;78:1--16. \href{https://proceedings.mlr.press/v78/dosovitskiy17a.html}{PMLR 78}
+
+\bibitem{ref10} Aeva, Inc. CARLA-Aeva. FMCWLidar.cpp, rev. 7c9a95a, lines 97--115, 207--215 and 255--274 [software]. 2024. \href{https://github.com/aevainc/carla-aeva/blob/7c9a95a960c70de1c0edd1fba8ec615711fff52d/Unreal/CarlaUE4/Plugins/Carla/Source/Carla/Sensor/FMCWLidar.cpp\#L97-L115}{GitHub, 7c9a95a}
+
+\bibitem{ref11} Hofrichter K, Linnhoff C, Elster L, Peters S. FMCW lidar simulation with ray tracing and standardized interfaces. Stuttgart International Symposium. SAE International, 2024. \href{https://doi.org/10.4271/2024-01-2977}{doi:\nolinkurl{10.4271/2024-01-2977}}
+
+\bibitem{ref12} Bhaskara RR, Eapen RT, Majji M. Development and validation of velocimeter LiDAR simulator. AIAA SciTech Forum 2025. 2025. \href{https://doi.org/10.2514/6.2025-2600}{doi:\nolinkurl{10.2514/6.2025-2600}}
+
+\bibitem{ref13} Tan K, Cheng X. Correction of incidence angle and distance effects on TLS intensity data based on reference targets. Remote Sens 2016;8(3):251. \href{https://doi.org/10.3390/rs8030251}{doi:\nolinkurl{10.3390/rs8030251}}
+
+\bibitem{ref14} Vizzo I, Guadagnino T, Mersch B, Wiesmann L, Behley J, Stachniss C. KISS-ICP: In defense of point-to-point ICP -- Simple, accurate, and robust registration if done the right way. IEEE Robot Autom Lett 2023;8(2):1029--36. \href{https://doi.org/10.1109/LRA.2023.3236571}{doi:\nolinkurl{10.1109/LRA.2023.3236571}}
+
+\end{thebibliography}
+
+\end{document}

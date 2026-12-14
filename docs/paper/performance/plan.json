@@ -1,0 +1,120 @@
+{
+  "alpine": {
+    "site.ply": "9c071192260551a83f846f208a133f1c60c6062014570d3d9bcc69a9d152ae92",
+    "trajectory.csv": "afda2dc1e8ddcdb42110c7ece69c7d6ce5e29b3ca3b4ca89dd936e9d0708f7b8"
+  },
+  "cli": "8d3af3b1a8a971472854c49b741652e091a3e26e70318890ac9ca5e380bcd80b",
+  "columns": [
+    60,
+    180
+  ],
+  "cpp_sources": {
+    "cpp_core/cli/dataset.cpp": "bbe0265354a139fa7c8b161090cf33b2a1f8a5a875dc50539a0073f37896e4b5",
+    "cpp_core/cli/imu_parity.cpp": "3733fe9274e12e95680896b1c77f54ee24477aa381c1690688d23d649cb444ef",
+    "cpp_core/cli/main_smoke.cpp": "9e6edd0769333752f97bd2a3fdaffcd7d7c8d3ae2c3c323b69f5028bc7fbb54a",
+    "cpp_core/cli/optics.cpp": "f3dcb0206fcc6855142ee8f99a495dd69a003898bee97e2b76bdaa42cd052840",
+    "cpp_core/cli/parity.cpp": "7607fb3aed76c30201a9496bf9a839c57b3de36243ddb718f21aa533f9b5eb74",
+    "cpp_core/cli/site_parity.cpp": "b59fc4fca5e2a815768af1cb32b1eb2cfb2a135dcc02a452f3fa00588c56340a",
+    "cpp_core/include/fmcwsim/geometry.hpp": "6a284ad01f08614a15d0c712b580a1712dfa8df48f479c7b13d40b1a3ffba482",
+    "cpp_core/include/fmcwsim/imu_simulator.hpp": "4dc90e68ffe5d48b557e2dbde46d842acc770423591464b70fa916d66ca77227",
+    "cpp_core/include/fmcwsim/measurement.hpp": "7d14e087f99e144d509058bdad2d527940f3ee8979bd18cd8c48b61be1fa8b06",
+    "cpp_core/include/fmcwsim/optics.hpp": "1f1cd756c759a3a7b9da080f19aac37dca68e5f91e4a3b97e875758ff85ea587",
+    "cpp_core/include/fmcwsim/pose_track.hpp": "5cb5e9e358a5cc9689a7066633cfbedbeba6a2e0bc669a317de6fa2d9ff7f248",
+    "cpp_core/include/fmcwsim/prng.hpp": "e528d04816f6a67d4707f1d2e57c719b332725aa1b32378ca423295b5708fa80",
+    "cpp_core/include/fmcwsim/scan_pattern.hpp": "3e7fb863638372979cdf12e6e070acb5ec85f7c73baa0801bbfb026a92f181e9",
+    "cpp_core/include/fmcwsim/simulator.hpp": "c75c123db2594a0fe5503ed252da1bcd564e042bfdb20605b319387a7fe788b9",
+    "cpp_core/include/fmcwsim/site_io.hpp": "106def54fe85536d0c265c274ebd51cb60414dccff005f77a9a6390638b91389",
+    "cpp_core/include/fmcwsim/trajectory.hpp": "84ba4d0351f0ab0cdc88b10856d18dcc01f1d3123853e376834889f5e03e877c",
+    "cpp_core/include/fmcwsim/types.hpp": "6ceb184934f9c2155885441577957e9f456ff53d6c32ff8d868f8fa853eb318d",
+    "cpp_core/src/geometry.cpp": "0d9df2aac204d3a430601f4c64a7afa378e37bf27b4f6a2ce340f6ab5074c7c5",
+    "cpp_core/src/imu_simulator.cpp": "115b3b89d25bb681e5e0ddd31472c8a00b36510fa3cc5bc3e2b9442c15c74f52",
+    "cpp_core/src/measurement.cpp": "91fbbf05090993feaade602fec420e7c7d626ee745b71b64cedd642f79462dac",
+    "cpp_core/src/optics.cpp": "6289e7723dcffb864126bc7147b133b9e0d31ec26a1b85a339ad8a9bb383acbc",
+    "cpp_core/src/pose_track.cpp": "3537670dfb79db55d20393fc1ffd2a2902e6b9fef6b849d91313174f312221c4",
+    "cpp_core/src/scan_pattern.cpp": "c5becb4718e362bc76dd3778b75d1e0fce4a40bc5b9103703572755a51c7af8a",
+    "cpp_core/src/simulator.cpp": "2a3e6be7882d6d1c7b7f35d1ef50f5f9fe53c1654c5077922c76007f334a21bc",
+    "cpp_core/src/trajectory.cpp": "bf24184e11368ad260e6d6cfe62f39e204a9f8d2cf26ce41b7b337e7ca8eae50"
+  },
+  "frames": 120,
+  "git_base": "7cf69e4c811652cb5423e505d9df6a8c57b66939",
+  "hardware": {
+    "cpu": "AMD Ryzen 9 9950X 16-Core Processor",
+    "logical_cpus": 32,
+    "python": "3.12.7",
+    "system": "Windows-11-10.0.26200-SP0"
+  },
+  "level": 1,
+  "order_seed": 731,
+  "probe": "1d12ecca803010de879a76ec26419b802e82d10621ade2629192abb2e96c60d2",
+  "rate": 10,
+  "references": {
+    "alpine_pass-180": {
+      "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "imu.csv": "39d0eca59f3f446a10990e5fe870523b57985a0356406be1c57bb2fe9c57f00f",
+      "obs.csv": "faeef9908e1ad3d882c54eb159550eb2189a9193eda5b87d008b131f9e49fbff",
+      "poses.csv": "6a9aa1744216142677d57e978ab5549f7a542d294866e630001bc81f66091a03",
+      "tof.csv": "e85572aeeb2b8490b871c0f004d212ff6912ad3db0fe919a1ccda54c15383091",
+      "trajectory.csv": "afda2dc1e8ddcdb42110c7ece69c7d6ce5e29b3ca3b4ca89dd936e9d0708f7b8",
+      "truth.csv": "42944c03a9bcc0c12e1a1be34e4b45bcc8151fc13df6611890ae4709a919ac37"
+    },
+    "alpine_pass-60": {
+      "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "imu.csv": "39d0eca59f3f446a10990e5fe870523b57985a0356406be1c57bb2fe9c57f00f",
+      "obs.csv": "21fcfbf6f7a4d7cbf9780c3753a86a6391a3f5919b55ab1c25fe7f80a9829d59",
+      "poses.csv": "6a9aa1744216142677d57e978ab5549f7a542d294866e630001bc81f66091a03",
+      "tof.csv": "7378de6e507353ce4bcfb262d9882325b6b6b1661b632584e87c39462bc3c722",
+      "trajectory.csv": "afda2dc1e8ddcdb42110c7ece69c7d6ce5e29b3ca3b4ca89dd936e9d0708f7b8",
+      "truth.csv": "00c17adf61e2977b8b4b79de37e09d7e47dded5d6eefd6eec44816d8850f5bb6"
+    },
+    "street-180": {
+      "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "imu.csv": "97cc1b5091ef2d4ca9b2237a73dbfadc5846aa8da23ae0dd6beb0b1ee5565982",
+      "obs.csv": "2fd9c91df620139da2f57689eccdd67e094f8e256d37ee483609f88d9c51ae78",
+      "poses.csv": "99a95ef87d362351fc34c0a9a91012789f0bf0ff346802e3d5094fc0dee3dab4",
+      "tof.csv": "f42917d9cecab9573a32e01d633287bd91fe9d176246c4e8571119dd6ad29d5b",
+      "truth.csv": "7322d6788db740a11acaa522ed019c12b41920e03099c9b8fc36b39be1b0fd64"
+    },
+    "street-60": {
+      "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "imu.csv": "97cc1b5091ef2d4ca9b2237a73dbfadc5846aa8da23ae0dd6beb0b1ee5565982",
+      "obs.csv": "e317dd6d87f3135069d20faa08913d2feaef94ef877959696df34c02c20b2167",
+      "poses.csv": "99a95ef87d362351fc34c0a9a91012789f0bf0ff346802e3d5094fc0dee3dab4",
+      "tof.csv": "fac4dd3e2091c6d1cba17cdaf4a4235bf8cacd37a9a2ad97a82ce50de23937bb",
+      "truth.csv": "dd2927d32ee504f5abd1234a18b2d96c9cb9b8ea564a8c9b7794beb20bd8665d"
+    },
+    "tunnel-180": {
+      "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "imu.csv": "97cc1b5091ef2d4ca9b2237a73dbfadc5846aa8da23ae0dd6beb0b1ee5565982",
+      "obs.csv": "e2e7d8eab57f6bd99d178a169a3b2ecbddefc24f97c60ec4447cb24d634218a3",
+      "poses.csv": "99a95ef87d362351fc34c0a9a91012789f0bf0ff346802e3d5094fc0dee3dab4",
+      "tof.csv": "2a68bc0a7386ae037bef1c15b12819664548a50c8e59eea10d3eeb4de6d0cd1d",
+      "truth.csv": "d38aa44831fb9d30544ee81ba4bd294c78e97586cf31d4f751bf020a67ae3b62"
+    },
+    "tunnel-60": {
+      "actors.csv": "0d44facacee4b30ad4175b95f4bd581c960651b26f0e9246483037d1edaccb69",
+      "imu.csv": "97cc1b5091ef2d4ca9b2237a73dbfadc5846aa8da23ae0dd6beb0b1ee5565982",
+      "obs.csv": "181c60236a725dc9e5eb004bfe021153e18588cbdeea332ffb68fea7f92191af",
+      "poses.csv": "99a95ef87d362351fc34c0a9a91012789f0bf0ff346802e3d5094fc0dee3dab4",
+      "tof.csv": "fff95d814991778a7ae3dcc219e21a690e9d3d62b6533ef0112c81c89e3c1618",
+      "truth.csv": "8c14ab99b6430cea455f6893eb8eb57edd75a4ac7b24783cc458e1fd3dfb28bd"
+    }
+  },
+  "repeats": 3,
+  "scenes": [
+    "street",
+    "tunnel",
+    "alpine_pass"
+  ],
+  "scripts": {
+    "CMakeLists.txt": "859873e2a62673c641aeda2a0c834b0f628910092802dff52b81837ed3ee727d",
+    "check.py": "aa6bafaec086b3746411f9409fc38f435c1ec50c643c35e66850f9537161245e",
+    "probe.hpp": "0f1152b22c437822da70e883814f6a78da0e34bcc9394b17df33e95c0066818f",
+    "probe.py": "ea60d9d3ca50b14ab7dd08c93108e0194031cf9aa690896ba09929e81e09f7f4",
+    "run.py": "6977af26d7321c897b4afe81d77ca478d4e00d8d0cd13d1183cf51cf7a868dbc"
+  },
+  "seed": 42,
+  "threads": [
+    1,
+    4
+  ]
+}

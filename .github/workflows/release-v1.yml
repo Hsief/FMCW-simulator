@@ -1,0 +1,236 @@
+name: Unified release builds and upstream algorithms
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  binaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: ubuntu22-x86_64
+            build_dir: build
+            exe_suffix: ''
+            asset: FMCW-Sim-Ubuntu22-x86_64.tar.gz
+          - os: windows-2022
+            platform: windows-x64
+            build_dir: build/Release
+            exe_suffix: .exe
+            asset: FMCW-Sim-Windows-x64.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Compile C++17 Release and verify native measurements
+        run: |
+          set -euo pipefail
+          python -m pip install numpy==1.26.4 scipy==1.13.1
+          git clone -q --depth 1 -b 3.4.0 https://gitlab.com/libeigen/eigen.git "$RUNNER_TEMP/eigen"
+          cmake -S "$RUNNER_TEMP/eigen" -B eigen-build -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdk" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --install eigen-build --config Release
+          cmake -S cpp_core -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdk"
+          cmake --build build --config Release --parallel 2
+          ctest --test-dir build -C Release --output-on-failure
+          python -B validation/check_native.py "${{ matrix.build_dir }}/fmcw_dataset${{ matrix.exe_suffix }}" native-check.json
+      - name: Build locked portable web application
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun run assets:verify
+          bun run lint
+          bun run test
+          python bridge/test_bridge.py
+          bun run build
+          python scripts/web_notices.py
+      - name: Package and verify extracted executable
+        run: |
+          set -euo pipefail
+          mkdir release-assets
+          python scripts/package_release.py --platform "${{ matrix.platform }}" --build "${{ matrix.build_dir }}" --site dist --eigen "$RUNNER_TEMP/eigen" --output "release-assets/${{ matrix.asset }}"
+          python -c "import shutil; shutil.unpack_archive('release-assets/${{ matrix.asset }}', 'unpacked')"
+          unpacked/FMCW-Sim/bin/fmcw_dataset --out unpacked-smoke --scene street --frames 12 --rate 10 --columns 120 --level 0
+          python -c "import json,os; m=json.load(open('unpacked/FMCW-Sim/build.json')); assert m['revision']==os.environ['GITHUB_SHA']; assert m['build_type']=='Release'"
+          cp native-check.json "release-assets/native-check-${{ matrix.platform }}.json"
+      - name: Package standalone browser application
+        if: runner.os == 'Linux'
+        run: python scripts/package_preview.py release-assets/FMCW-Sim-Web.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 30
+
+  upstream:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned upstream DICP and Dynamic-ICP
+        run: python -m pip install -r integrations/requirements.txt
+      - name: Run actual solvers, save estimated maps and check reference isolation
+        run: |
+          python -m unittest integrations.test_contracts -v
+          python integrations/smoke.py --output-dir outputs/upstream-smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upstream-algorithm-evidence
+          path: outputs/upstream-smoke/
+          if-no-files-found: error
+          retention-days: 30
+
+  fmcw-lio:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: IMRL/FMCW-LIO
+          ref: 5c21d1bef29a63946c2ef556dc0882fb7868c57e
+          path: upstream
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Livox-SDK/livox_ros_driver
+          ref: 3d240d5666129e1a3052e78ee8487a04b08fdda3
+          path: livox
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate moving-platform FMCW and IMU observations
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev ninja-build
+          python -m pip install numpy==1.26.4 scipy==1.13.1
+          cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build --target fmcw_dataset --parallel 2
+          build/fmcw_dataset --trajectory-csv cpp_core/cli/imu_start.csv --scene street --frames 200 --rate 10 --columns 180 --threads 2 --level 0 --out native-data
+          python research/fmcw_lio.py native-data runs/true --reserve-tail
+          cp -r runs/true runs/false
+      - name: Build and replay unmodified official FMCW-LIO
+        run: |
+          set -euo pipefail
+          image=osrf/ros@sha256:7dbfb9576d8e6d226c31e06129a82aaab8702695f38eca2116918cb9b9308797
+          docker pull "$image"
+          docker image inspect "$image" --format '{{index .RepoDigests 0}}' > runs/image.txt
+          docker run --rm --network none -v "$PWD/research:/code/research:ro" -v "$PWD/scripts:/code/scripts:ro" -v "$PWD/livox:/livox:ro" -v "$PWD/upstream:/upstream:ro" -v "$PWD/runs:/runs" "$image" bash /code/scripts/build_lio.sh
+      - name: Form optical-centre trajectory and estimated map
+        run: python integrations/run_fmcw_lio.py --postprocess-only --estimated-tum runs/true/results/estimated.tum --input native-data --output-dir outputs/fmcw-lio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fmcw-lio-evidence
+          path: |
+            outputs/fmcw-lio/
+            runs/image.txt
+            runs/*/results/*.tum
+            runs/*/results/*.json
+            runs/*/results/*.log
+            runs/*/results/*.yaml
+          if-no-files-found: error
+          retention-days: 30
+
+  paper:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install document build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y texlive-publishers texlive-latex-extra texlive-fonts-recommended texlive-xetex texlive-science lmodern fonts-noto-cjk fonts-dejavu-core poppler-utils
+      - name: Compile synchronized English and Chinese manuscripts
+        run: bash paper/v20/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-paper
+          path: paper/v20/dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [binaries, upstream, fmcw-lio, paper]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-algorithm-evidence
+          path: evidence/upstream
+      - uses: actions/download-artifact@v4
+        with:
+          name: fmcw-lio-evidence
+          path: evidence/fmcw-lio
+      - name: Publish matching source, executables, documentation and evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(cat RELEASE_VERSION)
+          test "$tag" = v1.0.0
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; immutable published assets are retained."
+            exit 0
+          fi
+          python -c "import shutil; shutil.make_archive('release-assets/FMCW-Sim-Algorithm-Evidence', 'zip', 'evidence')"
+          git archive --format=zip -o release-assets/FMCW-Sim-Integrations.zip HEAD integrations bridge research scripts/build_lio.sh scripts/replay_lio.sh docs/SPEC_CONTRACT.md LICENSE
+          printf '%s\n' "$GITHUB_SHA" > release-assets/REVISION.txt
+          printf 'commit=%s\nworkflow_run=https://github.com/%s/actions/runs/%s\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-assets/BUILD-SOURCES.txt
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          gh release create "$tag" release-assets/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FMCW-Sim v1.0.0 · Unified simulator and FMCW mapping integrations" --notes-file docs/RELEASE-v1.0.0.md --latest

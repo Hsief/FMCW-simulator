@@ -1,6 +1,6 @@
 # Follow camera and moving-frame measurements
 
-[Launch the first Alpine Pass bend](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1) · [Submitted-frame summaries](chase-checks.json) · [Browser and deployment checks](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916)
+[Launch the first Alpine Pass bend](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1) · [Submitted-frame summaries](chase-checks.json) · [Browser and deployment checks](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916)
 
 The old view could submit repeated vehicle transforms while the camera continued to move, then jump to the next scan boundary. The revised [display clock](../src/core/driveView.ts) stores solved physics substeps and interpolates within them. The carrier and chase target move at the same display time, with elapsed-time camera damping. Only the display consumes interpolated values. The cost is roughly a scan period of visual latency. When a new scan is late, the display can still hold. It never extrapolates past the last solved pose. The clock resets on a discontinuity. Numeric spatial keys also reduce time spent on voxel lookups.
 

@@ -2,7 +2,7 @@
 
 ## 快速试跑山路
 
-从[云岭发卡弯](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1)或[松溪丘陵](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1)进入自动驾驶。按 WASD 接管，C 换视角。点击右下方高程图或峰顶、谷底按钮跳转。跳转将重置轨迹和巡航，采集时禁用。详见[山路实验与数据来源](HILL_ROUTES.md)。
+从[云岭发卡弯](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1)或[松溪丘陵](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&cruise=1)进入自动驾驶。按 WASD 接管，C 换视角。点击右下方高程图或峰顶、谷底按钮跳转。跳转将重置轨迹和巡航，采集时禁用。详见[山路实验与数据来源](HILL_ROUTES.md)。
 
 ## 第一次采集
 

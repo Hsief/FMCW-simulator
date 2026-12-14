@@ -1,8 +1,7 @@
 name: Matched Scene and Point Cloud Captures
 on:
-  push:
-    branches: ['paper/paired-cloud-views']
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

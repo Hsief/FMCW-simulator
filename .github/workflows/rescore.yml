@@ -1,0 +1,84 @@
+name: Independent odometry rescore and public endpoints
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+jobs:
+  rescore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore the original full-rate TUM records and references
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir raw
+          acquire() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > "$2.zip"
+            echo "$3  $2.zip" | sha256sum -c -
+            unzip -q "$2.zip" -d "raw/$2"
+          }
+          acquire 16679230736 l1k-tunnel-ideal 719ca729c8b9a43719eadaf2bc2e987ba6340b8e051269be3428281b55e4ab74
+          acquire 16678872103 l1k-alpine-17 4bad6ef0d4b12b1a0353afb4e12333ec712c350bfee4a29ce77bf1c721aa8663
+          acquire 16678813641 l1k-tunnel-17 78f844b49ad36f4b163abed06f0ef0fb1a3eba17496bf226841e9c9184d62fff
+          acquire 16678348282 l1k-alpine-ideal e156b79267692617de320894f3612152030f0fc75cf153d29b99d85b60ccc76d
+          acquire 16678224536 l1k-street-ideal dba862b0bc351d441e7b53f9bf34e185bcebaa518566ff3901f86988abdacd47
+          acquire 16677559904 l1k-street-17 c435688e69dc5fd75b14869fb4d273daaa557910384984a965d7a37c07bf26a9
+          acquire 16677789917 alpine-lap d90570147736081727005b217fc5f9799f52ba3ac9f20036db6eec84cfa4609e
+      - name: Recompute the scores and verify original files
+        run: |
+          set -euo pipefail
+          pip install scipy==1.13.1 numpy==1.26.4
+          python -B benchmarks/odometry/test_score.py -v
+          python -B benchmarks/odometry/check.py --raw raw | tee raw/verification.txt
+          python -B - <<'PY'
+          import sys,json,pathlib,math
+          sys.path.insert(0,'benchmarks/odometry')
+          from run import score
+          p=pathlib.Path('raw/alpine-lap')
+          m,_,_=score(p/'route.csv',p/'blind/kiss.tum',11686,True)
+          s=json.load(open('docs/paper/long/lap.json'))
+          for k,v in m.items():
+              if isinstance(v,float):
+                  assert math.isclose(v,s[k],abs_tol=1e-9,rel_tol=1e-9),k
+              else: assert v==s[k],k
+          print('Full lap verified', m['poses'],m['path_m'])
+          PY
+          python -B benchmarks/odometry/independent.py raw | tee raw/independent.txt
+          (cd raw && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../FULL_SHA256SUMS.txt)
+          cp FULL_SHA256SUMS.txt raw/
+          (cd raw && zip -qr ../FMCW-Sim-Tracks.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-trajectories
+          path: FMCW-Sim-Tracks.zip
+          retention-days: 90
+      - name: Check live interactive page and linked script without deployment
+        run: |
+          set -eo pipefail
+          url=https://hsief.github.io/FMCW-simulator/next/
+          curl -LfsS --retry 3 "$url" -o page.html
+          python - <<'PY'
+          import urllib.parse,urllib.request,html.parser
+          class Scripts(html.parser.HTMLParser):
+              paths=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='script' and 'src' in dict(attrs): self.paths.append(dict(attrs)['src'])
+          p=Scripts()
+          p.feed(open('page.html').read())
+          targets=[urllib.parse.urljoin('https://hsief.github.io/FMCW-simulator/next/',x) for x in p.paths]
+          script=next(x for x in targets if x.startswith('https://hsief.github.io/FMCW-simulator/next/') and '.js' in x)
+          with urllib.request.urlopen(script,timeout=30) as r:
+              b=r.read()
+              assert len(b)>100 and 'javascript' in r.headers.get('Content-Type','')
+              print(script,r.status,len(b))
+          PY

@@ -1,8 +1,7 @@
 name: Capture Dynamic Targets with Doppler LiDAR
 on:
-  push:
-    branches: ['paper/dynamic-target-velocity']
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

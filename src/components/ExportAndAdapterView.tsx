@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   HardDriveDownload,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { LocalBridgeClient, type BridgeConnectionState } from '../core/bridgeClient';
 import { externalTrajectoryToTum, parseExternalTum, runExternalDataset, type ExternalDatasetRun, type ExternalTrajectoryPoint } from '../core/externalAlgorithm';
+import { checkAlgorithmDatasetCompatibility, isBridgeAlgorithm, parseAlgorithmParameters } from '../core/algorithmRegistry';
+import { ExternalAlgorithmGuide } from './ExternalAlgorithmGuide';
 import {
   exportCalibrationJson,
   exportExperimentReportJson,
@@ -86,39 +88,58 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
   selectedDataset,
   externalPlugins = [],
   selectedExternalPluginId,
-  calibration,
   onExternalRunComplete,
   onImportExternalTrajectory,
 }) => {
   const [statusMsg, setStatusMsg] = useState('');
   const [externalPluginId, setExternalPluginId] = useState(selectedExternalPluginId ?? '');
+  const [runParamsJson, setRunParamsJson] = useState(externalPlugins.find((p) => p.id === selectedExternalPluginId)?.customParamsJson ?? '{}');
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [externalRun, setExternalRun] = useState<ExternalDatasetRun | null>(null);
   const [importedTrajectory, setImportedTrajectory] = useState<ExternalTrajectoryPoint[] | null>(null);
   const abortRun = useRef<AbortController | null>(null);
   const tumInput = useRef<HTMLInputElement>(null);
-  const runnablePlugins = externalPlugins.filter((p) => p.runtime !== 'builtin_ts' && p.status !== 'unimplemented');
+  const availablePlugins = externalPlugins.filter((p) => isBridgeAlgorithm(p) || p.status === 'requires_offline');
+  const selectedPlugin = availablePlugins.find((p) => p.id === externalPluginId);
+  const parameterError = useMemo(() => {
+    try { parseAlgorithmParameters(runParamsJson); return null; }
+    catch (error) { return (error as Error).message; }
+  }, [runParamsJson]);
+  const selectedCompatibility = selectedPlugin && selectedDataset
+    ? checkAlgorithmDatasetCompatibility(selectedPlugin, selectedDataset.integrity, locale) : null;
+  const missingImuInterval = !!(selectedPlugin?.capabilities.usesImu && selectedDataset?.frames.some((f, i) => i > 0 && !f.imuSamples.length));
+  const completeDataset = !!selectedDataset?.frames.length && selectedDataset.frames.length === selectedDataset.frameCount;
+  const datasetCalibration = selectedDataset?.calibration;
+  const completeCalibration = !!datasetCalibration?.extrinsicLidarInImu
+    && typeof datasetCalibration.scanPeriodSec === 'number' && Number.isFinite(datasetCalibration.scanPeriodSec) && datasetCalibration.scanPeriodSec > 0
+    && Number.isFinite(datasetCalibration.nominalTimeOffsetSec) && Number.isFinite(datasetCalibration.gravity)
+    && (datasetCalibration.dopplerSignConvention === 'approaching_negative' || datasetCalibration.dopplerSignConvention === 'approaching_positive');
+  const canRunBridge = !!selectedPlugin && isBridgeAlgorithm(selectedPlugin) && completeDataset
+    && selectedCompatibility?.compatible && !missingImuInterval && completeCalibration && !parameterError;
   useEffect(() => {
     if (selectedExternalPluginId) setExternalPluginId(selectedExternalPluginId);
   }, [selectedExternalPluginId]);
   useEffect(() => () => abortRun.current?.abort(), []);
+  useEffect(() => {
+    setRunParamsJson(selectedPlugin?.customParamsJson ?? '{}');
+  }, [selectedPlugin?.id, selectedPlugin?.customParamsJson]);
+  useEffect(() => {
+    setExternalRun(null); setProgress(0);
+  }, [externalPluginId, selectedDataset?.id, selectedDataset?.dataHash]);
 
   const handleRun = async () => {
-    const plugin = runnablePlugins.find((p) => p.id === externalPluginId);
-    if (!plugin || !selectedDataset) return;
-    const runCalibration = { ...calibration, ...selectedDataset.calibration };
-    if (!runCalibration.extrinsicLidarInImu || !Number.isFinite(runCalibration.scanPeriodSec) ||
-      !Number.isFinite(runCalibration.nominalTimeOffsetSec) || !Number.isFinite(runCalibration.gravity) || !runCalibration.dopplerSignConvention) {
-      setStatusMsg('选中的数据集缺少完整名义标定，请先提供外参与时间约定。');
+    const plugin = selectedPlugin;
+    if (!canRunBridge || !plugin || !selectedDataset) {
+      setStatusMsg('请使用可桥接的适配器、完整序列和归档标定；补齐算法需要的 Doppler / IMU 观测后运行。');
       return;
     }
     const controller = new AbortController();
     abortRun.current = controller;
     setRunning(true); setProgress(0); setExternalRun(null);
     try {
-      const result = await runExternalDataset(new LocalBridgeClient(bridgeState.url, bridgeToken), plugin, selectedDataset,
-        runCalibration as SensorCalibration, { signal: controller.signal, onProgress: (count) => setProgress(count) });
+      const result = await runExternalDataset(new LocalBridgeClient(bridgeState.url, bridgeToken), { ...plugin, customParamsJson: runParamsJson }, selectedDataset,
+        datasetCalibration as SensorCalibration, { signal: controller.signal, onProgress: (count) => setProgress(count) });
       // The overlay callback may switch views and unmount this panel. Let users download the run before navigating.
       setExternalRun(result);
       setStatusMsg(`${result.status === 'completed' ? '外部运行完成' : '运行已取消，保留已返回估计'}：${result.processedFrames}/${result.requestedFrames} 帧。${result.warnings.join(' ')}`);
@@ -166,18 +187,38 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
               <select value={externalPluginId} onChange={(e) => setExternalPluginId(e.target.value)} disabled={running}
                 className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-2 text-xs">
                 <option value="">选择已实现的外部适配器</option>
-                {runnablePlugins.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+                <optgroup label={locale === 'zh' ? '本地 NDJSON · 网页桥接 / 离线' : 'Local NDJSON · bridge / offline'}>
+                  {availablePlugins.filter(isBridgeAlgorithm).map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+                </optgroup>
+                <optgroup label={locale === 'zh' ? '离线 ROS · 本地运行后导入' : 'Offline ROS · run locally, then import'}>
+                  {availablePlugins.filter((p) => p.status === 'requires_offline').map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+                </optgroup>
               </select>
+              {selectedCompatibility?.warnings.length ? <div role="status" className="rounded border border-amber-800 bg-amber-950/30 p-2 text-xs text-amber-200">
+                {selectedCompatibility.warnings.join(' ')}
+              </div> : null}
+              {selectedDataset && !completeDataset && <p className="text-xs text-amber-300">当前归档不含声明的完整帧序列，不能启动外部回放。</p>}
+              {missingImuInterval && <p className="text-xs text-amber-300">至少一个非初始帧区间没有 IMU 样本；当前算法不能运行。</p>}
+              {selectedDataset && selectedPlugin && !completeCalibration && <p className="text-xs text-amber-300">归档缺少完整名义标定。请导出包含外参、扫描周期、时间偏差与 Doppler 符号的完整归档，或在离线命令中显式提供 --calibration；不使用当前界面设置填补旧数据。</p>}
+              {selectedPlugin?.status === 'requires_offline' && <p className="text-xs text-cyan-200">FMCW-LIO 在本地 ROS 1 环境执行整段回放。运行下方命令后，将生成的光心 TUM 导入这里。</p>}
+              {selectedPlugin && <ExternalAlgorithmGuide pluginId={selectedPlugin.id} locale={locale} />}
+              {selectedPlugin && isBridgeAlgorithm(selectedPlugin) && <label className="block space-y-1 text-xs">
+                <span className="text-slate-300">{locale === 'zh' ? '当前运行参数 JSON（记录在运行报告中）' : 'Parameters for this run (saved in the run report)'}</span>
+                <textarea value={runParamsJson} onChange={(event) => setRunParamsJson(event.target.value)} disabled={running}
+                  rows={6} className="w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[11px] text-slate-200" />
+                {selectedPlugin.capabilities.outputsMap && <span className="block text-[11px] text-slate-400">{locale === 'zh' ? '每次运行请为 output_map 与 output_manifest 选择新的本地路径；上游适配器不会覆盖旧地图。' : 'Choose fresh local output_map and output_manifest paths for each run; the adapter does not overwrite an earlier map.'}</span>}
+                {parameterError && <span role="alert" className="block text-amber-300">{parameterError}</span>}
+              </label>}
               <div className="flex flex-wrap gap-2 text-xs">
-                <button type="button" onClick={handleRun}
-                  disabled={running || !bridgeState.connected || !bridgeToken.trim() || !selectedDataset?.frames.length || !externalPluginId}
+                {selectedPlugin?.status !== 'requires_offline' && <button type="button" onClick={handleRun}
+                  disabled={running || !bridgeState.connected || !bridgeToken.trim() || !canRunBridge}
                   className="flex items-center gap-1.5 rounded bg-cyan-700 px-3 py-2 text-white disabled:opacity-40">
                   <Play className="h-3.5 w-3.5" />运行选中的完整数据集
-                </button>
-                <button type="button" disabled={!running} onClick={() => abortRun.current?.abort()}
+                </button>}
+                {selectedPlugin?.status !== 'requires_offline' && <button type="button" disabled={!running} onClick={() => abortRun.current?.abort()}
                   className="flex items-center gap-1.5 rounded border border-slate-700 px-3 py-2 disabled:opacity-40">
                   <Square className="h-3.5 w-3.5" />停止
-                </button>
+                </button>}
                 <button type="button" disabled={!externalRun?.trajectory.length} onClick={() => externalRun && triggerTextDownload(
                   `${externalRun.pluginId}_${externalRun.status}.tum`, externalTrajectoryToTum(externalRun.trajectory, externalRun.pluginName))}
                   className="rounded border border-slate-700 px-3 py-2 disabled:opacity-40">下载估计 TUM</button>
@@ -209,7 +250,7 @@ export const ExportAndAdapterView: React.FC<ExportAndAdapterViewProps> = ({
               {importedTrajectory && <p className="font-mono text-[11px] text-slate-400">
                 {importedTrajectory.length} poses · {importedTrajectory[0].timestamp.toFixed(6)}–{importedTrajectory[importedTrajectory.length - 1].timestamp.toFixed(6)} s
               </p>}
-              <p className="text-[11px] leading-relaxed text-slate-500">纯网页使用：下载完整 .fmcw4d.json，在本地用 bridge/run_dataset.py 输出 TUM，再在这里导入。参考 Python 例程仅做固定姿态的 Doppler 平移里程计；官方 FMCW-LIO、FAST-LIO2、KISS-ICP 适配尚未提供。</p>
+              <p className="text-[11px] leading-relaxed text-slate-500">纯网页使用：下载完整 .fmcw4d.json，按所选算法的离线命令生成 TUM 与本地 PLY，再导入估计轨迹。Doppler-ICP 和 Dynamic-ICP 调用实际上游代码；FMCW-LIO 走离线 ROS 1。参考 Python 例程仅做固定姿态的 Doppler 平移里程计。</p>
               <p className="text-[11px] leading-relaxed text-slate-500">适配器文件在你本机的 --exec-dir 允许目录内运行，网页只注册命令并传输观测。若浏览器阻止网页连接本地服务，可使用上面的文件导出与离线运行流程。</p>
             </div>
             <div className="rounded border border-slate-800 bg-[#0E131D] p-4 space-y-3">

@@ -1,0 +1,15 @@
+{
+  "seed": 2026,
+  "control": {
+    "frames": 25,
+    "points": 28267,
+    "imu_samples": 250,
+    "sha256": "13d00f31237c7b3665cec23971d7db468ea456258f17a1044043963a9f05a7b4"
+  },
+  "interpolated": {
+    "frames": 25,
+    "points": 28267,
+    "imu_samples": 250,
+    "sha256": "13d00f31237c7b3665cec23971d7db468ea456258f17a1044043963a9f05a7b4"
+  }
+}

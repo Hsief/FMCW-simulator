@@ -1,23 +1,79 @@
 # External algorithms and reproducible offline runs
 
-The browser produces observations. An external algorithm runs as a real local
-process implementing the NDJSON protocol below. Full dataset replay can use a
-local HTTP bridge or a downloaded archive. Both paths exclude archived reference
-poses, object labels, and simulator truth from algorithm requests.
+The browser produces observations. Doppler-ICP and Dynamic-ICP run as real local
+processes implementing the NDJSON protocol below. Their full dataset replay can
+use a local HTTP bridge or a downloaded archive. FMCW-LIO uses a separate complete
+sequence replay through the actual upstream ROS 1 node. All paths exclude archived
+reference poses, object labels, and simulator truth from algorithm inputs.
 
 ## Implemented scope
 
 | Component | Status |
 |---|---|
+| Doppler-ICP | `integrations/fmcw_adapter.py --algorithm doppler_icp` calls official Open3D 0.19 Doppler ICP. Local NDJSON / offline runner. |
+| Dynamic-ICP | The same adapter with `--algorithm dynamic_icp` calls the author's pinned Dynamic-ICP NumPy backend. Local NDJSON / offline runner. |
+| FMCW-LIO | `integrations/run_fmcw_lio.py` runs the pinned IMRL/FMCW-LIO ROS 1 node on a complete archive. Offline only; no synchronous NDJSON adapter. |
 | bridge/sample_external_slam.py | Runnable pure-Python Cauchy IRLS Doppler translation reference; fixed orientation, no IMU fusion, map, or loop closure. |
 | User Python/C++ NDJSON adapters | Real subprocess execution after registration. |
-| Official FMCW-LIO, FAST-LIO2, KISS-ICP adapters | Not supplied or validated; registry entries are unimplemented. |
+| FAST-LIO2, KISS-ICP adapters | Not supplied; registry entries remain unimplemented. |
 | bridge/example_cpp_adapter.cpp | Binary file decoder, not an NDJSON SLAM worker. |
 | bridge/ros2_bag_adapter.py | Bag-reader skeleton; does not convert or replay messages. |
 
 The built-in TypeScript **Reference Doppler–IMU** is a project reference, not
 official FMCW-LIO code. The built-in batch benchmark and external replay are
 separate runners. No external plugin is silently replaced by a built-in method.
+
+## Open-source integrations: archive to TUM and PLY
+
+Run from the repository root. For the two Python ICP integrations, first create
+and activate a Python 3.11+ environment and install the pinned dependencies:
+
+~~~bash
+python3 -m venv .venv
+source .venv/bin/activate
+GIT_LFS_SKIP_SMUDGE=1 python3 -m pip install -r integrations/requirements.txt
+~~~
+
+After downloading a complete `recording.fmcw4d.json`, either command performs a
+real upstream run and records the trajectory, map file and their provenance:
+
+~~~bash
+python3 bridge/run_dataset.py --input recording.fmcw4d.json --output outputs/doppler_icp/estimated.tum --command "python3 integrations/fmcw_adapter.py --algorithm doppler_icp" --params integrations/configs/doppler_icp.json --artifact outputs/doppler_icp/map.ply --artifact outputs/doppler_icp/map.ply.run.json
+
+python3 bridge/run_dataset.py --input recording.fmcw4d.json --output outputs/dynamic_icp/estimated.tum --command "python3 integrations/fmcw_adapter.py --algorithm dynamic_icp" --params integrations/configs/dynamic_icp.json --artifact outputs/dynamic_icp/map.ply --artifact outputs/dynamic_icp/map.ply.run.json
+~~~
+
+These PLY files accumulate measured scans with upstream estimated poses. They are
+not loop-closure maps or simulator-truth maps. Reported ICP velocity is derived
+from adjacent estimated poses; its definition is recorded in the adapter manifest.
+The TUM can be imported with **Bridge / Export → Import external estimated trajectory**.
+The browser does not receive the local PLY through the trajectory protocol.
+The adapters preserve previous results: use a fresh `output_map` and
+`output_manifest` in the parameter file for each run, and update `--output` and
+`--artifact` to match. The browser's selected NDJSON adapter has an editable JSON
+parameter field for the current run; the downloaded browser run report records
+the actual command and parameters sent to the worker.
+
+For FMCW-LIO, build the pinned official checkout and prepare its ROS 1 environment
+using [the integration setup](../integrations/README.md). Then run:
+
+~~~bash
+python3 integrations/run_fmcw_lio.py --input recording.fmcw4d.json --output-dir outputs/fmcw_lio --upstream-dir /path/to/FMCW-LIO
+~~~
+
+This path produces `estimated.tum` in the LiDAR optical-centre frame and a PLY
+accumulated with those estimates. The original upstream IMU/body poses remain in
+`results/estimated.tum`; do not import them as optical-centre poses. The algorithm
+needs Doppler, per-point timestamps, IMU coverage and its documented initialization
+conditions. The registry marks this integration `requires_offline`, and the browser
+will not try to launch it as an NDJSON worker.
+
+Upstreams are [Open3D v0.19.0](https://github.com/isl-org/Open3D/tree/v0.19.0),
+[Dynamic-ICP 4e01713](https://github.com/JMUWRobotics/Dynamic-ICP/tree/4e01713e6c74df20dd1ce9c7bebad268f1f96168),
+and [FMCW-LIO 5c21d1b](https://github.com/IMRL/FMCW-LIO/tree/5c21d1bef29a63946c2ef556dc0882fb7868c57e).
+Missing installations or invalid inputs fail explicitly; the adapters never fall
+back to the project's Doppler translation example. Consult the integration's run
+manifest and validation results for the exact environment and tested scope.
 
 ## 1. Browser archive → offline algorithm → TUM → browser
 
@@ -64,6 +120,20 @@ export containing a nested calibration field. Unknown overrides fail explicitly.
 Only the translation reference may use a legacy
 archive's scan rate and Doppler sign without extrinsics, since it does not use IMU.
 
+`--params` accepts a JSON object file or an inline JSON object and forwards it
+unchanged in the worker's `init.parameters`. The run report records the parameters
+and the parameter file's SHA-256 when applicable. Use the same configuration in
+the browser plugin's JSON parameters to reproduce a run.
+
+`--artifact PATH` can be repeated to name expected local adapter outputs. Relative
+paths are resolved against the worker's working directory. This flag **does not
+generate a map**: the adapter's `output_map` / `output_manifest` parameters control
+where it writes files. The runner waits for a successful shutdown acknowledgement,
+then requires each artifact to exist and have been created or updated during the
+run. Missing or unchanged old files cause failure and leave only the `.partial`
+trajectory. Successful run reports record actual absolute paths, byte counts and
+SHA-256 hashes; no map is fabricated or transported to the browser.
+
 ## 2. Browser-to-local replay
 
 ~~~bash
@@ -86,6 +156,10 @@ TUM before choosing **Overlay in workbench**. Input comes from the selected full
 dataset, not the rolling viewport cache. The initial frame may have an empty IMU
 packet because there is no preceding integration interval; IMU-dependent adapters
 require samples in every subsequent interval.
+The browser checks the selected archive's sensor fields and nominal calibration.
+It does not fill missing archived calibration with the current simulator settings.
+Missing Doppler or required IMU blocks external execution; there is no silent
+fallback to a different sensor model or built-in algorithm.
 
 ## 3. NDJSON worker contract
 
@@ -96,7 +170,9 @@ every reply. All logs go to stderr; plain text on stdout is a protocol error.
   → reply {ok:true}. Parameters come from the plugin's customParamsJson.
 - frame: {cmd:"frame", protocolVersion:2, frameIndex, timestamp, dt, calibration,
   pointFields, points, imuSamples}. Calibration stays fixed for the session.
-- shutdown: stop the process. Cancellation/timeouts can terminate directly.
+- shutdown: stop the process. A file-producing worker used with `--artifact` must
+  finish writing its files before replying `{ok:true}`. Cancellation/timeouts can
+  terminate directly; such termination does not certify complete map output.
 
 Worker point rows follow this explicit pointFields order:
 
@@ -164,7 +240,8 @@ Oversize frames fail explicitly; no points are silently dropped.
 
 ~~~bash
 python3 bridge/test_bridge.py
-node --import tsx --test src/core/externalAlgorithm.test.ts
+python3 bridge/test_run_dataset.py
+node --import tsx --test src/core/externalAlgorithm.test.ts src/core/algorithmRegistry.test.ts
 node --import tsx scripts/validate_external_replay.mjs
 ~~~
 

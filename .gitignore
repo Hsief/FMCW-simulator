@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 build/
 dist/
 coverage/
@@ -10,3 +10,11 @@ coverage/
 # Generated locally from the checked-in asset_packs ZIPs by Vite.
 /public/assets/carriers/
 /public/assets/sites/
+
+# Local algorithm outputs and language/build caches.
+__pycache__/
+*.py[cod]
+/outputs/
+/eigen-build/
+/unpacked/
+/.venv/

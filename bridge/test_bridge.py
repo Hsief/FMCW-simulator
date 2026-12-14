@@ -249,7 +249,7 @@ for raw in sys.stdin:
         with tempfile.TemporaryDirectory(dir=self.repo_root, prefix='bridge_test_') as directory:
             script = Path(directory) / 'probe.py'; script.write_text(probe)
             for mode in ('json', 'binary'):
-                sid = self._start_worker(f'python3 {script}', {'scanPeriodSec': 0.1, 'gravity': 9.81})
+                sid = self._start_worker(f'python3 "{script.as_posix()}"', {'scanPeriodSec': 0.1, 'gravity': 9.81})
                 try:
                     if mode == 'json':
                         content_type = 'application/json'; endpoint = 'frame'; payload = json.dumps(frame).encode()
@@ -288,7 +288,7 @@ for raw in sys.stdin:
         code = "import sys,json,time\nfor line in sys.stdin:\n m=json.loads(line)\n if m['cmd']=='init': print('{\"ok\":true}',flush=True)\n else: time.sleep(20)\n"
         with tempfile.TemporaryDirectory(dir=self.repo_root, prefix='bridge_test_') as directory:
             script = Path(directory) / 'slow.py'; script.write_text(code)
-            sid = self._start_worker(f'python3 {script}')
+            sid = self._start_worker(f'python3 "{script.as_posix()}"')
             worker = bridge_server.SESSIONS[sid]['worker']
             old_timeout = bridge_server.FRAME_TIMEOUT_SEC
             bridge_server.FRAME_TIMEOUT_SEC = .1

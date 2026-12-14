@@ -78,7 +78,7 @@ Windows 双击 start.cmd。macOS 和 Linux 在解压目录中执行 python3 star
 六个载体为设备模型，手持与背包未包含操作员。机器人使用简化刚体动力学。
 新增场景采用合成网格，反射率未经过传感器实测标定。
 模型来源见 site/assets/sites/ATTRIBUTION.md 和 site/assets/carriers/ATTRIBUTION.md。
-项目源码与更新 https://github.com/Hsief/FMCW-simulator/tree/feat/next-gen-fmcw-simulator
+项目源码与更新 https://github.com/Hsief/FMCW-simulator/tree/main
 代码许可见 LICENSE。Bistro 街区由 Amazon Lumberyard 提供，采用 CC BY 4.0 许可。
 衍生作品及署名详见 site/assets/bistro/ATTRIBUTION.md。Poly Haven 资产的 CC0 清单见 manifest.json。
 """

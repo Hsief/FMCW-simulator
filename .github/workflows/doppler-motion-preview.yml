@@ -1,8 +1,7 @@
 name: Publish Doppler motion preview
 
 on:
-  push:
-    branches: ['fix/doppler-motion-figure-v18']
+  workflow_dispatch:
 
 permissions:
   contents: read

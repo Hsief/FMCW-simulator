@@ -483,7 +483,7 @@ export interface AlgorithmPluginEntry {
   workingDir?: string;
   outputDir?: string;
   capabilities: AlgorithmCapabilities;
-  status: 'ready' | 'requires_bridge' | 'unimplemented';
+  status: 'ready' | 'requires_bridge' | 'requires_offline' | 'unimplemented';
   customParamsJson?: string;
 }
 

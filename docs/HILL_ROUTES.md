@@ -1,6 +1,6 @@
 # 山地环线与激光验证 | Mountain circuits
 
-[云岭自动驾驶](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&cruise=1) · [落石防护廊入口](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&fraction=0.696&cruise=1) · [松溪自动驾驶](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&cruise=1) · [无人机沿线飞行](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&carrier=uav&cruise=1)
+[云岭自动驾驶](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1) · [落石防护廊入口](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&fraction=0.696&cruise=1) · [松溪自动驾驶](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&cruise=1) · [无人机沿线飞行](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&carrier=uav&cruise=1)
 
 ![两条环线的平面形状与高程剖面，白点为起点](media/hills.svg)
 
@@ -19,7 +19,7 @@
 
 ## 体验与采集
 
-- 在 [开发版](https://hsief.github.io/FMCW-simulator/next/) 点击 **盘山公路**，或从场景菜单直接选云岭、松溪。手动驾驶请省去链接中的 `cruise=1`。曲线内侧可能遮挡前方道路，用 C 切换第一人称、跟随或俯视观察差异。
+- 在 [开发版](https://hsief.github.io/FMCW-simulator/) 点击 **盘山公路**，或从场景菜单直接选云岭、松溪。手动驾驶请省去链接中的 `cruise=1`。曲线内侧可能遮挡前方道路，用 C 切换第一人称、跟随或俯视观察差异。
 - 点击右下方 **环线巡航** 启动自动驾驶，用 WASD 接管。右下角显示车辆在中线的投影里程与环线正向纵坡，倒车时仍按路线正向计算。点击 **设路线** 查看全场、跟随地图和航点。
 - 点击高程剖面，或聚焦后用方向键和回车跳转。**峰顶**、**谷底** 和 **起点** 可快速切换。跳转会终止当前巡航并重置轨迹，避免把传送混入 IMU 和里程计。采集时锁定跳转。先停止并保存，再试另一段。
 - 链接参数 `fraction` 取 0 到 1 之间的数，按约 3 m 间距的中线样点编号比例选择出发点。它与三维里程比例存在小幅差异。用 `fraction=0.696` 可以从云岭第二处防护廊前起步。需要记录输入时保存场景名、代码版本、初始位置、载体、速度、传感器配置和随机种子。
@@ -27,7 +27,7 @@
 
 ## How to drive
 
-[Cloud Pass](https://hsief.github.io/FMCW-simulator/next/?scene=alpine_pass&lang=en) and [Pine Creek](https://hsief.github.io/FMCW-simulator/next/?scene=ridge_loop&lang=en) start at a hairpin approach. Choose **Auto loop** beside the minimap. WASD resumes manual control. The chart shows forward grade and distance along the three-dimensional centreline. Click the profile or choose **Valley** or **Peak** to reset at a different station. Finish recording before moving the vehicle. Append `&cruise=1` to start automatically. Use `&carrier=uav` for a hexacopter.
+[Cloud Pass](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&lang=en) and [Pine Creek](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&lang=en) start at a hairpin approach. Choose **Auto loop** beside the minimap. WASD resumes manual control. The chart shows forward grade and distance along the three-dimensional centreline. Click the profile or choose **Valley** or **Peak** to reset at a different station. Finish recording before moving the vehicle. Append `&cruise=1` to start automatically. Use `&carrier=uav` for a hexacopter.
 
 ## 已实现并验证
 

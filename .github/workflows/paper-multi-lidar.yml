@@ -1,8 +1,7 @@
 name: Capture Fixed-Scene Multi-LiDAR Figure
 on:
-  push:
-    branches: ['paper/multi-lidar-figure']
   workflow_dispatch:
+
 permissions:
   contents: read
 jobs:

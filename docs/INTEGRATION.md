@@ -8,7 +8,7 @@ The [measurement contract](SPEC_CONTRACT.md) defines FLU, ENU, the velocity sign
 
 ## Build and test
 
-On Ubuntu with Eigen 3.4+, CMake 3.20+, Ninja, OpenMP and GoogleTest 1.12+ installed, use the following commands from a checkout of `feat/next-gen-fmcw-simulator`. The [Windows guide](WINDOWS.md) describes the precompiled distribution. When no system GoogleTest is available omit `-DFMCWSIM_SYSTEM_GTEST=ON` to use the pinned archive.
+On Ubuntu with Eigen 3.4+, CMake 3.20+, Ninja, OpenMP and GoogleTest 1.12+ installed, use the following commands from a checkout of `main`. The [Windows guide](WINDOWS.md) describes the precompiled distribution. When no system GoogleTest is available omit `-DFMCWSIM_SYSTEM_GTEST=ON` to use the pinned archive.
 
 ~~~sh
 cmake -S cpp_core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFMCWSIM_SYSTEM_GTEST=ON

@@ -9,7 +9,8 @@ import {
   Trash2,
   Wrench,
 } from 'lucide-react';
-import { checkAlgorithmDatasetCompatibility } from '../core/algorithmRegistry';
+import { checkAlgorithmDatasetCompatibility, isBridgeAlgorithm, parseAlgorithmParameters } from '../core/algorithmRegistry';
+import { ExternalAlgorithmGuide } from './ExternalAlgorithmGuide';
 import type {
   AlgorithmPluginEntry,
   AlgorithmRuntimeKind,
@@ -46,22 +47,23 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
   onPushPluginToBridge,
 }) => {
   const [showAddForm, setShowAddForm] = useState(false);
-  const [name, setName] = useState('Custom-FMCW-SLAM');
-  const [shortName, setShortName] = useState('CustomSLAM');
+  const [name, setName] = useState('');
+  const [shortName, setShortName] = useState('');
   const [runtime, setRuntime] = useState<AlgorithmRuntimeKind>('python_local');
-  const [command, setCommand] = useState('python3 bridge/sample_external_slam.py');
+  const [command, setCommand] = useState('');
   const [workingDir, setWorkingDir] = useState('.');
-  const [outputDir, setOutputDir] = useState('./outputs/custom');
   const [usesDoppler, setUsesDoppler] = useState(true);
   const [usesImu, setUsesImu] = useState(false);
-  const [paramsJson, setParamsJson] = useState('{\n  "voxel_size": 0.4,\n  "doppler_weight": 2.0\n}');
+  const [paramsJson, setParamsJson] = useState('{}');
   const [notice, setNotice] = useState('');
 
   const handleCreate = () => {
-    if (!name.trim()) return;
+    if (!name.trim() || !command.trim()) {
+      setNotice(locale === 'zh' ? '请填写真实算法名称与可执行 NDJSON 适配器命令。' : 'Provide the actual algorithm name and an executable NDJSON adapter command.');
+      return;
+    }
     try {
-      const parsed = JSON.parse(paramsJson);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+      parseAlgorithmParameters(paramsJson);
     } catch {
       setNotice(locale === 'zh' ? '超参数必须是有效 JSON 对象。' : 'Parameters must be a valid JSON object.');
       return;
@@ -73,14 +75,13 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
       version: '1.0.0-custom',
       runtime,
       description: '用户提供的 NDJSON 适配器；使用选中的完整数据集进行本地逐帧运行。',
-      command,
-      workingDir,
-      outputDir,
+      command: command.trim(),
+      workingDir: workingDir.trim() || '.',
       capabilities: {
         usesDoppler,
         usesImu,
         outputsMap: false,
-        outputsVelocity: true,
+        outputsVelocity: false,
         outputsDynamicMask: false,
         supportsLoopClosure: false,
       },
@@ -93,6 +94,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
   };
 
   const handleRegisterBridge = async (plugin: AlgorithmPluginEntry) => {
+    if (!isBridgeAlgorithm(plugin)) return;
     const msg = await onPushPluginToBridge(plugin);
     setNotice(msg);
   };
@@ -109,8 +111,8 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
             </h1>
             <p className="mt-1 text-xs text-slate-400">
               {locale === 'zh'
-                ? '内置参考算法可在浏览器运行；已实现的外部 NDJSON 适配器可运行完整数据集。官方算法占位项尚未适配时会明确标出。'
-                : 'Manage built-in TS algorithms and external Python/C++/ROS2/Docker nodes with explicit capability declarations and dataset compatibility checks.'}
+                ? '内置参考算法在浏览器运行；Doppler-ICP 与 Dynamic-ICP 调用真实本地上游。FMCW-LIO 使用独立的离线 ROS 1 回放，来源和安装命令见各算法说明。'
+                : 'Built-in references run in the browser. Doppler-ICP and Dynamic-ICP call real local upstream code; FMCW-LIO uses a separate offline ROS 1 replay. Each integration includes source and setup instructions.'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -150,7 +152,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
               <label className="space-y-1">
                 <span className="text-slate-400">算法名称</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5" />
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={locale === 'zh' ? '真实算法或项目名称' : 'Actual algorithm or project name'} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5" />
               </label>
               <label className="space-y-1">
                 <span className="text-slate-400">简称 (图表标签)</span>
@@ -166,10 +168,10 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
               </label>
               <label className="space-y-1 sm:col-span-2">
                 <span className="text-slate-400">NDJSON 适配器命令（路径相对 --exec-dir）</span>
-                <input value={command} onChange={(e) => setCommand(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
+                <input value={command} onChange={(e) => setCommand(e.target.value)} placeholder="python3 path/to/your_ndjson_adapter.py" className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">工作目录 / 输出目录</span>
+                <span className="text-slate-400">工作目录（相对 --exec-dir）</span>
                 <input value={workingDir} onChange={(e) => setWorkingDir(e.target.value)} className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono" />
               </label>
             </div>
@@ -203,7 +205,8 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
           {plugins.map((plugin) => {
             const isBuiltin = plugin.runtime === 'builtin_ts' && plugin.builtinId;
             const isActive = isBuiltin ? !activeExternalPluginId && plugin.builtinId === activeAlgorithmId : plugin.id === activeExternalPluginId;
-            const compat = activeDatasetIntegrity ? checkAlgorithmDatasetCompatibility(plugin, activeDatasetIntegrity) : null;
+            const compat = activeDatasetIntegrity ? checkAlgorithmDatasetCompatibility(plugin, activeDatasetIntegrity, locale) : null;
+            const offline = plugin.status === 'requires_offline';
 
             return (
               <div
@@ -230,15 +233,16 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                       className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
                         plugin.status === 'ready'
                           ? 'border-emerald-700 bg-emerald-950/60 text-emerald-300'
-                          : plugin.status === 'requires_bridge'
+                          : plugin.status === 'requires_bridge' || offline
                           ? 'border-amber-700 bg-amber-950/50 text-amber-300'
                           : 'border-slate-700 bg-slate-900 text-slate-400'
                       }`}
                     >
                       {plugin.status === 'ready'
-                        ? 'READY'
+                        ? 'BROWSER'
                         : plugin.status === 'requires_bridge'
-                        ? 'LOCAL BRIDGE'
+                        ? 'LOCAL NDJSON'
+                        : offline ? 'OFFLINE ROS'
                         : 'UNIMPLEMENTED'}
                     </span>
                   </div>
@@ -250,7 +254,7 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                     {[
                       { label: 'Doppler', on: plugin.capabilities.usesDoppler },
                       { label: 'IMU', on: plugin.capabilities.usesImu },
-                      { label: 'Map', on: plugin.capabilities.outputsMap },
+                      { label: isBuiltin ? 'Map' : 'PLY file', on: plugin.capabilities.outputsMap },
                       { label: 'Vel', on: plugin.capabilities.outputsVelocity },
                       { label: 'DynMask', on: plugin.capabilities.outputsDynamicMask },
                       { label: 'LoopPGO', on: plugin.capabilities.supportsLoopClosure },
@@ -274,16 +278,18 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                         <Terminal className="h-3 w-3" />
                         <span>{plugin.workingDir ?? './bridge'}</span>
                       </div>
-                      <div className="mt-0.5 truncate text-cyan-300">$ {plugin.command}</div>
+                      <div className="mt-0.5 break-all text-cyan-300">$ {plugin.command}</div>
                     </div>
                   )}
 
                   {compat && compat.warnings.length > 0 && (
                     <div className="mt-2.5 rounded border border-amber-800/70 bg-amber-950/30 px-2 py-1.5 text-[11px] text-amber-200">
                       <AlertTriangle className="mr-1 inline h-3 w-3 text-amber-400" />
-                      {compat.warnings[0]}
+                      {!compat.compatible && <strong className="mr-1">{locale === 'zh' ? '当前数据不可运行：' : 'Dataset cannot run: '}</strong>}
+                      {compat.warnings.join(' ')}
                     </div>
                   )}
+                  <ExternalAlgorithmGuide pluginId={plugin.id} locale={locale} compact />
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3">
@@ -300,18 +306,18 @@ export const AlgorithmHubView: React.FC<AlgorithmHubViewProps> = ({
                       {isActive ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {isActive ? '当前已激活' : '在三维工作台激活'}
                     </button>
-                  ) : plugin.status === 'requires_bridge' ? (
+                  ) : isBridgeAlgorithm(plugin) || offline ? (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" disabled={!onActivateExternal}
                         onClick={() => onActivateExternal?.(plugin)}
                         className="rounded bg-cyan-700 px-3 py-1 text-xs text-white disabled:opacity-40">
-                        {isActive ? '已选中外部适配器' : '选中并打开数据集运行'}
+                        {isActive ? '已选中外部适配器' : offline ? '查看离线运行与导入' : '选中并打开数据集运行'}
                       </button>
-                      <button type="button" disabled={!bridgeConnected}
+                      {!offline && <button type="button" disabled={!bridgeConnected}
                         onClick={() => handleRegisterBridge(plugin)}
                         className="rounded border border-amber-600/70 px-2 py-1 text-xs text-amber-200 disabled:opacity-40">
                         推送注册
-                      </button>
+                      </button>}
                     </div>
                   ) : (
                     <span className="font-mono text-[11px] text-slate-500">预留接口 · 未实现</span>
