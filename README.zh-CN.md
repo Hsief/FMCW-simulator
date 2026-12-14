@@ -47,11 +47,11 @@
 
 </div>
 
-## 功能分支预览
+## 科研工作台
 
 [中文运行指南与截图](docs/research-workflow.md) · [数据存储与格式](docs/datasets.md) · [自有算法接入](docs/algorithm-integration.md)
 
-本分支以 Bistro 写实街区为默认场景，支持完整序列录制、浏览器本地恢复、外部算法回放与同输入对比。上方在线链接指向主分支的部署版本。要复现以下界面，请按运行指南启动功能分支。
+模拟器默认进入 Bistro 写实街区。科研工作台支持完整序列录制、浏览器本地恢复、外部算法回放，以及基于同一观测序列的算法对比。
 
 [![Bistro 街区驾驶实机截图](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
 
@@ -209,8 +209,8 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 
 自由设计、对比并分享自定义 4D FMCW 或 ToF 激光雷达，内置 **11 种物理扫描机制**（机械多线旋转、单/双向光栅、MEMS 利萨如、双棱镜花瓣、振镜摆镜、多面转镜、圆锥帕尔默、闪光面阵、自适应 ROI 与自定义 CSV 时序表）：
 
-- **绝不暗中降采样** — 严格执行用户配置的实际扫描点数，彻底解耦渲染帧率、120 Hz 物理步进、LiDAR 扫描与 SLAM 频率，通过 Web Worker 异步计算多普勒频谱与 BVH 缓存（并内置真实 WebGPU Compute 硬件能力探测接口）。
-- **严格区分 FMCW 与 ToF** — 1550 nm FMCW 物理计算逐点径向多普勒 $v_r = \mathbf{u} \cdot (\mathbf{v}_{\text{target}} - \mathbf{v}_{\text{ego}})$ 与单回波拍频基-2 FFT；905 nm ToF 预设严格输出 `0.0 m/s` 多普勒。
+- **绝不暗中降采样** — 严格执行用户配置的实际扫描点数，彻底解耦渲染帧率、120 Hz 物理步进、LiDAR 扫描与 SLAM 频率，通过 Web Worker 异步计算多普勒频谱与 BVH 缓存。
+- **严格区分 FMCW 与 ToF** — 1550 nm FMCW 物理计算逐点径向多普勒 $v_r = \mathbf{u} \cdot (\mathbf{v}_{\text{target}} - \mathbf{v}_{\text{ego}})$ 与单回波拍频基-2 FFT；905 nm ToF 预设仅提供飞行时间测距，不提供 Doppler 测速。
 - **一键工程分享** — 支持导出/导入 `.fmcwproj.json` 快照，或复制 `#share=...` 直达链接，他人打开即可完整复现场景、扫描方式、传感器参数与光照配置。
 
 ---
@@ -221,26 +221,27 @@ FMCW-Sim 由 **120 Hz Rapier3D 刚体物理引擎**（`dt = 1/120 s`）与连续
 
 直接打开 **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-simulator/)** —— 使用 `W/A/S/D` 立即驾驶，体验**纯点云盲驾**、**双雷达对比**、**6 大挑战**与**实时数据采集保存**，或一键切入**科研模式**。
 
-### 方式二：本地 3 条命令运行
+### 方式二：本地运行
 
 ```bash
-git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
-cd FMCW-preview
-npm install && npm run dev
+git clone https://github.com/Hsief/FMCW-simulator.git
+cd FMCW-simulator
+bun install --frozen-lockfile
+bun run dev
 ```
 
-打开 **[http://localhost:3000](http://localhost:3000)** 即可运行（需 Node.js 22.12+，无需任何 API Key）。
+打开 **[http://localhost:3000](http://localhost:3000)** 即可运行（需要 Node.js 22.12+ 与 Bun，无需 API Key）。
 
 ### 自动化验证与构建
 
 ```bash
-npm test                      # 核心、物理、扫描、录制和算法测试
-npm run lint && npm run build # TypeScript 严格类型检查与生产构建
-npm run build:pages           # GitHub Pages 子路径构建（/FMCW-simulator/）
-npm run assets:verify         # 校验 Bistro 和 Poly Haven 资产
+bun run test                      # 核心、物理、扫描、录制和算法测试
+bun run lint && bun run build # TypeScript 严格类型检查与生产构建
+bun run build:pages           # GitHub Pages 子路径构建（/FMCW-simulator/）
+bun run assets:verify         # 校验 Bistro 和 Poly Haven 资产
 python3 bridge/test_bridge.py # 本地桥接与子进程集成测试
-npm run validate:external
-npm run validate:research
+bun run validate:external
+bun run validate:research
 ```
 
 如需接入本地 Python / C++ / ROS2 外部 SLAM 算法：
@@ -269,16 +270,9 @@ python3 bridge/bridge_server.py --port 8765
 
 ---
 
-## 开发路线图
+## 外部算法接入
 
-- [x] **在线体验与 GitHub Pages 自动化部署**（`.github/workflows/deploy-pages.yml` 与 `ci.yml`）
-- [x] **双模式设计（体验模式 & 科研模式）** — 全屏驾驶沙盒 + 完整 SLAM 科研工作台
-- [x] **真实 CC0 Poly Haven 资产内置集成** — HDRI、PBR 贴图与 glTF 场景构件直连 9 类世界
-- [x] **6 大游戏化挑战模式** — 真实里程、建图覆盖率、碰撞与 ATE 定位误差
-- [x] **实时采集与多格式本地保存** — `.fmcw4d.json`、`.pcd`、`.csv`、`.tum`、IMU `.csv` 与 `#share=...` 分享链接
-- [x] **双雷达实时对比与扫描模式 A/B 同步对比** — 双路物理射线追踪 + Web Worker 频谱分析
-- [ ] FMCW-LIO、FAST-LIO2、KISS-ICP 开箱即用外部适配器
-- [ ] 原生 WebGPU Compute 并行射线追踪后端（硬件探测接口已预留）
+[Doppler-ICP 与 Dynamic-ICP](integrations/README.md)通过本地 Python 桥接运行，[FMCW-LIO](integrations/README.md)通过 ROS 1 Noetic 离线回放。三种接入均可输出 TUM 估计轨迹与按估计位姿累积的 PLY 点云地图。
 
 ---
 
