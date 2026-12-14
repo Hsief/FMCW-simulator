@@ -1,5 +1,7 @@
 # FMCW-Sim 科研验证报告
 
+**历史记录。** 核对每项试验列出的输入、对照和适用范围。本页用于复查实验，不是下载或安装入口，当前用法见[科研实验流程](EXPERIMENT_WORKFLOW.zh-CN.md)。
+
 2026 年 12 月 13 日 · [原生与网页构建](https://github.com/Hsief/FMCW-simulator/actions/runs/49110778680) · [官方算法回放](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101) · [当前文档](README.md)
 
 **关于数据能支持哪些结论，请先看[后续独立验算与实测对照](DATA_VALIDITY.zh-CN.md)。** 本页的算法结果用于演示实验流程，不能证明真实设备上的算法收益。

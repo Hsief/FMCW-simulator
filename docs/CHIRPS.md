@@ -1,5 +1,7 @@
 # From a native ray to complex optical beat samples
 
+**To reproduce:** start with a native ideal observation or the supplied example and record the sampling and chirp parameters. Check both signed peak locations and recovered range/velocity; these independent single-return samples do not represent full-sensor ADC acquisition. See [optical model scope](OPTICS.md).
+
 [chirps.py](../validation/chirps.py) turns an ideal range and radial velocity into a pair of signed complex baseband records. A receiver recovers both quantities from the samples. This complements the finite-beam and power calculations in [the native optical model](OPTICS.md). Each hit in this experiment represents one isolated reflector observed along a fixed direction for a full chirp pair.
 
 ## Run a reproducible experiment

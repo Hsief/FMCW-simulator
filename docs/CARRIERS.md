@@ -1,5 +1,7 @@
 # Interactive carriers and timing
 
+**Use this for** controlling carrier motion without confusing target speed with attained motion. Choose the drive or prescribed path described below, record the carrier and sensor settings, and compare synchronized pose and scan times rather than displayed speed alone. Start from [scene and trajectory selection](world-editor.md).
+
 The web app has two motion sources. Prescribed trajectories remain useful for repeatable scans with controlled perturbations. Driving uses a fixed-step Rapier world, normally 120 Hz, and the controllers described here. The C++ ideal experiment does not execute these controllers. Neither path has been calibrated against a real vehicle.
 
 ## Running a controlled comparison

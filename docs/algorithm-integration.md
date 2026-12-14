@@ -1,5 +1,7 @@
 # External algorithms and reproducible offline runs
 
+Pick one route before running: use **offline replay** for an exported archive, **local HTTP/NDJSON** to return estimates to the workbench, or **ROS 1 offline replay** for the pinned FMCW-LIO adapter. Start from the same observed archive, preserve calibration and point timing, and inspect exit status before importing TUM. See [the bridge wire reference](api-reference.md) for binary integration.
+
 The browser produces observations. Doppler-ICP and Dynamic-ICP run as real local
 processes implementing the NDJSON protocol below. Their full dataset replay can
 use a local HTTP bridge or a downloaded archive. FMCW-LIO uses a separate complete

@@ -1,5 +1,7 @@
 # FMCW-LIO observation adapter
 
+**Entry point:** verify FMCW availability, per-point timing, actual IMU samples and nominal LiDAR–IMU extrinsics. Start with a short stationary-prefix sequence and confirm initialization. Open [the current integration guide](../integrations/README.md) for the pinned ROS 1 replay and output checks.
+
 This adapter targets the ROS 1 Aeva reader in [IMRL/FMCW-LIO, revision 5c21d1b](https://github.com/IMRL/FMCW-LIO/tree/5c21d1bef29a63946c2ef556dc0882fb7868c57e). The references are `include/common/sensor.hpp`, `src/bithub/bithub.cpp`, `src/velocimeter/velocimeter.cpp` and the upstream vehicular Free-Init parameters. It reads only `config.json`, `obs.csv` and `imu.csv`. No ground truth, instance IDs, labels, reference velocities or injected noise parameters enter the estimator messages.
 
 ## Offline test

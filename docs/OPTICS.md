@@ -1,5 +1,7 @@
 # Experimental optical FMCW forward model
 
+**Experiment boundary.** First verify single-return range/velocity sign and the declared sampling interval. The footprint and receiver examples test specific approximations. Use the [base native measurement contract](SPEC_CONTRACT.md) for point-cloud generation.
+
 This optional native experiment connects ideal P1 ray hits to signed optical beat frequencies and a simplified power envelope. It is an initial Level 2 component. It has analytical and synthetic checks only. No laser, material, detector or atmospheric coefficients have been fitted to real data. Existing P1 truth arrays, browser archives and Level 1 measurements are unchanged.
 
 ## Reproduce the edge experiment

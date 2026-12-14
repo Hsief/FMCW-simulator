@@ -2,6 +2,8 @@
 
 [English documentation](README.en.md) · [打开仿真平台](https://hsief.github.io/FMCW-simulator/) · [中文使用手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html) · [英文使用手册](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html)
 
+**第一次使用：** 按[三个可以独立完成的仿真实验](FIRST_EXPERIMENTS.zh-CN.md)，依次验证采集与回放、内置里程计，以及车辆和行人的回波归属。要查全部文件及适用范围，打开[文档总索引](CATALOG.md)。
+
 ## 按任务查找
 
 | 我要做什么 | 阅读入口 |

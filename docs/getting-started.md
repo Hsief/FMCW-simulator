@@ -1,17 +1,16 @@
 # Getting Started with FMCW-Sim
 
-**Choose the first workflow by the result you need.** Use the hosted browser for recording and replay, the release binary for a prescribed native dataset, or the six-beam example to verify released observations with standard Python. The [research workflow](EXPERIMENT_WORKFLOW.md) gives the steps and expected output for each path. [中文科研流程](EXPERIMENT_WORKFLOW.zh-CN.md)
+[Documentation index](README.en.md) · [简体中文](README.md) · [Illustrated English manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html)
 
-**Start with the [illustrated HTML tutorial](https://hsief.github.io/FMCW-simulator/tutorial/).** It covers each control, parameter, workflow and file format. The checked-in entry is [`public/tutorial/index.html`](../public/tutorial/index.html). The standalone tutorial ZIP opens directly; the simulator itself must be served over HTTP. No account or API key is needed.
+Choose the entry point by the result you need. You can use the browser without installing Node.js, Python, or ROS.
 
-## Prerequisites
-
-| Requirement | Version | Purpose |
-|---|---|---|
-| **Node.js** | 22.12+ (CI uses Node 22) | Runs the Vite development server and TypeScript build |
-| **Bun** | Current stable | Installs the committed frozen `bun.lock` |
-| **Modern Browser** | Chrome / Edge / Firefox (WebGL2) | Renders PBR 3D scenes and runs in-browser Rapier3D physics |
-| **Python** *(optional)* | 3.11+ | Required only if connecting external Python/C++/ROS2 SLAM algorithms via `bridge/bridge_server.py` |
+| Goal | Start here | Requirements |
+| --- | --- | --- |
+| Drive, configure a sensor, record, and replay | [Open online](https://hsief.github.io/FMCW-simulator/) | A recent browser. Hardware-accelerated WebGL2 is recommended. A software-rendered fallback is available with visual and performance differences. |
+| Run the web application offline | [Download the Web package](RELEASE-v1.0.0.md); extract the whole archive and use its launcher | Python 3.11+; no Node.js for packaged web use. Open the local HTTP address printed by the launcher. |
+| Generate a native dataset | Download the [Windows or Ubuntu package](RELEASE-v1.0.0.md), then run the generator under `bin/` | The corresponding operating system and runtime libraries. No ROS for the native generator. |
+| Build from source or modify code | Use the commands below | Git, Node.js 22.12+ and Bun. Use Python 3.11+ for the optional bridge and Python tools. |
+| Read offline without the simulator | Open the extracted tutorial `index.html` | A browser. In contrast, open the simulator through HTTP, not `file://`. |
 
 ## Installation & Launch
 
@@ -50,7 +49,7 @@ Open **[http://localhost:3000](http://localhost:3000)**. The default is **Bistro
 | `Esc` | Exit Research driving and pause |
 | **Gamepad (HTML5)** | Left stick steer, RT accelerate, LT brake |
 
-### 6-DOF Aerial UAV Mode (`uav`)
+### Aerial UAV controls (`uav`)
 
 Switch to the **UAV Airspace** world or select the **Aerial UAV Pad** spawn point to engage 6-DOF flight:
 
@@ -62,7 +61,7 @@ Switch to the **UAV Airspace** world or select the **Aerial UAV Pad** spawn poin
 | `Left` / `Right` | Same steering input as A/D |
 | `R` | Reset UAV pose |
 
-There is no implemented Shift boost. `Alt+K` opens quick actions and pauses the simulation. Input fields, dialogs and lost focus suppress driving keys. The free camera is selected from the menu, not the `C` cycle.
+Use the controls listed above for UAV movement. `Alt+K` opens quick actions and pauses the simulation. Input fields, dialogs and lost focus suppress driving keys. The free camera is selected from the menu, not the `C` cycle.
 
 ## Release packages and upstream algorithms
 
@@ -88,7 +87,7 @@ python3 bridge/test_bridge.py
 
 ## Next steps
 
-The [current HTML manual](https://hsief.github.io/FMCW-simulator/tutorial/) is the primary user guide. Focused older notes below may describe earlier interfaces. Read the [coordinate contract](SPEC_CONTRACT.md) and [data validity guide](reliability/README.md) before interpreting experiments.
+The [current HTML manual](https://hsief.github.io/FMCW-simulator/tutorial/) is the primary user guide. Use the current manual when a historical screenshot shows a different control label. For a complete short recording and verification, follow [three first experiments](FIRST_EXPERIMENTS.md). Read the [coordinate contract](SPEC_CONTRACT.md) and [data validity guide](reliability/README.md) before interpreting experiments.
 
 - Read the [User Guide](user-guide.md) to explore Modes A–E, multi-viewport layouts, and recording.
 - Customize your LiDAR in the [Sensor Designer](sensor-designer.md).

@@ -1,5 +1,7 @@
 # Boreas-RT Aeva residual extraction
 
+**Before running:** obtain the provider's data under its conditions and prepare a local output directory. Record the exact recording, parser, pose convention, and timestamp path. The tools do not distribute the recorded points. See [reference timing](REAL_TIMING.md) if residuals differ.
+
 This offline validation adapter uses the [Boreas-RT data specification](https://github.com/utiasASRL/pyboreas/blob/master/DATA_RT_REFERENCE.md) and the [Boreas Road Trip dataset](https://doi.org/10.1177/02783649261479362). It reads the original Aeva Aeries II scans, the Applanix solution and the supplied calibration. Keep all data, per-point outputs and individual scan names outside the public repository. Use the resulting NPZ only for offline analysis. A SLAM front end must never consume these references, persistence decisions or residuals.
 
 ## Reproduce the pilot

@@ -1,5 +1,7 @@
 # Timing the full native dataset pipeline on Alpine Pass
 
+**Read the timer boundaries first.** Distinguish native generation from writing, bridge processing and browser display. The Alpine Pass timing below is a measured run, not a performance target for other hardware.
+
 [Per-run records](hill_benchmark.csv) · [Mesh and route contract](SITE_IMPORT.md)
 
 ## Protocol

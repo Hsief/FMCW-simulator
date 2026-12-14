@@ -1,5 +1,7 @@
 # Figure 5: Urban traffic acquisition / 都市交通采集
 
+This file documents the historical urban acquisition example. For the current end-to-end scene, labels and score protocol, follow [Urban traffic corridor](../../../URBAN_RESEARCH.md).
+
 [中文图](Fig5-CN.jpg) · [English image](Fig5-EN.jpg) · [Evidence index](../README.md) · [Live workbench](https://hsief.github.io/FMCW-simulator/?lang=en&scene=urbanTraffic)
 
 - (a) is a crop of the unretouched [browser CI screenshot](urban-traffic.png). The scene is synthetic. The source revision was [c196382](https://github.com/Hsief/FMCW-simulator/commit/c19638272621ff6e832805a6fbe406a4f2e94f7b), [browser test 49252937010](https://github.com/Hsief/FMCW-simulator/actions/runs/49252937010). That browser run saved 8 frames and 11,058 points; it is not the point-cloud audit below.

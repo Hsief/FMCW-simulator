@@ -1,5 +1,7 @@
 # 大场景驾驶与扫描 | XL driving and scanning
 
+**开始录制前：** 区分场景规模与本次雷达的实际覆盖范围。选择预设后先用短记录核对路面、物体和点云；点云未命中某结构，不能据此推断渲染几何或碰撞体不存在。
+
 点击表内的场景即可从西端出发。在小场地顶部点击 **大场景** 也能切换。先保存当前采集，切换场景会重置轨迹。原来的 Bistro、P02、W01、C03、T04 仍使用各自的模型和实验编号。
 
 Use **Explore XL** in the driving toolbar to enter a larger, separate environment. Save recordings before switching. Choose **Route → Northern circuit → Start Physics Auto-Drive Along Route** for a closed course. The default vehicle starts at the western end heading east. The full-site view has east on the right, the local view has east at the top. Select a road on the overview to snap to it, then switch to the local view for precise edits.

@@ -1,5 +1,7 @@
 # Native and web measurement comparison
 
+**Do not compare unlike paths.** Run the included matched fixture, check frames, time and sign, then compare results inside the fixture's scope. A type match or a close scalar average does not establish point-for-point agreement in an arbitrary browser scene.
+
 The native [fixture executable](../cpp_core/cli/parity.cpp) calls the P1
 `Simulator`. The [TypeScript verifier](../scripts/parity.ts) runs the existing
 web `simulateFmcwScan` with per-ray motion, compares each return and checks

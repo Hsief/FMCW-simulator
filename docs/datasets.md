@@ -1,5 +1,10 @@
 # Data recording, browser storage, and portable archives
 
+
+[First experiments](FIRST_EXPERIMENTS.md) · [Measurement conventions](SPEC_CONTRACT.md)
+
+**Choose the file by what must survive reopening.** A project restores settings and scripted trajectories; a full recording restores sensor observations and may carry evaluation references; a single-scan file is not a replayable time sequence. Preserve the original archive before resampling or converting it. Never reorder the points without carrying their source indices if you will later compare their reference labels.
+
 ## Before you export
 
 For replay, download the **complete sequence**, then reimport it and check that its frame count is nonzero. Save a project configuration separately if you need to reproduce settings. For external evaluation, decide which observations and nominal calibration the estimator needs; retain any reference poses and labels separately rather than treating the full archive as an observation-only bundle. For the native generator, select the [observation-only export](../validation/BLIND.md) instead of passing the entire native output directory. See the [step-by-step experiment workflow](EXPERIMENT_WORKFLOW.md) and [中文说明](EXPERIMENT_WORKFLOW.zh-CN.md).
@@ -105,7 +110,7 @@ Completed IndexedDB replacements are written to a new generation. Catalogue meta
 | `.fmcw4d.json` | Native v2 and legacy v1 | Complete sequence, IMU, references/estimates, calibration/configuration when present |
 | `.fmcwbin` | Native header and 40-byte records | One scan; exact integer nanoseconds; no IMU, calibration or poses |
 | `.bin` | Explicit 4/5/6 float32 stride | Headerless generic XYZ/I/[Doppler]/[seconds]; a native FMCW header is detected and sent to its own decoder |
-| `.pcd` | PCD ASCII | One scan; binary/compressed PCD is not implemented |
+| `.pcd` | PCD ASCII | One scan. Convert binary or compressed PCD to ASCII before import. |
 | `.ply` | PLY ASCII | One scan; optional fields depend on its declared properties |
 | `.csv` | Named point columns or configurable mapping | One scan; `timestamp_ns`, `time_offset`, `range_std` and `doppler_std` are recognized |
 | IMU `.csv` | Named exported columns or legacy seven numeric columns | Samples are attached by timestamp interval, with unmatched samples counted |

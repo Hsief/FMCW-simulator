@@ -1,6 +1,8 @@
 # FMCW-Sim 历史实验归档：原生观测、定位与网页
 
-2026 年 12 月 13 日 · [在线运行](https://hsief.github.io/FMCW-simulator/) · [候选版及完整源码](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2) · [主张与证据](paper/CLAIM_EVIDENCE_MATRIX.md)
+**阅读说明。** 本页是历史实验与代码依据，保留原运行结果。公开发行只保留 [v1.0.0](RELEASE-v1.0.0.md)；历史命令需要切换到各节固定的代码和输入，不要混用版本。
+
+2026 年 12 月 13 日 · [在线运行](https://hsief.github.io/FMCW-simulator/) · [历史实验固定源码](https://github.com/Hsief/FMCW-simulator/tree/2ac48ab5a7aa7473867cb317d0463fbbebb0cbec) · [主张与证据](paper/CLAIM_EVIDENCE_MATRIX.md)
 
 ## 结论
 
@@ -10,7 +12,7 @@
 
 ## 1　版本及改动
 
-[科学复核提交 7dbb241d](https://github.com/Hsief/FMCW-simulator/tree/7dbb241d61d5e6f6259d3a303602babcaf427948) 固定第二套评分实现。候选源码与构建摘要以 [RC2 发行归档](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0-rc.2)及其 BUILD-SOURCES.tsv 为准。
+[科学复核提交 7dbb241d](https://github.com/Hsief/FMCW-simulator/tree/7dbb241d61d5e6f6259d3a303602babcaf427948) 固定第二套评分实现。候选源码固定于 [RC2 提交](https://github.com/Hsief/FMCW-simulator/tree/2ac48ab5a7aa7473867cb317d0463fbbebb0cbec)。旧候选发布已撤下，本文不将其下载包作为当前复现入口。运行记录仍可由下文的 CI 和实验源码核对。
 
 | 变更 | 来源和定位 |
 |---|---|
@@ -108,7 +110,7 @@
 ### 三条复现路径
 
 1. [在线运行](https://hsief.github.io/FMCW-simulator/)或在 Windows 解压后依次运行 1_CHECK.cmd、2_REPLAY.cmd、3_WEB.cmd，依赖见[安装说明](VERIFIED_KIT.zh-CN.md)。Ubuntu 22.04 x86-64 包也可用于相应 WSL 环境。
-2. [下载候选源码](https://github.com/Hsief/FMCW-simulator/archive/refs/tags/v1.0.0-rc.2.zip)，在 Python 3.11 下安装 NumPy 1.26.4、SciPy 1.13.1 和 Matplotlib 3.9.2。运行 `python -B benchmarks/run.py --suite all --out ../review-run`。目录须为新目录。加入 --native 及原生可执行文件路径即可扩展到物理全量核验与可见性试验。公开复现检查汇总数据，完整实测重算使用[原始数据获取和命令](p0/README.md)。没有分发原始实测点、残差块或私有缓存。
+2. [下载候选源码](https://github.com/Hsief/FMCW-simulator/archive/2ac48ab5a7aa7473867cb317d0463fbbebb0cbec.zip)，在 Python 3.11 下安装 NumPy 1.26.4、SciPy 1.13.1 和 Matplotlib 3.9.2。运行 `python -B benchmarks/run.py --suite all --out ../review-run`。目录须为新目录。加入 --native 及原生可执行文件路径即可扩展到物理全量核验与可见性试验。公开复现检查汇总数据，完整实测重算使用[原始数据获取和命令](p0/README.md)。没有分发原始实测点、残差块或私有缓存。
 3. 算法输入用 observation-only-sample.zip。将 six-dof-sample.zip 和 FMCW-Sim-Tracks.zip 限定在评分端。算法连接见[无真值输入](../validation/BLIND.md)及[官方回放](OFFICIAL_LIO.md)。SHA256SUMS.txt 用于核对附件，构建来源见 BUILD-SOURCES.tsv。
 
 ## 7　如何解读结果

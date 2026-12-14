@@ -1,5 +1,7 @@
 # Follow camera and moving-frame measurements
 
+**Before a capture:** first lock the carrier preset and sensor; use the camera toggle only to change the viewpoint. Check the time and colour convention using [motion-induced Doppler](DOPPLER_MOTION_FIGURE.md) before comparing screenshots.
+
 [Launch the first Alpine Pass bend](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1) · [Submitted-frame summaries](chase-checks.json) · [Browser and deployment checks](https://github.com/Hsief/FMCW-simulator/actions/runs/49107576916)
 
 The old view could submit repeated vehicle transforms while the camera continued to move, then jump to the next scan boundary. The revised [display clock](../src/core/driveView.ts) stores solved physics substeps and interpolates within them. The carrier and chase target move at the same display time, with elapsed-time camera damping. Only the display consumes interpolated values. The cost is roughly a scan period of visual latency. When a new scan is late, the display can still hold. It never extrapolates past the last solved pose. The clock resets on a discontinuity. Numeric spatial keys also reduce time spent on voxel lookups.

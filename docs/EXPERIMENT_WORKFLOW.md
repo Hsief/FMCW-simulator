@@ -1,5 +1,7 @@
 # Research workflow: from a sensing question to a reproducible dataset
 
+Use [the first experiments](FIRST_EXPERIMENTS.md) for a short browser-only exercise in built-in odometry, object labels and sensor comparison.
+
 [简体中文](EXPERIMENT_WORKFLOW.zh-CN.md) · [English HTML manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) · [v1.0.0 release](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0)
 
 FMCW-Sim generates controlled LiDAR test data for research on odometry, mapping and perception. Use it when you need to change a sensing condition and inspect the resulting observations against references kept outside the estimator. For example, hold the sensor trajectory and beam schedule fixed, change which surface is visible along one ray, and inspect how the reported range and radial velocity change.

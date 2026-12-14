@@ -1,5 +1,7 @@
 # Urban traffic corridor: recording and evaluating an experiment
 
+For a first run, follow the [short recording and identity check](FIRST_EXPERIMENTS.md#2-save-a-scripted-car-and-a-pedestrian-then-inspect-return-identity). Use this page to design scoring after the three checks pass: repeatable scene, readable sequence, and valid references.
+
 [简体中文](URBAN_RESEARCH.zh-CN.md) · [Experiment workflow](EXPERIMENT_WORKFLOW.md) · [Archive format](datasets.md)
 
 Use the synthetic **Urban traffic corridor** to study a specific question: when a vehicle passes a pedestrian, can a mobile LiDAR system maintain its own pose and distinguish the two road users? A single simulated recording supports two independent checks. Compare estimated poses against the sensor platform's trajectory. Separately, associate the returns on each road user with the scene instance that generated them. These checks assess different outputs: an accurate trajectory does not establish correct object identities.

@@ -1,5 +1,7 @@
 # T04 tunnel and suspended cable course
 
+**Choose T04 if** the question requires a fixed geometric passage and hard-to-observe structures. Keep the site ID, carrier path and scan settings in the run record. Read [site parity](SITE_PARITY.md) before assuming the native representation reproduces the browser scene.
+
 Start the web build with `?scene=gallery_t04` or select **T04** in the scene picker. The course needs no remote model, texture download, or asset extraction. The six original carriers use the existing physical or path-following modes. The west and east route endpoints are 138 m apart. Start with the vehicle at 2 m/s, or use the multirotor at the default 3 m body altitude. Keep the aircraft under 5 m along the centreline. The engineering course is static by design. For traffic, use the existing city, highway or tunnel worlds.
 
 ## Scientific uses

@@ -1,5 +1,7 @@
 # Native Level 0 benchmark and regression
 
+**What to report:** source revision, build mode, CPU, threads, identical input workload, elapsed-time boundary and output identity. The recorded timing below is a result for the listed machine, not a throughput guarantee.
+
 The original P1 baseline is `2991abf543a83a3bbdf75a702ce5dc50a578e465`. All
 18 files under its `cpp_core` were checked against their Git blob IDs.
 The benchmark uses the unchanged `cli/main_smoke.cpp` in both builds.

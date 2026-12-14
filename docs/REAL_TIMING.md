@@ -1,5 +1,7 @@
 # Reference timing, lever arm and sign sensitivity
 
+**Interpretation:** use one recorded stream and alter one declared reference convention at a time. Report how the resulting residual changes; this experiment quantifies sensitivity, not a uniquely identified hardware error.
+
 This offline check fixes all 530,113 geometric persistence candidates from [the six Boreas-RT windows](REAL_INPUT.md). Only the static radial prediction changes. The observations, raw rays, sampling, geometry masks, reference calibration and train/test split remain fixed. No clock offset is estimated. This experiment does not rerun or tune a residual model, deskew, odometry or SLAM.
 
 ## Reference perturbations

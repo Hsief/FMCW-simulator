@@ -1,5 +1,7 @@
 # Windows x64 原生 SDK 与示例包
 
+**选对包。** 用[当前公开发布](RELEASE-v1.0.0.md)中的 Windows x64 包时，解压整个目录，然后启动 `start.cmd`；原生可执行文件在 `bin`。本页也保留 SDK 和历史验证的使用记录，按各节说明选择。
+
 本页适用于含 `run_example.cmd` 的原生 SDK 示例包。使用当前统一发行包时，请先按[安装手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html)运行 `start.cmd`，或直接调用 `bin/fmcw_dataset.exe`。
 
 解压到可写目录，双击 `run_example.cmd`。每次运行会在 `runs` 下新建独立目录，

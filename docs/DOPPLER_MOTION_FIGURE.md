@@ -1,5 +1,7 @@
 # Capturing motion-induced Doppler
 
+**Expected result:** a capture of the moving platform with signed radial-velocity colours. Preserve the sensor origin and colour limits when making a second capture. The published [multi-sensor example](evidence/softwarex/visual-examples/lidars/README.md) uses a common view; ToF panels do not represent zero measured velocity.
+
 Open the app with `?capture=motion&lang=en`. This loads the Bistro demonstration
 with an ego vehicle and independently driven traffic actors.
 

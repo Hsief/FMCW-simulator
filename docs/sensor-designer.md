@@ -1,5 +1,7 @@
 # Sensor Designer & FMCW Signal Workbench
 
+**Configuration sequence.** Select FMCW or ToF, set rate, field of view, sampling and mounting, then click **Apply to 3D Simulation**. Record those settings with the experiment. A chip waveform example is a separate calculation; changing its display does not by itself establish the output properties of a commercial device.
+
 The **Sensors** workspace lets you design, visualize, inspect, and apply custom 4D FMCW or conventional ToF LiDAR configurations directly to the live 3D simulation.
 
 ## Sensor Presets (`Approximate Model` Policy)

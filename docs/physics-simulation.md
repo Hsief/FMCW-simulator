@@ -1,21 +1,15 @@
 # Physics-Based World & Collision Dynamics
 
-**FMCW-Sim** is not a kinematic point-cloud animator — it is a real-time **120 Hz rigid-body simulation platform** powered by **Rapier3D** (`@dimforge/rapier3d-compat`), where every ground vehicle, 6-DOF UAV, dynamic traffic actor, terrain patch, overpass bridge, tunnel, and user-placed barrier obeys unified rigid-body dynamics and synchronized 3D geometry.
+[Scene editor](world-editor.md) · [Carrier and timing](CARRIERS.md) · [Measurement contract](SPEC_CONTRACT.md)
 
----
+The browser contains a nominal fixed-step Rapier carrier and collision path. Research also offers prescribed trajectories and scripted actors. These paths have different meanings: choosing a prescribed pose or a timed pedestrian does not make its motion a result of contact forces. The native C++ generator evaluates the declared trajectory at each emission time and is not a replay of the live browser rigid-body solver.
 
-## Core Physics Capabilities
+## What to inspect before recording
 
-- **Rigid-Body Dynamics** — 120 Hz fixed-timestep Rapier3D solver (`dt = 1/120 s`, up to 12 substeps per render frame) with mass, rotational inertia, linear/angular damping, and gravity constraints.
-- **Continuous Collision Detection (CCD)** — Swept CCD (`enableCcd = true`) enabled on ego vehicles, UAVs, and dynamic traffic actors to prevent high-speed tunneling through thin walls, guardrails, and obstacles.
-- **Collision Response** — Impulse-based contact resolution with configurable restitution, friction, contact manifold extraction, impulse magnitude telemetry (`N·s`), and penetration depth (`cm`) monitoring.
-- **Vehicle Dynamics** — Ackermann-style steering, longitudinal drive/brake forces, speed-dependent tire lateral grip, surface friction, chassis pitch/roll suspension response, and slope climbing.
-- **6-DOF UAV Dynamics** — Full 3D translational thrust, yaw torque, attitude stabilization, altitude hold (`Q`/`E`), and selectable collision policies (`stop`, `bounce`, `crash_fall`, `abort`).
-- **Terrain Interaction** — High-resolution `56 × 56` dynamic Rapier3D terrain Trimesh patches synchronized around the ego carrier for continuous ground contact, mountain switchbacks, and gravity constraints.
-- **Dynamic Object Interaction** — Rigid-body momentum transfer and contact resolution between the ego carrier and moving traffic vehicles, trucks, and custom dynamic objects.
-- **Sensor–Physics Synchronization** — 4D FMCW LiDAR raycasting (`three-mesh-bvh`), per-point radial Doppler velocity $v_r = \mathbf{u} \cdot (\mathbf{v}_{\text{target}} - \mathbf{v}_{\text{ego}})$, and 200 Hz 6-axis IMU readings are strictly derived from the live Rapier3D physics state.
-
----
+- **Drive and collision:** choose the intended carrier and driving mode, then inspect position, speed and collider overlays. A ramp, wall or contact observation verifies that configuration, not every model or speed.
+- **Scene and traffic:** authored mesh patches, procedural geometry, simple collision primitives and scripted actor paths may be represented differently. The [Urban Traffic Corridor](URBAN_RESEARCH.md) uses scripted vehicles and pedestrians.
+- **LiDAR and IMU:** the scan and IMU have their own configured clocks. Negative radial speed means decreasing range under the default convention. Consider motion, noise, surface orientation and actor state when interpreting the colour. Do not assume an IMU is set to 200 Hz; read the current configuration.
+- **Evidence:** the captures below illustrate particular browser interactions. Keep their settings and recorded diagnostics when reproducing them; use the independent [measurement checks](reliability/README.md) for numerical claims.
 
 ## 3D Geometry Consistency Architecture
 
@@ -33,7 +27,7 @@ Every scene object in FMCW-Sim is defined once and projected into **three spatia
 
 ---
 
-## Live-Captured Physics Verification Gallery (All 9 Scenarios)
+## Live-Captured Physics Verification Gallery (nine recorded scenarios)
 
 > **Authenticity Guarantee:** Every GIF below was captured directly from the live running FMCW-Sim WebGL2 + Rapier3D engine via automated Playwright verification (`scripts/record_physics_demos.sh`). No collisions or telemetry overlays are mocked or post-processed.
 
@@ -110,7 +104,7 @@ Toggling **`Phys`** in the 3D viewport toolbar overlays exact live Rapier3D coll
 ---
 
 ### 9. Synchronized 4D FMCW Doppler & SLAM Response (`doppler-response.gif`)
-In **Triple-Viewport (`3-View`)** mode, accelerating toward a wall fills the top-right **Live 4D FMCW Doppler Scan** with blue approaching (`-v`) and orange receding (`+v`) radial velocity returns. Upon hard braking / stopping (`0.0 km/h`), all static returns instantaneously snap to pure white (`0.0 m/s` zero Doppler) while moving traffic remains segmented (`Dyn = 15`), proving tight Sensor–Physics synchronization.
+In **Triple-Viewport (`3-View`)** mode, accelerating toward a wall fills the top-right **Live 4D FMCW Doppler Scan** with blue approaching (`-v`) and orange receding (`+v`) radial velocity returns. Upon hard braking / stopping (`0.0 km/h`), all static returns instantaneously snap to pure white (`0.0 m/s` zero Doppler) while moving traffic remains segmented (`Dyn = 15`), illustrating the expected change in this recorded scenario. Independently verify timing and sign before interpreting another setup.
 
 <div align="center">
   <img src="media/physics/doppler-response.gif" alt="Synchronized 4D FMCW Doppler and SLAM Response Demo" width="85%" />

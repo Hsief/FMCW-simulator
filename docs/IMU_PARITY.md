@@ -1,5 +1,7 @@
 # IMU clocks and the cross-runtime check
 
+**Compare on time, not by row number.** Record each runtime, rate, frame boundary and sensor origin. Check time coverage before comparing specific force and angular velocity. The [measurement contract](SPEC_CONTRACT.md) defines the native clocks.
+
 For new research sequences, select the TypeScript `simulateCanonicalImu` API exported from `src/core/sensor.ts`. It models an ideal sensor at the body origin and accepts an optional error on the reported timestamp. The web driving UI and existing archives retain their original convention. Record the API used with each experiment.
 
 | Quantity | Canonical research API and native core | Legacy web ImuSimulator |

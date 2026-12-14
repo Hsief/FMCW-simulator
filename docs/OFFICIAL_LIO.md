@@ -1,5 +1,7 @@
 # Official FMCW-LIO on matched synthetic observations
 
+**Scope.** The runs below exercise the pinned official FMCW-LIO implementation under specified initial conditions. They are not a comparison across arbitrary sensors. The [current adapters](../integrations/README.md) give reproduction dependencies and distinguish native body output from optical-centre TUM.
+
 [Exact workflow at 84b4019](https://github.com/Hsief/FMCW-simulator/blob/84b40199922fdd848647f898fbc4b90fcadcccac/.github/workflows/odometry-validation.yml) · [Execution and ROS logs](https://github.com/Hsief/FMCW-simulator/actions/runs/49110281101) · [All 12 pairs](official/paired.json) · [Noisy results](official/level1.csv) · [Adapter](FMCW_LIO_INPUT.md)
 
 **Question.** How does enabling the published estimator's Doppler mode affect translation and rotation when the sensor path is held fixed but longitudinal geometric information changes?

@@ -1,5 +1,7 @@
 # LiDAR Scan Pattern Guide
 
+**Check a pattern before collecting.** Choose a scan mechanism, inspect the angular coverage and firing time within the frame, then check the resulting measured points. Emitted rays and returned points are different quantities. See [sensor configuration](sensor-designer.md) and [the native timing contract](SPEC_CONTRACT.md).
+
 FMCW-Sim implements **11 physical LiDAR scan mechanisms** in `src/core/scanEngine.ts`. Every mechanism generates a deterministic list of `ScanRaySpec` entries containing `(azimuthRad, elevationRad, timeFraction, channelIndex)` for each frame index $k$.
 
 ![LiDAR Scan Pattern Comparison](media/scan-pattern-comparison.png)

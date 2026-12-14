@@ -1,5 +1,7 @@
 # Motion and angular support experiment
 
+Use this as a fixed experiment design for angular and motion support. Read [the verification guide](README.md) for the independent measurements and retain the declared inputs when rerunning this experiment.
+
 Frozen after the [70% trial](P0.zh-CN.md) and before extraction of the new 5% windows. The earlier 70% comparison is retained. Its angular block generator borrowed nearest occupied cells for 65.7–70.8% of the sampled rays. The two training drives were at 19.69–27.40 m/s while some evaluation windows included stops. A change to the training set and support policy is tested jointly, with an additional same-training-set comparison.
 
 1. Use the same seven evaluation IDs as in the 70% trial. Extract 300 frames from floor(0.05 N) with the unchanged realio settings. Require disjointness from both previous windows including context. These are new times on known drives. Do not open them until this protocol has a fixed revision. Preserve rejected windows with their reasons.

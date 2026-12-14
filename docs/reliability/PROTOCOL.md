@@ -1,5 +1,7 @@
 # External check of a downstream decision, round 1
 
+**Protocol, not an executed result.** Preserve the registered inputs, matching rule and reporting criteria before generating outputs. For already executed measurements see [the validation index](README.md).
+
 Frozen before opening this round's new measurements. Scope is a **single-sweep Doppler velocity** decision on matched, observed ray support. This is a diagnostic for the limits of the residual generator. No hardware equivalence, trajectory accuracy or realistic synthesis of moving objects is assumed.
 
 - Preserve the existing extractor, two-drive fit, binning and seeds at revision 5711f0e. The original private fitted NPZ SHA-256 is bde3678702f20279e91d09ef80cbf0ba04a6fe25ae2aa595f0bc6e9ac2850510. Do not refit on any evaluation record. Check numerical fit metadata and curves against a fresh fit from the original two training windows. Original four evaluation windows are excluded from this round.

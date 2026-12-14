@@ -1,5 +1,7 @@
 # Controlled Doppler ablation on native scans
 
+**Read this as a fixed-input experiment.** The pairing below tests use or removal of Doppler in a specified estimator. Keep the same geometry, timestamps, valid samples, reference alignment, and initialization; changing to a different scanner would answer another question. For a new run see [the research workflow](EXPERIMENT_WORKFLOW.md).
+
 **Question.** Can the same translation estimator benefit from Doppler in an axially symmetric tunnel yet lose accuracy on a street when a subset of radial velocities shares a coherent error?
 
 In this small synthetic experiment, yes. At 0.1 m/s independent Doppler noise, tunnel velocity RMSE decreased in all five matched trials. In the street fixture a 25% coherent perturbation increased it in all five. These are short constant-translation experiments with an unrobust least-squares estimator. They cannot establish relative performance of physical ToF and FMCW instruments or of full SLAM systems.

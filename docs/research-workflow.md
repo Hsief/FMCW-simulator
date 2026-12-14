@@ -4,7 +4,7 @@
 
 ## 直接试用新增模型
 
-预览包的启动脚本会打开 P02 地下停车场和移动机器人。使用网页顶部的场景与载体菜单切换模型。科研工作台可从左侧切换场景和载体。使用 [模型说明中的本地链接](../asset_packs/README.md) 可以直接进入指定场景。打开根网址可回到 Bistro 街区。
+网页顶部可切换场景与载体；科研工作台在左侧提供同类配置。可在场景菜单选择 P02 地下停车场、Bistro 街区或都市交通走廊。用 [场景模型说明](../asset_packs/README.md) 中的链接可进入对应场景。首次验证建议跟随[三个仿真实验](FIRST_EXPERIMENTS.zh-CN.md)完成一段短序列。
 
 ## 查看原有街景
 
@@ -16,18 +16,18 @@
 
 ## 启动
 
-[在线版](https://hsief.github.io/FMCW-simulator/)可直接使用。离线运行与外部桥接属于不同入口。已下载网页预览 ZIP 的用户解压整个目录，安装 Python 3.8 或更高版本后，在 Windows 双击 `start.cmd`，在 Linux 或 macOS 运行 `python3 start.py`。访问 [本地体验模式](http://127.0.0.1:3000/) 或 [科研工作台](http://127.0.0.1:3000/?mode=research)。预览包包含网页与内置算法。开发和外部桥接需要源码。
+[在线版](https://hsief.github.io/FMCW-simulator/)可直接使用。离线运行与外部桥接属于不同入口。从[正式发行](RELEASE-v1.0.0.md)下载网页 ZIP 后，解压整个目录并安装 Python 3.11 或更高版本，再在 Windows 双击 `start.cmd`，在 Linux 或 macOS 运行 `python3 start.py`。按照启动器打印的本地地址访问；若需直接进入科研模式，在实际地址后添加 `?mode=research`。打包版包含网页与内置算法。开发和外部桥接需要源码。
 
 使用源码时建议 Node.js 22.12 或更新版本。在新目录运行以下命令，避免覆盖已有工作。
 
 ```bash
 git clone --single-branch --branch main https://github.com/Hsief/FMCW-simulator.git FMCW-preview
 cd FMCW-preview
-npm install
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-也可用 `bun install --frozen-lockfile` 安装锁定依赖。要自行生成预览包，先运行 `npm run build`，再执行 `python3 scripts/package_preview.py FMCW-Sim-preview.zip`。打包使用相对路径构建。
+源码复现使用仓库提交的 Bun 锁定依赖。要自行生成预览包，先运行 `npm run build`，再执行 `python3 scripts/package_preview.py FMCW-Sim-preview.zip`。打包使用相对路径构建。
 
 ## 录一段再重放
 

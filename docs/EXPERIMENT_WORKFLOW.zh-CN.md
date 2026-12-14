@@ -1,5 +1,7 @@
 # 科研实验流程：从实验问题到可复现的数据
 
+[三个入门实验](FIRST_EXPERIMENTS.zh-CN.md)分别覆盖内置里程计、动态实例标签和多雷达对照。
+
 [English](EXPERIMENT_WORKFLOW.md) · [中文 HTML 手册](https://hsief.github.io/FMCW-simulator/tutorial/index.html) · [v1.0.0 发布页](https://github.com/Hsief/FMCW-simulator/releases/tag/v1.0.0)
 
 FMCW-Sim 用于生成可控的激光雷达测试数据，服务于里程计、建图和感知研究。当需要改变某一项测量条件，并用独立参考数据检查结果时，可使用本平台。例如，保持雷达轨迹和逐束发射时序不变，只改变一束光最先照到的表面，观察测距与径向速度如何变化。

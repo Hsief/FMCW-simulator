@@ -1,5 +1,9 @@
 # Can I use these data to validate my algorithm?
 
+[Documentation](../README.en.md) · [First experiments](../FIRST_EXPERIMENTS.md)
+
+Read the steps in order: verify one fixture first, audit your own native output next, and only then assess whether an algorithmic conclusion transfers. Each step supports a different claim.
+
 [中文实验结论](../DATA_VALIDITY.zh-CN.md) · [Frozen real-data protocol](PROTOCOL.md) · [Numerical checks on Windows](native-windows.json) · [Linux checks](https://github.com/Hsief/FMCW-simulator/actions/runs/49113122562)
 
 Use these checks in order. Each one answers a different question. A pass at one step does not certify the next.

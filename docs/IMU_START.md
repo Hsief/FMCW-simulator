@@ -1,5 +1,7 @@
 # Stationary initialization fixture
 
+**Use before running an inertial estimator.** Keep the stationary prefix and check the initial time interval and IMU count before replay. This fixture concerns initialization, not odometry accuracy after motion. See [FMCW-LIO inputs](FMCW_LIO_INPUT.md).
+
 Use [imu_start.csv](../cpp_core/cli/imu_start.csv) to test IMU initialization followed by six-degree-of-freedom motion. Follow the [native trajectory contract](NATIVE_TRAJECTORY.md). From the repository root run
 
 ```sh

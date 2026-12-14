@@ -1,5 +1,7 @@
 # P1 verification · 2026-12-11
 
+**Historical test record.** Read the date and build configuration before using a number from this page. For the commands appropriate to a new checkout use [Build and test](INTEGRATION.md#build-and-test).
+
 This report records the native P1 run against baseline `0ad94f5`. Use the [measurement contract](SPEC_CONTRACT.md) for the conventions and the [native build guide](../cpp_core/README.md) for commands. The results below apply to the listed historical test system.
 
 Linux x86-64, Intel Xeon Platinum 8573C, 9 OpenMP threads available, GCC 14.2.0,

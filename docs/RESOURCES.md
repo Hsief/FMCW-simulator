@@ -1,5 +1,7 @@
 # Geometry, texture and runtime notices
 
+**Before redistributing:** identify whether the file comes from code, a bundled model, or a separate data provider. Keep attribution and applicable licences with the copied files. [Redistribution notes](paper/REDISTRIBUTION.md) describe the scope of prior checks.
+
 The repository's [MIT license](../LICENSE) covers project code. The following asset notices travel with their respective content. The branch keeps the upstream files and their existing notices. No real-world scans or proprietary sensor calibration files have been added.
 
 | Resource | Source and terms | Use and limitations |

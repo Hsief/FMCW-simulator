@@ -1,5 +1,7 @@
 # Web hill meshes and native 6-DoF datasets
 
+**Input and check.** Save the exported site revision and pose sequence. Compare the same ray, time and first intersection after transfer, not only a screenshot. Use [the coordinate contract](SPEC_CONTRACT.md) for frame and unit conventions.
+
 The exporter reads the indexed LiDAR buffers registered by the browser's
 `loadModeledSite`. It verifies that these are the actual BVH buffers in the
 identity world transform. Each static site is one object with ID 1. Colours,

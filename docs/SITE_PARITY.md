@@ -1,5 +1,7 @@
 # T04 mesh transfer and per-ray verification
 
+**Expected check:** identify matched rays explicitly, separate hits and misses, and then compare distances and velocities on matched returns. The listed Windows result belongs to its fixed scene and revision.
+
 [site_parity.ts](../scripts/site_parity.ts) loads the actual `gallery_t04`
 site and verifies that its indexed coordinates and face array are the same
 buffers used by the web LiDAR BVH. It exports those buffers after BVH

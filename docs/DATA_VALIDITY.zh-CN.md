@@ -1,5 +1,7 @@
 # 拿 FMCW-Sim 验证自己的算法，哪些结果可信？
 
+**先确定验证对象。** 模型核验、仿真算法对比和实测外推是不同工作。用[入门实验](FIRST_EXPERIMENTS.zh-CN.md)确认序列和评价字段，再用本文判断证据能支持哪一级结论。
+
 **当前可用于检查算法实现、验证物理约束、制造已知干扰和寻找失败条件。仅在仿真中得到的改进，暂不能用于预测真实设备上的改进幅度。** 下面的实测对照说明了这个限制。原生仿真器按设定正确生成数据，以及这些设定足以代表某种真实工况，是两个需要分别检验的问题。
 
 [手算样本及复现方法](reliability/README.md) · [验算程序](../validation/verify.py) · [仅观测输入](../validation/BLIND.md) · [先行冻结的协议](https://github.com/Hsief/FMCW-simulator/blob/fb08bda8f9f4ce4382790d82e7c4879fca773ded/docs/reliability/PROTOCOL.md) · [自动化验证](https://github.com/Hsief/FMCW-simulator/actions/runs/49113122562)

@@ -1,5 +1,7 @@
 # External LiDAR odometry on native 6-DoF sequences
 
+**Reading order:** check the input filenames and pose origin before rerunning; compare the estimated trajectory and valid output interval before looking at error summaries. For current installation use the [published adapters](../integrations/README.md); the results below belong to the stated native sequences.
+
 These baselines consume the measured range cloud, including the instantaneous XYZ and nominal per-ray acquisition offsets from `tof.csv`. They establish whether a dataset can drive geometric odometry. None uses Doppler, inertial fusion, loop closure or global correction. Performance here cannot establish a benefit of FMCW over ToF.
 
 ## Reproduction

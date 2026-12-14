@@ -1,5 +1,7 @@
 # Build, validate and extend FMCW-Sim
 
+**Choose a runtime first.** Build the web application for interactive use, the C++ tools for native generation, or the Python bridge for local replay. For packaged binaries start at [the release notes](RELEASE-v1.0.0.md); for external dependencies use [the pinned integrations](../integrations/README.md).
+
 ## Runtime boundary
 
 The Vite entry point is `src/main.tsx`. The React workbench calls the existing TypeScript scanner and the Rapier world. Physics controls are integrated at a nominal 120 Hz, with one fixed-step accumulator derived from the rounded absolute scan boundary. The C++ library evaluates a continuous body trajectory at each emission. The Python tools estimate using observation files, then join references for evaluation. All three paths work without a GPU. WebGL and the software fallback differ visually.

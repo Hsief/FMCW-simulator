@@ -1,5 +1,7 @@
 # FMCW-Sim native measurement contract · P0/P1 v1
 
+**Use this for the native generator.** Check transform direction, point and IMU time, and Doppler sign before consuming generated files. The browser/bridge wire format is documented [separately](api-reference.md); do not infer its clock layout from this contract.
+
 This document defines the public semantics of `cpp_core/`. The initial contract was checked against browser baseline `0ad94f58c4c1cb66a24b14cb090a234593647ce2`. A change to a frame, sign, clock, or storage layout requires a new contract version and updated verification cases.
 
 ## P0 repository audit

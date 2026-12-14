@@ -1,5 +1,9 @@
 # User Guide
 
+[Documentation](README.en.md) · [Three first experiments](FIRST_EXPERIMENTS.md) · [Illustrated manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html)
+
+Start with the mode matching your input. A replay uses existing observations, a rescan generates new ones, and a reference added later is for evaluation. The [data guide](datasets.md) explains how to save and transfer recordings.
+
 Use **Play** to drive through a scene and record a sequence. Use **Research** to configure scanning, replay recordings and evaluate algorithms. This page explains the research modes and in-browser methods. The [illustrated manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) covers the controls.
 
 ## Experiment Modes (Modes A–E)

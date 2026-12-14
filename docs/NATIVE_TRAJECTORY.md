@@ -1,5 +1,7 @@
 # Native six-degree-of-freedom data generation
 
+**Inputs and expected output.** Select a built-in path or supply ordered pose knots and explicitly record their coordinate and time conventions. Verify the output interval, reference poses and point times before providing the generated observations to an estimator. See [the experiment kit](RESEARCH_KIT.md).
+
 The `fmcw_dataset` executable accepts measured or designed **body poses** on a nonuniform time grid. It evaluates the pose and its derivatives at each emission and IMU tick. Every command below expects a new output directory. Run from the repository root with a C++17 compiler, Eigen 3.4 and CMake.
 
 ```sh

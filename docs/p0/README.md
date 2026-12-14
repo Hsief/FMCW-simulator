@@ -1,5 +1,7 @@
 # Reproducing the recorded-ray experiments
 
+Start with the included public comparison to inspect procedure and results. A fresh run from recorded rays requires the separately obtained provider input; retain the original provenance and licence constraints.
+
 [中文解释与数据表](RESULTS.zh-CN.md) · [Original protocol](../reliability/P0.zh-CN.md) · [Follow-up protocol](../reliability/P0b.md)
 
 ## Public comparison

@@ -1,5 +1,7 @@
 # Inject a measured residual pattern into an ideal native sequence
 
+**Input boundary.** The procedure expects a locally prepared, authorized recorded-residual library. Verify the partition, frame and sign convention first. Keep measured fragments out of published synthetic datasets. See [recorded input preparation](REAL_INPUT.md).
+
 Use this **private stress test** to ask whether the location of large Doppler errors affects an estimator. It changes just the last field of selected native FMCW returns. A paired run reassigns the same added residuals within each scan. The scorer can then distinguish the effect of angular placement from the effect of how many extreme values occurred.
 
 The donors include all 614,400 valid sampled returns from two Boreas-RT windows. Their discrepancy from a static-scene prediction can contain target motion, time misalignment, reference errors and sensor effects. A moving vehicle in a donor can produce a large Doppler discrepancy on a static wall in the recipient. There is no corresponding vehicle or occlusion in that synthetic scene. Never use this stress test to certify hardware noise, physical target motion, material response or transfer accuracy.

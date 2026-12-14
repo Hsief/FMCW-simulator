@@ -1,5 +1,7 @@
 # 科研工作台：录制、回放与原生试验
 
+**操作入口。** 请先按[短序列示例](FIRST_EXPERIMENTS.zh-CN.md)完成一次录制和重新导入。本页继续说明工作台如何与原生扫描表、命令行与评价流程交换数据。
+
 ## 快速试跑山路
 
 从[云岭发卡弯](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1)或[松溪丘陵](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&cruise=1)进入自动驾驶。按 WASD 接管，C 换视角。点击右下方高程图或峰顶、谷底按钮跳转。跳转将重置轨迹和巡航，采集时禁用。详见[山路实验与数据来源](HILL_ROUTES.md)。

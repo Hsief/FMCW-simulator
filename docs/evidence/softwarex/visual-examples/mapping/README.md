@@ -1,5 +1,7 @@
 # Urban point cloud mapping with Doppler odometry
 
+This is the original mapping example and its reproduction record. For the velocity-coloured variant of the same result, see [mapping-doppler](../mapping-doppler/README.md).
+
 ![Single scan and estimated map](preview.png)
 
 This is a run of the TypeScript sensor engine and the built-in [Doppler-Vel estimator](https://github.com/Hsief/FMCW-simulator/blob/d89cdc094796e3dd9cc7d5b975b7f3909c1aa12f/src/core/slam/algorithms.ts#L777-L863). It is independent of the external FMCW-LIO replay.

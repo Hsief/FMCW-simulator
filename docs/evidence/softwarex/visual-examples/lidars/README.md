@@ -1,5 +1,7 @@
 # Five simulated LiDAR profiles in a moving street scene
 
+Use this example to compare the shape and colouring of the scans, not to rank hardware or estimators. The [scan guide](../../../../scan-patterns.md) explains which configuration controls are relevant.
+
 ![A vehicle and pedestrian observed with five LiDAR profiles](MultiLiDAR-EN.jpg)
 
 The simulator starts each acquisition from the same platform state and moving objects in the Bistro exterior scene. The archived browser capture uses frame 12 at 1.200 s. The optical centre moves at 3.506 m/s. Each profile advances motion at its own firing times. This is a matched rescan, not a simultaneous array of five sensors.

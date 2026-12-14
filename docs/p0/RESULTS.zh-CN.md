@@ -1,5 +1,7 @@
 # FMCW-Sim · 物理验证与实测对照
 
+以下为固定实验输入的结果记录。先核对适用范围；如需在当前版本复查指定一束光，可运行[六束光算例](../reliability/README.md)。
+
 研究者可以固定同一条轨迹、同一批激光发射时刻和同一批误差值，分别改变遮挡关系、扫频信号或误差的空间分布，再用同一算法独立评分。
 
 [原生代码快照](https://github.com/Hsief/FMCW-simulator/tree/a4d77ded012bc49e3846a3e385d9e2322dbfecc1) · [第一轮试验协议](https://github.com/Hsief/FMCW-simulator/blob/7c7936cc930b85d8a440723570dae6c7ca89c698/docs/reliability/P0.zh-CN.md) · [第二轮试验协议](https://github.com/Hsief/FMCW-simulator/blob/c6ee131a6446614cdbbca96cc6735f3467d92183/docs/reliability/P0b.md) · [复现说明](README.md)

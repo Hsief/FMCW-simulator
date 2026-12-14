@@ -1,5 +1,7 @@
 # Native validation on Windows x64
 
+**Historical validation record.** These Windows runs establish behaviour for the stated build, seeds and sequences. For a new run, use [the Windows instructions](WINDOWS.md) and preserve the new report rather than substituting these outputs.
+
 This report describes executable runs with MSVC 19.44, CMake Release, Python
 3.12.7, NumPy 1.26.4 and SciPy 1.13.1. These are synthetic regression cases
 on a fixed-heading trajectory. Each estimator starts at the true origin

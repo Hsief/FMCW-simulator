@@ -1,5 +1,7 @@
 # Urban point cloud mapping, coloured by Doppler
 
+Start with [the built-in mapping exercise](../../../../FIRST_EXPERIMENTS.md). This example shows measured signed Doppler and an estimated map; point colouring is not a trajectory or detector score.
+
 ![A single scan and an accumulated map coloured by signed radial velocity](preview.jpg)
 
 This figure rerenders the [same Doppler-Vel urban replay](../mapping/README.md). The single scan, accumulated point coordinates and estimated poses are byte identical to the elevation coloured version. The replay now retains the original signed radial velocity for each point alongside its coordinates.

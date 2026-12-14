@@ -1,5 +1,7 @@
 # Level 1 native observations
 
+**Before comparing runs:** save the model configuration, seed and declared units. Compare the ideal model and the statistical observation categories separately; their error parameters are not a calibration for a commercial instrument. See [the native contract](SPEC_CONTRACT.md).
+
 The [Level 0 contract](SPEC_CONTRACT.md) still governs clocks, geometry,
 coordinate frames, Doppler sign and the two native point layouts. The optional
 post-detection stage in [measurement.hpp](../cpp_core/include/fmcwsim/measurement.hpp)

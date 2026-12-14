@@ -2,6 +2,8 @@
 
 [中文文档](README.md) · [Open the simulator](https://hsief.github.io/FMCW-simulator/) · [English user manual](https://hsief.github.io/FMCW-simulator/tutorial/en/index.html) · [Chinese user manual](https://hsief.github.io/FMCW-simulator/tutorial/index.html)
 
+**Start here:** Follow [three first experiments](FIRST_EXPERIMENTS.md) to record and replay, run built-in odometry, and check car and pedestrian return identities. The [documentation catalog](CATALOG.md) describes every guide and historical record.
+
 ## Find a guide by task
 
 | Task | Guide |

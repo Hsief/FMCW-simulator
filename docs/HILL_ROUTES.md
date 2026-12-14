@@ -1,5 +1,7 @@
 # 山地环线与激光验证 | Mountain circuits
 
+**使用前：** 本页记录指定山地环线及其测量实例。若改用其他载体、轨迹、传感器或渲染设置，单独记录这些条件；原跑测结果不直接沿用。[科研实验流程](EXPERIMENT_WORKFLOW.zh-CN.md)说明如何另存原始观测。
+
 [云岭自动驾驶](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&cruise=1) · [落石防护廊入口](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&fraction=0.696&cruise=1) · [松溪自动驾驶](https://hsief.github.io/FMCW-simulator/?scene=ridge_loop&cruise=1) · [无人机沿线飞行](https://hsief.github.io/FMCW-simulator/?scene=alpine_pass&carrier=uav&cruise=1)
 
 ![两条环线的平面形状与高程剖面，白点为起点](media/hills.svg)
