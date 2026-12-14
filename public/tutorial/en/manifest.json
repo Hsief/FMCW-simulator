@@ -10,7 +10,7 @@
       "sections": 4,
       "tables": 1,
       "codeBlocks": 0,
-      "sourceSha256": "2cdf51229248366722c4c2ea20a3705fc95804496bd5502eb21d59e727bfbdb7"
+      "sourceSha256": "cfd2ac61c84a0cefeb466adace7fa1d06de82735295e49863eb70036f3ec6c42"
     },
     {
       "id": "ch-install",
@@ -28,7 +28,7 @@
       "sections": 7,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "76af65b76ff82b794806eab7d47f73eebe179d9bee0303fcd8ed3d656d9642db"
+      "sourceSha256": "76f15b4172ccb58c8a83e7ad7832f78556e68a5b9ae75e251802c7a06ffe3a58"
     },
     {
       "id": "ch-research",
@@ -37,7 +37,7 @@
       "sections": 7,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "4fedfbdee26f4e287d829d4faaba9e262e3d770bea51693a5e8a66b355decd3c"
+      "sourceSha256": "8b63d688e08d4962a8aa581a80e9a8248eb31a25f46fa84245b2aeea838bb5e3"
     },
     {
       "id": "ch-world",
@@ -55,7 +55,7 @@
       "sections": 10,
       "tables": 6,
       "codeBlocks": 1,
-      "sourceSha256": "ef3cd006375d7dd1a1a0c07a65d5e42264ca4a0b26b65a53f2ffdde7c756de02"
+      "sourceSha256": "dcfd29ef518c693f3fe8776a69ad7fcd6eff02015c36d7533cef91815680cbf0"
     },
     {
       "id": "ch-parameters",
@@ -73,7 +73,7 @@
       "sections": 9,
       "tables": 3,
       "codeBlocks": 0,
-      "sourceSha256": "ca1dfe0a4ff0a654b51db1bc240fcc3674a1649dfe23d475d11d289abb161256"
+      "sourceSha256": "fe4d53a3e797db56f348c5aff25ccbd94e9fb4506997e67ca592f328429bf7b0"
     },
     {
       "id": "ch-datasets",
@@ -82,7 +82,7 @@
       "sections": 6,
       "tables": 3,
       "codeBlocks": 0,
-      "sourceSha256": "34cd485ff336bbb677499b09a6e2e917b92f766d008336c5c014e575ce092423"
+      "sourceSha256": "98a3c6cf49d8f62384edd0048e4cd277e016338a6524b9161011c3de0422d6f8"
     },
     {
       "id": "ch-algorithms",
@@ -91,7 +91,7 @@
       "sections": 8,
       "tables": 3,
       "codeBlocks": 12,
-      "sourceSha256": "aeac49a804fe7f251d61b26cca9ff77dc873d1fdb0f83697a440d63286ae4e30"
+      "sourceSha256": "2602e5264f5705c0d0a2e5b926bec2ba1d8f42a69d2836683ad8ada63ddefcaa"
     },
     {
       "id": "ch-evaluation",
@@ -100,7 +100,7 @@
       "sections": 14,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "f4287f411a4de9359b6e775715678965eb13b7de8d46e5845f386b5a26182040"
+      "sourceSha256": "b0fcc2ca50a89cae49993ed0ea008163b538b050a7ae9f5454ad45c94703199d"
     },
     {
       "id": "ch-export",
@@ -165,6 +165,46 @@
       "file": "images/driving-recording.jpg",
       "bytes": 241364,
       "sha256": "7876ae8c401004f0e3d17d96000f40fb9dfc7980cfd2506821006c39cedc0b1f"
+    },
+    {
+      "file": "images/en-bridge-runner.jpg",
+      "bytes": 151105,
+      "sha256": "160ddb38cd2c90b373b21c313658ca55ff0d37368083813cafd9ad59649e9d19"
+    },
+    {
+      "file": "images/en-dataset-center.jpg",
+      "bytes": 162776,
+      "sha256": "b0fa9f102f78c73db62a68276f1e55e9170799973a5c079e2325f0bf2114bb8e"
+    },
+    {
+      "file": "images/en-driving-recording.jpg",
+      "bytes": 173691,
+      "sha256": "6424e5d4a2b9d684c27e3b03a162722e1798220d612b6a30725e1423d298b7cd"
+    },
+    {
+      "file": "images/en-experiment-center.jpg",
+      "bytes": 98862,
+      "sha256": "20112d2750a6fbe0f936b22d7a05b5ced96a255e4aa58ba6c2284fdeaea6a3aa"
+    },
+    {
+      "file": "images/en-research-workbench.jpg",
+      "bytes": 187589,
+      "sha256": "c0e90b7a84230a22ddb0c9fb3d4937c64cf96ca48a3e1aab068c607d7c06e435"
+    },
+    {
+      "file": "images/en-save-recording.jpg",
+      "bytes": 181489,
+      "sha256": "2f53e56340d441df7e21b69d6d82e20653fbf0e0432d4ab896c00f17bf9e9641"
+    },
+    {
+      "file": "images/en-sensor-designer.jpg",
+      "bytes": 155436,
+      "sha256": "439215a67bfa50208e931e60f6ea419f2ace00eb88ac877c8dc06ddfc18e91b3"
+    },
+    {
+      "file": "images/en-upstream-algorithms.jpg",
+      "bytes": 172084,
+      "sha256": "c5e6742e2d1162971d1b2520ff45c5ad86d5445d57f0c9f5672bccfb770ed396"
     },
     {
       "file": "images/experiment-center.jpg",

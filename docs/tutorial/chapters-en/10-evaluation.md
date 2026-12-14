@@ -1,6 +1,6 @@
 # Evaluation Metrics and Batch Experiments
 
-<figure class="screenshot"><button type="button" aria-label="Enlarge: Experiment evaluation: six templates, scene, seed, frame count, alignment protocol, and built-in algorithm selection. A template title does not establish an improvement in performance."><img src="images/experiment-center.jpg" alt="Experiment evaluation: six templates, scene, seed, frame count, alignment protocol, and built-in algorithm selection. A template title does not establish an improvement in performance." loading="lazy" width="1363" height="936"></button><figcaption>Experiment evaluation: six templates, scene, seed, frame count, alignment protocol, and built-in algorithm selection. A template title does not establish an improvement in performance.</figcaption></figure>
+<figure class="screenshot"><button type="button" aria-label="Enlarge: English Benchmarks view. Verify the template, scene, seed, number of frames, alignment and selected methods before running the comparison."><img src="images/en-experiment-center.jpg" alt="English Benchmarks view. Verify the template, scene, seed, number of frames, alignment and selected methods before running the comparison." loading="lazy" width="1363" height="936"></button><figcaption>English Benchmarks view. Verify the template, scene, seed, number of frames, alignment and selected methods before running the comparison.</figcaption></figure>
 ## 7. Real-time Evaluation: Definitions and Applicability
 
 ### 7.1 Ground-truth Quality and the Statistical Window

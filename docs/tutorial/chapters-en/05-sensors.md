@@ -1,6 +1,6 @@
 # Sensor and Scan Design
 
-<figure class="screenshot"><button type="button" aria-label="Enlarge: Sensor designer: scan geometry and sampling timing above, an independent single-echo signal experiment below. Preview colors encode time, not Doppler."><img src="images/sensor-designer.jpg" alt="Sensor designer: scan geometry and sampling timing above, an independent single-echo signal experiment below. Preview colors encode time, not Doppler." loading="lazy" width="1363" height="936"></button><figcaption>Sensor designer: scan geometry and sampling timing above, an independent single-echo signal experiment below. Preview colors encode time, not Doppler.</figcaption></figure>
+<figure class="screenshot"><button type="button" aria-label="Enlarge: English sensor designer. The scan sequence preview and single-echo signal workbench are separate panels. The scan preview colours encode firing time."><img src="images/en-sensor-designer.jpg" alt="English sensor designer. The scan sequence preview and single-echo signal workbench are separate panels. The scan preview colours encode firing time." loading="lazy" width="1363" height="936"></button><figcaption>English sensor designer. The scan sequence preview and single-echo signal workbench are separate panels. The scan preview colours encode firing time.</figcaption></figure>
 ## 3. LiDAR Sensor Designer
 
 ### 3.1 Standard Procedure and Default Sensor

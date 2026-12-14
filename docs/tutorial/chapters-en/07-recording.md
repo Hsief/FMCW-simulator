@@ -1,7 +1,7 @@
 # Recording, Saving, and Recovery
 
 
-<figure class="screenshot"><button type="button" aria-label="Enlarge: Save menu after recording stops, with 17 frames and 30,675 points. Complete-sequence, single-frame, map, trajectory, and project-snapshot exports are separate."><img src="images/save-recording.jpg" alt="Save menu after recording stops, with 17 frames and 30,675 points. Complete-sequence, single-frame, map, trajectory, and project-snapshot exports are separate." loading="lazy" width="1363" height="936"></button><figcaption>Save menu after recording: 17 frames and 30,675 points. Complete-sequence, single-frame, map, trajectory, and project-snapshot exports are separate.</figcaption></figure>
+<figure class="screenshot"><button type="button" aria-label="Enlarge: English Save panel after recording. Select Save Full 4D Sequence to retain the sequence; single-scan, map, trajectory and project exports are separate."><img src="images/en-save-recording.jpg" alt="English Save panel after recording. Select Save Full 4D Sequence to retain the sequence; single-scan, map, trajectory and project exports are separate." loading="lazy" width="1363" height="936"></button><figcaption>English Save panel after recording. Select Save Full 4D Sequence to retain the sequence; single-scan, map, trajectory and project exports are separate.</figcaption></figure>
 ## 5. Recording, Saving, Recovery, and Project Sharing
 
 ### 5.1 Complete Recording Lifecycle

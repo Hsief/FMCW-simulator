@@ -1,7 +1,7 @@
 # Data Import and Modes A–D
 
 
-<figure class="screenshot"><button type="button" aria-label="Enlarge: Dataset Center. After selecting a complete archive, verify frame count, point count, Doppler, IMU, and reference quality before starting a mode."><img src="images/dataset-center.jpg" alt="Dataset Center. After selecting a complete archive, verify frame count, point count, Doppler, IMU, and reference quality before starting a mode." loading="lazy" width="1363" height="936"></button><figcaption>Dataset Center: verify frame count, point count, Doppler, IMU, and reference quality for the selected complete archive before starting a mode.</figcaption></figure>
+<figure class="screenshot"><button type="button" aria-label="Enlarge: English Dataset Center with a locally recorded archive selected. Check frame and point counts, Doppler, IMU and reference quality before starting a mode."><img src="images/en-dataset-center.jpg" alt="English Dataset Center with a locally recorded archive selected. Check frame and point counts, Doppler, IMU and reference quality before starting a mode." loading="lazy" width="1363" height="936"></button><figcaption>English Dataset Center with a locally recorded archive selected. Check frame and point counts, Doppler, IMU and reference quality before starting a mode.</figcaption></figure>
 ## 6. Data Import, Field Mapping, Perturbation, and Reconstruction
 
 ### 6.1 Selecting the Correct Import File

@@ -1,7 +1,7 @@
 # Open-source algorithms and custom integration
 
 
-<figure class="screenshot"><button type="button" aria-label="Enlarge: Integrated upstream entries in Algorithm Hub, with distinct execution methods for browser reference algorithms, NDJSON upstream backends and offline ROS methods."><img src="images/upstream-algorithms.jpg" alt="Integrated upstream entries in Algorithm Hub, with distinct execution methods for browser reference algorithms, NDJSON upstream backends and offline ROS methods." loading="lazy" width="1363" height="936"></button><figcaption>Algorithm Hub entries distinguish browser reference algorithms, NDJSON upstream backends and offline ROS methods.</figcaption></figure>
+<figure class="screenshot"><button type="button" aria-label="Enlarge: English Algorithm Hub. Browser references, local NDJSON integrations and offline ROS replay have separate execution routes."><img src="images/en-upstream-algorithms.jpg" alt="English Algorithm Hub. Browser references, local NDJSON integrations and offline ROS replay have separate execution routes." loading="lazy" width="1363" height="936"></button><figcaption>English Algorithm Hub. Browser references, local NDJSON integrations and offline ROS replay have separate execution routes.</figcaption></figure>
 ## 8. Running three open-source FMCW LiDAR implementations
 
 ### 8.1 Execution path selection: browser bridge or offline files
@@ -228,7 +228,7 @@ This is the column order of each point array. Missing uncertainty is null, and n
 The identity pose above illustrates the format only and is not a fabricated result to return on failure. `velocityBody` and `inlierRatio` are optional; finite pose values, unit quaternions and ratio bounds are checked. Return `{"ok":false,"error":"具体原因"}` on failure, specifying the actual reason. A worker producing files must finish writing the map and manifest after receiving `shutdown`, then reply `{"ok":true}`. Maps and covariance are not returned to the browser through the current trajectory protocol.
 
 
-<figure class="screenshot"><button type="button" aria-label="Enlarge: Doppler-ICP bridge interface with the complete dataset, actual command, per-run JSON parameters, local file outputs and trajectory import. The run button is disabled without a service connection."><img src="images/bridge-runner.jpg" alt="Doppler-ICP bridge interface with the complete dataset, actual command, per-run JSON parameters, local file outputs and trajectory import. The run button is disabled without a service connection." loading="lazy" width="1363" height="936"></button><figcaption>Doppler-ICP bridge: complete dataset, executable command, run parameters, local outputs and trajectory import. Execution requires a service connection.</figcaption></figure>
+<figure class="screenshot"><button type="button" aria-label="Enlarge: English external replay and export view. Select a complete sequence and a compatible adapter. Local service connection and offline estimation are separate workflows."><img src="images/en-bridge-runner.jpg" alt="English external replay and export view. Select a complete sequence and a compatible adapter. Local service connection and offline estimation are separate workflows." loading="lazy" width="1363" height="936"></button><figcaption>English external replay and export view. Select a complete sequence and a compatible adapter. Local service connection and offline estimation are separate workflows.</figcaption></figure>
 
 
 
