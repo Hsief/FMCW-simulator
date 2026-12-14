@@ -297,11 +297,6 @@ build/p1/main_smoke --threads max
 <td>Open/close <strong>Quick actions (快速操作)</strong></td>
 <td>Opening pauses automatically; click <strong>Run (运行)</strong> after closing to continue</td>
 </tr>
-<tr>
-<td><code>Shift</code></td>
-<td>No separate acceleration function</td>
-<td>The current driving input handler does not read Shift; the boost described by older documentation is not implemented</td>
-</tr>
 </tbody>
 </table>
 <p>Driving shortcuts are suppressed while focus is in an input, text area, select control, editable text, or an open dialog. Holding Alt/Ctrl/Meta also prevents the keys from becoming driving inputs. Losing window focus or hiding the tab clears key states to prevent a stale throttle input when returning.</p>
@@ -385,7 +380,7 @@ build/p1/main_smoke --threads max
 </tr>
 </tbody>
 </table>
-<p>The speed card shows the magnitude of 3D velocity in km/h and m/s, optical-center height Z, and current return count. The 24-bin <code>DOPPLER SPECTRUM</code> is a histogram over ±18 m/s. It differs from the point-cloud legend's fixed ±6 m/s color range; these are separate display ranges. <code>WEBGPU Ready (Reserved)</code> indicates reserved capability and does not mean that scanning is currently computed on the GPU.</p>
+<p>The speed card shows the magnitude of 3D velocity in km/h and m/s, optical-center height Z, and current return count. The 24-bin <code>DOPPLER SPECTRUM</code> is a histogram over ±18 m/s. It differs from the point-cloud legend's fixed ±6 m/s color range; these are separate display ranges.</p>
 <figure class="screenshot"><button type="button" aria-label="Enlarge: English Play mode during a live recording. The Stop control shows the recording frame count; the speed readout and radial-velocity legend support motion verification."><img src="../images/en-driving-recording.jpg" alt="English Play mode during a live recording. The Stop control shows the recording frame count; the speed readout and radial-velocity legend support motion verification." loading="lazy" width="1363" height="936"></button><figcaption>English Play mode during a live recording. The Stop control shows the recording frame count; the speed readout and radial-velocity legend support motion verification.</figcaption></figure>
 <h2 id="ch-start-s2">Automatic Cruising, Mountain Routes, and Challenges</h2>
 <h3 id="ch-start-s2-1">Custom Routes: Waypoints, Speed, and Cruise</h3>
@@ -1035,7 +1030,7 @@ build/p1/main_smoke --threads max
 </tbody>
 </table>
 <p><code>chunkSizeM</code> and density also exist in model configuration, but the current World page primarily displays chunk side length and has no independent density slider. HTML input limits constrain interactive entry; arbitrary values inserted by manually editing JSON are not thereby validated configurations.</p>
-<p>The backend menu lists <strong>local Three.js PBR + Rapier3D physics, custom GLTF/GLB/OBJ asset worlds, real-point-cloud Surfel reconstructed worlds, CARLA / Unreal Engine external simulation bridge, and NVIDIA Isaac Sim / Omniverse bridge</strong>. In the current application, this menu primarily stores the backend choice and display status. The supplied bridge server implements algorithm NDJSON replay and has no CARLA/Isaac world-stream interface. Selecting an external entry or obtaining a healthy algorithm bridge response does not establish a connection to a CARLA/Isaac world. OpenStreetMap/OpenDRIVE/DEM online tile entry points are also reserved rather than available download controls.</p>
+<p>The world uses local Three.js PBR rendering with Rapier3D physics. Build scenes with imported GLTF/GLB/OBJ assets or with surfels reconstructed from point clouds. The local NDJSON bridge replays observations through external algorithms; it does not supply scene geometry.</p>
 <h3 id="ch-world-s1-4">Scene Editing Entry Point</h3>
 <p>To add, import, select, or modify custom objects, follow the complete procedure in <a href="#ch-advanced">Projects and Scene Editing</a>.</p>
 <h3 id="ch-world-s1-5">Time of Day, Weather, and Render Quality</h3>
@@ -2466,7 +2461,7 @@ docker run --rm --network none \
 <li>An example command is <code>python3 bridge/my_adapter.py</code>; the default working directory is <code>.</code>. Pipes <code>|</code>, separators <code>;</code>, <code>&amp;&amp;</code> and redirection strings are prohibited; the bridge starts an argv command with <code>shell=False</code>.</li>
 <li>Select <strong>保存并注册 (Save and register)</strong>. With a bridge connection, select <strong>推送注册 (Push registration)</strong> on the card. Then select <strong>选中并打开数据集运行 (Select and open dataset runner)</strong> and run a complete archive.</li>
 </ol>
-<p>Custom plugins default to <code>usesDoppler=true</code>, <code>usesImu=false</code> and parameters <code>{}</code>. Declare the actual input requirements; do not deselect required fields to bypass validation. Algorithm name and NDJSON command are mandatory, and hyperparameters must be a valid JSON object. The short name may be empty, in which case the first 14 characters of the algorithm name are used. FAST-LIO2/KISS-ICP entries do not yet provide actual adapters; the C++ example is a binary decoder, and the ROS2 example is a reader skeleton. These cannot be used as already connected algorithms.</p>
+<p>Custom plugins default to <code>usesDoppler=true</code>, <code>usesImu=false</code> and parameters <code>{}</code>. Declare the actual input requirements; do not deselect required fields to bypass validation. Algorithm name and NDJSON command are mandatory, and hyperparameters must be a valid JSON object. The short name may be empty, in which case the first 14 characters of the algorithm name are used. Bundled upstream integrations are Doppler-ICP, Dynamic-ICP, and offline FMCW-LIO. A custom entry requires an executable adapter supplied by its operator.</p>
 <p><strong>NDJSON protocol v2</strong>: stdin/stdout carry one JSON object per line; flush each reply and write logs to stderr.</p>
 <pre><code class="language-json">{&quot;cmd&quot;:&quot;init&quot;,&quot;protocolVersion&quot;:2,&quot;calibration&quot;:{},&quot;parameters&quot;:{}}
 </code></pre>
@@ -3293,11 +3288,6 @@ python3 research/kit.py run run01 scores01 --ablation
 <td>That all ray computation runs on a GPU or in a Worker</td>
 </tr>
 <tr>
-<td>WEBGPU COMPUTE Ready (Reserved)</td>
-<td>Browser-capability detection and reserved status</td>
-<td>That WebGPU LiDAR computation is enabled</td>
-</tr>
-<tr>
 <td>HDRI / PBR Maps / glTF Models Loaded</td>
 <td>Counts of corresponding assets loaded by the resource manager</td>
 <td>The total scene-asset count, a license inventory or complete provenance verification</td>
@@ -3713,7 +3703,7 @@ python3 research/kit.py run run01 scores01 --ablation
 </tr>
 <tr>
 <td>Map error displays 未计算 (Not computed)</td>
-<td>Independent map-geometry scoring is not implemented; another start action will not enable it.</td>
+<td>Use the trajectory metrics for the current evaluation. Treat an empty map-error cell as N/A, not as zero.</td>
 </tr>
 <tr>
 <td>RPE 10m/50m is N/A</td>

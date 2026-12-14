@@ -203,7 +203,7 @@ python3 integrations/run_fmcw_lio.py --postprocess-only \
 4. 命令示例 `python3 bridge/my_adapter.py`，工作目录默认 `.`。不能使用 `|`、`;`、`&&`、重定向串；桥接按 argv 且 `shell=False` 启动。
 5. 点 **保存并注册**，有桥接连接时可点卡片 **推送注册**。再点 **选中并打开数据集运行**，使用完整归档运行。
 
-自定义插件默认 `usesDoppler=true`、`usesImu=false`、参数 `{}`；按实际输入需求声明，不得为了绕过校验而取消必需字段。算法名称与 NDJSON 命令必填，超参数必须是有效 JSON 对象。短名称可留空，届时使用算法名称的前 14 个字符。FAST-LIO2/KISS-ICP 条目尚未提供真实适配，C++ 示例是二进制解码器，ROS2 示例是 reader skeleton；它们不能当作已接通算法使用。
+自定义插件默认 `usesDoppler=true`、`usesImu=false`、参数 `{}`；按实际输入需求声明，不得为了绕过校验而取消必需字段。算法名称与 NDJSON 命令必填，超参数必须是有效 JSON 对象。短名称可留空，届时使用算法名称的前 14 个字符。随软件提供的上游接入为 Doppler-ICP、Dynamic-ICP 与离线 FMCW-LIO。自定义条目应使用操作者提供的可执行适配器。
 
 **NDJSON 协议 v2**：stdin/stdout 每行一个 JSON，每次回复 flush；日志写 stderr。
 

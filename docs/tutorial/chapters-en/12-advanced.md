@@ -177,7 +177,6 @@ Select FPS/PERF at the top right of the driving interface to expand 实时性能
 | PHYSICS (CCD) 120 Hz | Nominal frequency of the physics solver's fixed timestep | That 120 updates/s are being achieved in wall-clock time |
 | LIDAR SCAN, SLAM SOLVER | Configured scan rate and most recent computation duration | Long-duration benchmark results or guaranteed sustained throughput |
 | Worker / BVH | Analysis-worker status and mesh-cache count | That all ray computation runs on a GPU or in a Worker |
-| WEBGPU COMPUTE Ready (Reserved) | Browser-capability detection and reserved status | That WebGPU LiDAR computation is enabled |
 | HDRI / PBR Maps / glTF Models Loaded | Counts of corresponding assets loaded by the resource manager | The total scene-asset count, a license inventory or complete provenance verification |
 | JS Heap | JS heap usage when supported by the browser | Total GPU memory or whole-computer memory use |
 

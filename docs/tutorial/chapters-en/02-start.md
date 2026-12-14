@@ -29,7 +29,6 @@ This procedure records sensor observations and simulation reference states from 
 | `R` | Reset the carrier to the scene's default spawn | Clears collision count and stops route cruising; disabled during recording. It does not return to the most recently selected teleport location |
 | `Esc` | Exit driving within Research mode | Also pauses simulation; in Play mode this key does not exit the application |
 | `Alt+K` | Open/close **Quick actions (快速操作)** | Opening pauses automatically; click **Run (运行)** after closing to continue |
-| `Shift` | No separate acceleration function | The current driving input handler does not read Shift; the boost described by older documentation is not implemented |
 
 Driving shortcuts are suppressed while focus is in an input, text area, select control, editable text, or an open dialog. Holding Alt/Ctrl/Meta also prevents the keys from becoming driving inputs. Losing window focus or hiding the tab clears key states to prevent a stale throttle input when returning.
 
@@ -57,7 +56,7 @@ The HTML5 gamepad interface uses the first available device: the left stick's ho
 | Bottom **Reset (重置)** | Performs the carrier reset corresponding to `R` |
 | Bottom **Points / Mapping / Rays / Doppler / Colliders (点云 / 建图 / 射线 / 多普勒 / 碰撞体)** | Toggles live points, the accumulated map, scan rays, Doppler vectors, and the physics collision-debug layer |
 
-The speed card shows the magnitude of 3D velocity in km/h and m/s, optical-center height Z, and current return count. The 24-bin `DOPPLER SPECTRUM` is a histogram over ±18 m/s. It differs from the point-cloud legend's fixed ±6 m/s color range; these are separate display ranges. `WEBGPU Ready (Reserved)` indicates reserved capability and does not mean that scanning is currently computed on the GPU.
+The speed card shows the magnitude of 3D velocity in km/h and m/s, optical-center height Z, and current return count. The 24-bin `DOPPLER SPECTRUM` is a histogram over ±18 m/s. It differs from the point-cloud legend's fixed ±6 m/s color range; these are separate display ranges.
 
 
 <figure class="screenshot"><button type="button" aria-label="Enlarge: English Play mode during a live recording. The Stop control shows the recording frame count; the speed readout and radial-velocity legend support motion verification."><img src="images/en-driving-recording.jpg" alt="English Play mode during a live recording. The Stop control shows the recording frame count; the speed readout and radial-velocity legend support motion verification." loading="lazy" width="1363" height="936"></button><figcaption>English Play mode during a live recording. The Stop control shows the recording frame count; the speed readout and radial-velocity legend support motion verification.</figcaption></figure>

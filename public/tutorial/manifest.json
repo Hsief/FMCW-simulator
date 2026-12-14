@@ -28,7 +28,7 @@
       "sections": 7,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "5efb887e65e0402d77b62b9dca9caa21c7c675e63bdb307fcc40fee9b74007ea"
+      "sourceSha256": "6d9b8fc530d7dda1e1da6b6c56410b7d8e30eff87cd912fb2cb3ece57100ab5f"
     },
     {
       "id": "ch-research",
@@ -46,7 +46,7 @@
       "sections": 6,
       "tables": 4,
       "codeBlocks": 0,
-      "sourceSha256": "d182d6e4feb921f3b72fe0b3b1bb0b69c5f66931f3bba4864ae71776f1896295"
+      "sourceSha256": "5dbf2ed5ddac1170181e729218e4b5a584f56b97efcaa080f10433e18bc783f9"
     },
     {
       "id": "ch-sensors",
@@ -91,7 +91,7 @@
       "sections": 8,
       "tables": 3,
       "codeBlocks": 12,
-      "sourceSha256": "4fe0dd5b2b17ccdc88ee8afda59edb949defc1dd98f45fb1754558029e3eee42"
+      "sourceSha256": "c1a4142b2c6f2732002128475b7fab7c3b8d4ca45b0c395830bd0f2cbc450a9d"
     },
     {
       "id": "ch-evaluation",
@@ -118,7 +118,7 @@
       "sections": 16,
       "tables": 11,
       "codeBlocks": 0,
-      "sourceSha256": "9a457e9779a04719b02b0948da87fbbc8ee3ebe5e9f4df5541435c4739a551ce"
+      "sourceSha256": "324225034ee5dfbdd61e7f92d668b1a84934b95b0a5cf2abd2dc3098d81a3a3f"
     },
     {
       "id": "ch-motion",
@@ -136,7 +136,7 @@
       "sections": 3,
       "tables": 3,
       "codeBlocks": 0,
-      "sourceSha256": "bbe1830bab05679eb5e193177a08625cd219c068c09bc5eb7bb56b409b115df1"
+      "sourceSha256": "bd574de037b887c0e8e8b7c4e4691138eb0a61a4ff882b658e7fadf4900d0749"
     },
     {
       "id": "ch-reference",
@@ -145,7 +145,7 @@
       "sections": 4,
       "tables": 1,
       "codeBlocks": 0,
-      "sourceSha256": "a1f1c66ec9a897fb7ea7c32e19957ee1e926b622be60a5f8716b2cac91d199ce"
+      "sourceSha256": "094525499907d7fdfcb29264164f875d69d041c757f588bf21748bb29e8456f9"
     }
   ],
   "tables": 56,

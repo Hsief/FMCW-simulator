@@ -74,7 +74,7 @@ Open **Research → Simulation → left panel “World & Scene” (科研 → �
 
 `chunkSizeM` and density also exist in model configuration, but the current World page primarily displays chunk side length and has no independent density slider. HTML input limits constrain interactive entry; arbitrary values inserted by manually editing JSON are not thereby validated configurations.
 
-The backend menu lists **local Three.js PBR + Rapier3D physics, custom GLTF/GLB/OBJ asset worlds, real-point-cloud Surfel reconstructed worlds, CARLA / Unreal Engine external simulation bridge, and NVIDIA Isaac Sim / Omniverse bridge**. In the current application, this menu primarily stores the backend choice and display status. The supplied bridge server implements algorithm NDJSON replay and has no CARLA/Isaac world-stream interface. Selecting an external entry or obtaining a healthy algorithm bridge response does not establish a connection to a CARLA/Isaac world. OpenStreetMap/OpenDRIVE/DEM online tile entry points are also reserved rather than available download controls.
+The world uses local Three.js PBR rendering with Rapier3D physics. Build scenes with imported GLTF/GLB/OBJ assets or with surfels reconstructed from point clouds. The local NDJSON bridge replays observations through external algorithms; it does not supply scene geometry.
 
 ### 4.4 Scene Editing Entry Point
 

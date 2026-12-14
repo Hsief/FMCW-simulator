@@ -68,7 +68,7 @@ The bridge supports at most 8 concurrent sessions. The process-execution boundar
 | Cannot enter a 0° vertical bound or 0 dB | The current control's `||` fallback imposes this limitation. Use JSON for vertical bounds; the SNR area is a local experiment, so do not assume 0 was applied. |
 | Beam Div. displays 1 but does not produce the expected spread | The new base configuration leaves this field unset; its physical default is 0. Enter it explicitly and verify the export. |
 | Dual-sensor B does not update | Continuous B intersection currently runs only in physical driving. Enter driving and Run; historical-frame inspection does not recompute B. |
-| Map error displays 未计算 (Not computed) | Independent map-geometry scoring is not implemented; another start action will not enable it. |
+| Map error displays 未计算 (Not computed) | Use the trajectory metrics for the current evaluation. Treat an empty map-error cell as N/A, not as zero. |
 | RPE 10m/50m is N/A | Insufficient trajectory distance, incomplete reference poses or no valid pairs; inspect actual travel distance and pair count. |
 | Reference trajectory exists but velocity error is N/A | A reference trajectory is not actual linear velocity; check whether reference velocity was declared and imported. |
 | Running after selecting a historical frame does not resume evolution from that time | The timeline only inspects history; solver state was not rolled back. Reset to repeat the experiment. |

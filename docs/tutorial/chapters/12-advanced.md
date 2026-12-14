@@ -177,7 +177,6 @@ GUI 更新回写自定义对象集合；程序化流式静态世界中的物体�
 | PHYSICS (CCD) 120 Hz | 物理求解固定步长的标称频率 | 运行时已在墙钟速度下达到 120 次/s |
 | LIDAR SCAN、SLAM SOLVER | 配置扫描率以及最近一次计算耗时 | 长时间基准测试结果或持续吞吐率保证 |
 | Worker / BVH | 分析工作线程状态、网格缓存数量 | 所有射线计算均在 GPU 或 Worker 中运行 |
-| WEBGPU COMPUTE Ready (Reserved) | 浏览器能力检测与保留状态 | 已经启用 WebGPU 雷达计算 |
 | HDRI / PBR Maps / glTF Models Loaded | 资源管理器已载入的相应资产数量 | 场景所有资产的总数、许可清单或完整来源核验 |
 | JS Heap | 浏览器支持时的 JS 堆用量 | 显存总量或整台电脑内存占用 |
 

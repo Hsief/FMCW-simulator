@@ -204,7 +204,7 @@ The result directory contains optical-centre `estimated.tum`, `map.ply` and `run
 4. An example command is `python3 bridge/my_adapter.py`; the default working directory is `.`. Pipes `|`, separators `;`, `&&` and redirection strings are prohibited; the bridge starts an argv command with `shell=False`.
 5. Select **保存并注册 (Save and register)**. With a bridge connection, select **推送注册 (Push registration)** on the card. Then select **选中并打开数据集运行 (Select and open dataset runner)** and run a complete archive.
 
-Custom plugins default to `usesDoppler=true`, `usesImu=false` and parameters `{}`. Declare the actual input requirements; do not deselect required fields to bypass validation. Algorithm name and NDJSON command are mandatory, and hyperparameters must be a valid JSON object. The short name may be empty, in which case the first 14 characters of the algorithm name are used. FAST-LIO2/KISS-ICP entries do not yet provide actual adapters; the C++ example is a binary decoder, and the ROS2 example is a reader skeleton. These cannot be used as already connected algorithms.
+Custom plugins default to `usesDoppler=true`, `usesImu=false` and parameters `{}`. Declare the actual input requirements; do not deselect required fields to bypass validation. Algorithm name and NDJSON command are mandatory, and hyperparameters must be a valid JSON object. The short name may be empty, in which case the first 14 characters of the algorithm name are used. Bundled upstream integrations are Doppler-ICP, Dynamic-ICP, and offline FMCW-LIO. A custom entry requires an executable adapter supplied by its operator.
 
 **NDJSON protocol v2**: stdin/stdout carry one JSON object per line; flush each reply and write logs to stderr.
 

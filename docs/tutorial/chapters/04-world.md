@@ -74,7 +74,7 @@
 
 `chunkSizeM` 和密度也在模型配置中，但当前世界页主要展示分块边长，没有独立的密度滑杆。可编辑输入上的 HTML 上下限是操作约束；不应将手工编辑 JSON 后写入任意值视为验证过的配置。
 
-后端菜单列出 **本地 Three.js PBR + Rapier3D 物理引擎、自定义 GLTF/GLB/OBJ 三维资产世界、真实点云 Surfel 重建世界、CARLA / Unreal Engine 外部仿真桥接、NVIDIA Isaac Sim / Omniverse 桥接**。目前 App 中这个菜单主要保存后端选择及显示状态；现成的桥接服务器实现的是算法 NDJSON 回放，没有 CARLA/Isaac 的世界流接口。选择外部条目或看到算法桥接健康，不等于已经连通 CARLA/Isaac 世界。OpenStreetMap/OpenDRIVE/DEM 在线瓦片入口也仅预留，不能当作现有下载按钮。
+场景由本地 Three.js PBR 渲染与 Rapier3D 物理引擎驱动。可导入 GLTF、GLB 或 OBJ 资产，也可由点云重建 Surfel 场景。本地 NDJSON 桥接用于外部算法回放，场景几何由仿真器提供。
 
 ### 4.4 场景编辑入口
 
