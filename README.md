@@ -47,11 +47,11 @@
 
 </div>
 
-## Research branch preview
+## Research Workbench
 
 [Setup and screenshots (中文)](docs/research-workflow.md) · [Data storage and formats](docs/datasets.md) · [External algorithms](docs/algorithm-integration.md)
 
-This branch starts in the Bistro street scene. It adds recoverable local recordings, portable archives, external replay and shared-input benchmarks. The online button above opens the main deployment. Use the branch checkout below for this preview.
+The simulator opens in the Bistro street scene. The research workbench supports recoverable local recordings, portable sequence archives, external algorithm replay, and benchmarks that compare algorithms on identical observations.
 
 [![Bistro driving view](docs/media/screenshots/bistro-drive.jpg)](docs/research-workflow.md)
 
@@ -210,7 +210,7 @@ FMCW-Sim ships with **11 verified CC0-1.0 Poly Haven assets** (`assets/manifest.
 
 Design, inspect, compare, and share custom 4D FMCW or ToF sensors across **11 physical scan mechanisms** (`Mechanical Spinning`, `Unidirectional/Bidirectional Raster`, `MEMS Lissajous`, `Risley Prism / Rosette`, `Oscillating Mirror`, `Rotating Polygon`, `Conical / Palmer`, `Flash Array`, `Adaptive ROI`, and `Custom CSV/JSON`):
 
-- **Zero Silent Ray Decimation** — Exact user-configured ray budgets are always preserved; decoupled Render FPS, 120 Hz Physics, LiDAR Hz, and SLAM Hz with Web Worker Doppler analytics and cached `three-mesh-bvh` trees (plus an honest WebGPU compute probe for future GPU raytracing).
+- **Zero Silent Ray Decimation** — Exact user-configured ray budgets are always preserved; decoupled Render FPS, 120 Hz Physics, LiDAR Hz, and SLAM Hz with Web Worker Doppler analytics and cached `three-mesh-bvh` trees.
 - **Strict FMCW vs ToF Separation** — 4D FMCW (1550 nm) computes physical radial velocity $v_r = \mathbf{u} \cdot (\mathbf{v}_{\text{target}} - \mathbf{v}_{\text{ego}})$ and single-echo up/down-chirp Radix-2 FFT; ToF presets (905 nm) strictly output `0.0 m/s` Doppler.
 - **Reproducible Project Sharing** — Export/import `.fmcwproj.json` snapshots or share instant `#share=...` links that restore world, scan pattern, sensor config, lighting, and mode.
 
@@ -238,28 +238,29 @@ Design, inspect, compare, and share custom 4D FMCW or ToF sensors across **11 ph
 
 ### Option 1: Play Online Immediately (Recommended)
 
-Open **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-simulator/)** directly in Chrome, Edge, or Firefox — drive with `W/A/S/D`, toggle **Blind Drive**, try the **6 Challenges**, hit **Rec / Save** to export real 4D datasets, or switch to **Research Mode** anytime.
+Open **[https://hsief.github.io/FMCW-simulator/](https://hsief.github.io/FMCW-simulator/)** directly in Chrome, Edge, or Firefox — drive with `W/A/S/D`, toggle **Blind Drive**, try the **6 Challenges**, hit **Rec / Save** to export recorded 4D simulation datasets, or switch to **Research Mode** anytime.
 
-### Option 2: Run Locally (3 Commands)
+### Option 2: Run Locally
 
 ```bash
-git clone --single-branch --branch feat/reproducible-fmcw-research https://github.com/Hsief/FMCW-simulator.git FMCW-preview
-cd FMCW-preview
-npm install && npm run dev
+git clone https://github.com/Hsief/FMCW-simulator.git
+cd FMCW-simulator
+bun install --frozen-lockfile
+bun run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)** (Node.js 22.12+ required; zero API keys).
+Open **[http://localhost:3000](http://localhost:3000)** (Node.js 22.12+ and Bun required; no API key required).
 
 ### Automated Tests & Builds
 
 ```bash
-npm test                      # Core, physics, scan, recording and algorithm tests
-npm run lint && npm run build # TypeScript strict check + production bundle
-npm run build:pages          # GitHub Pages base-path build (/FMCW-simulator/)
-npm run assets:verify         # Verify Bistro and Poly Haven assets
+bun run test                      # Core, physics, scan, recording and algorithm tests
+bun run lint && bun run build # TypeScript strict check + production bundle
+bun run build:pages          # GitHub Pages base-path build (/FMCW-simulator/)
+bun run assets:verify         # Verify Bistro and Poly Haven assets
 python3 bridge/test_bridge.py # Bridge and subprocess tests
-npm run validate:external
-npm run validate:research
+bun run validate:external
+bun run validate:research
 ```
 
 Optional local external SLAM bridge:
@@ -288,16 +289,9 @@ python3 bridge/bridge_server.py --port 8765
 
 ---
 
-## Roadmap
+## External Algorithm Integrations
 
-- [x] **Online Sandbox & GitHub Pages CI/CD** — automated `.github/workflows/deploy-pages.yml` & `ci.yml`
-- [x] **Dual Mode (`Play Mode` & `Research Mode`)** — full-screen driving sandbox + complete SLAM workbench
-- [x] **Bundled CC0 Poly Haven Assets** — real HDRIs, PBR textures, and glTF props hydrated directly into 9 worlds
-- [x] **6 Gamified 4D LiDAR Challenges** — real distance, voxel coverage, collision, and ATE tracking
-- [x] **Live Data Recording & Multi-Format Export** — `.fmcw4d.json`, `.pcd`, `.csv`, `.tum`, IMU `.csv`, and `#share=...` URLs
-- [x] **Dual-LiDAR Live Comparison & Sync Scan Pattern A/B** — physical raycast comparison + Web Worker analytics
-- [ ] Turnkey community adapters for FMCW-LIO, FAST-LIO2, and KISS-ICP
-- [ ] Native WebGPU compute raytracing backend (hardware capability probe already integrated)
+Run [Doppler-ICP and Dynamic-ICP](integrations/README.md) through the local Python bridge, or replay [FMCW-LIO](integrations/README.md) offline in ROS 1 Noetic. The integrations export estimated TUM trajectories and PLY maps accumulated from estimated poses.
 
 ---
 
