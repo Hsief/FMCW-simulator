@@ -1,5 +1,7 @@
 # Getting Started with FMCW-Sim
 
+**Choose the first workflow by the result you need.** Use the hosted browser for recording and replay, the release binary for a prescribed native dataset, or the six-beam example to verify released observations with standard Python. The [research workflow](EXPERIMENT_WORKFLOW.md) gives the steps and expected output for each path. [中文科研流程](EXPERIMENT_WORKFLOW.zh-CN.md)
+
 **Start with the [illustrated HTML tutorial](https://hsief.github.io/FMCW-simulator/tutorial/).** It covers each control, parameter, workflow and file format. The checked-in entry is [`public/tutorial/index.html`](../public/tutorial/index.html). The standalone tutorial ZIP opens directly; the simulator itself must be served over HTTP. No account or API key is needed.
 
 ## Prerequisites
